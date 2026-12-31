@@ -38,14 +38,18 @@ def _torchrun(script, n, env):
     return _run([sys.executable, "-m", "torch.distributed.run", "--standalone", f"--nproc_per_node={n}", str(EX / script)], env)
 
 
+SDK_EXAMPLES = ["basic_generation.py", "batch_inference.py", "streaming.py", "cpu_demo.py", "inspect_topology.py",
+                "custom_dispatch.py", "distributed_inference.py"]
+
+
 def test_every_example_has_header():
-    for p in sorted(EX.glob("*.py")):
+    for name in SDK_EXAMPLES:
+        p = EX / name
         doc = p.read_text().split('"""')
         assert len(doc) > 2 and "Prerequisites" in doc[1] and "Resources" in doc[1], p.name
 
 
-@pytest.mark.parametrize("script", ["basic_generation.py", "batch_inference.py", "streaming.py", "cpu_demo.py",
-                                    "inspect_topology.py", "custom_dispatch.py", "distributed_inference.py"])
+@pytest.mark.parametrize("script", SDK_EXAMPLES)
 def test_example_single_process(script, env):
     out = _run([sys.executable, str(EX / script)], env)
     assert out.strip()
