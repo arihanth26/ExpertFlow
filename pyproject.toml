@@ -1,16 +1,130 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "expertflow"
-version = "0.1.0"
-description = "Exact replica dispatch and payback-gated expert placement for distributed MoE inference"
-requires-python = ">=3.11"
-license = {text = "Apache-2.0"}
-dependencies = ["numpy>=2.0", "torch>=2.4", "transformers>=5.25", "safetensors", "huggingface_hub"]
+dynamic = ["version"]
+description = "A distributed MoE inference engine supporting topology-aware expert placement, replica-aware token dispatch, adaptive load balancing and reproducible inference benchmarking."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "ExpertFlow contributors" }]
+keywords = ["mixture-of-experts", "moe", "inference", "expert-parallel", "distributed", "pytorch", "llm", "benchmarking"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Developers",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "numpy>=2.0",
+    "torch>=2.4",
+    "transformers>=5.25",
+    "safetensors",
+    "huggingface_hub",
+]
 
 [project.optional-dependencies]
-dev = ["pytest", "hypothesis", "pyarrow", "matplotlib"]
+server = ["fastapi>=0.110", "uvicorn>=0.27", "sse-starlette>=2.0", "prometheus_client>=0.20"]
+bench = ["prometheus_client>=0.20", "nvidia-ml-py>=12.0"]
+gpu = ["nvidia-ml-py>=12.0", "triton>=3.0; platform_system == 'Linux'"]
+# Research pipeline extras: dataset preparation (parquet) and figures.
+research = ["pyarrow>=14", "matplotlib>=3.8"]
+dev = [
+    "pytest>=8",
+    "hypothesis>=6",
+    "ruff>=0.5",
+    "mypy>=1.10",
+    "build>=1.0",
+    "httpx>=0.27",
+    "openai>=1.0",
+    "pyarrow>=14",
+    "matplotlib>=3.8",
+]
+docs = ["mkdocs>=1.6", "mkdocs-material>=9.5"]
+all = ["expertflow[server,bench,gpu,research,dev,docs]"]
+
+[project.urls]
+Homepage = "https://github.com/arihanth26/ExpertFlow"
+Repository = "https://github.com/arihanth26/ExpertFlow"
+Issues = "https://github.com/arihanth26/ExpertFlow/issues"
+Changelog = "https://github.com/arihanth26/ExpertFlow/blob/main/CHANGELOG.md"
 
 [project.scripts]
+expertflow = "expertflow.public_cli:main"
 ef = "expertflow.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "expertflow._version.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["expertflow", "expertflow.*"]
+
+[tool.setuptools.package-data]
+expertflow = ["py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "gpu: needs one or more CUDA GPUs (excluded in CI with -m 'not gpu')",
+    "slow: long-running test",
+    "packaging: builds a wheel and installs it into a fresh virtual environment",
+]
+
+[tool.ruff]
+line-length = 140
+target-version = "py310"
+extend-exclude = ["site", "results", "plans", "data"]
+
+[tool.ruff.lint]
+# Pyflakes, pycodestyle errors and import sorting basics. Style rules the research code does not follow are
+# ignored globally and listed here so they can be tightened later.
+select = ["E", "F", "W", "I"]
+ignore = [
+    "E401",  # multiple imports on one line (lab/gate.py is vendored unchanged)
+    "E402",  # module-level import not at top (deliberate late imports of heavy dependencies)
+    "E501",  # line length is handled by the formatter where it is applied
+    "E701",  # multiple statements on one line (vendored gate, compact CLI table)
+    "E702",
+    "E731",  # lambda assignment in test fixtures
+    "E741",  # ambiguous variable names (l, I) follow the paper notation
+    "I001",  # import order: not enforced on existing research modules yet
+]
+
+[tool.ruff.lint.per-file-ignores]
+"lab/gate.py" = ["E", "W", "F"]   # vendored unchanged from the research kit; never reformat
+# Existing research modules with unused imports or variables (F401, F841, F541). They are left untouched while the
+# V1 sealed evaluation and V2 work are in flight; remove entries as the modules are cleaned up. New modules get no
+# exemptions.
+"expertflow/campaign.py" = ["F401"]
+"expertflow/cli.py" = ["F401", "F541", "F841"]
+"expertflow/ep.py" = ["F841"]
+"expertflow/model.py" = ["F401", "F841"]
+"expertflow/placement.py" = ["F841"]
+"expertflow/quality.py" = ["F401", "F841"]
+"expertflow/report.py" = ["F401", "F841"]
+"expertflow/runner.py" = ["F401", "F841"]
+"expertflow/select.py" = ["F841"]
+"expertflow/stage.py" = ["F401"]
+"expertflow/testing.py" = ["F841"]
+"expertflow/workloads.py" = ["F401"]
+"tests/test_core.py" = ["F401"]
+
+[tool.ruff.format]
+exclude = ["lab/gate.py"]
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
+follow_imports = "silent"
+warn_unused_ignores = false
+no_implicit_optional = true
+check_untyped_defs = false

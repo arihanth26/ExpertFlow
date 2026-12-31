@@ -5,14 +5,14 @@ This module is the contract between workstreams: change it only with care, keep 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Iterator, Literal, Optional, Protocol, Sequence
+from typing import Final, Iterator, Literal, Optional, Protocol, Sequence
 
 # Dispatch policies. "auto" resolves to the verified safe default ("primary") unless a policy has passed the
 # correctness and performance gates for the detected hardware; experimental policies must be requested explicitly.
 DispatchPolicy = Literal["auto", "primary", "hash", "round_robin", "local", "greedy", "waterfill"]
 PlacementPolicy = Literal["uniform", "prefix", "eplb", "peak"]
-SAFE_DEFAULT_DISPATCH = "primary"
-SAFE_DEFAULT_PLACEMENT = "uniform"
+SAFE_DEFAULT_DISPATCH: Final = "primary"
+SAFE_DEFAULT_PLACEMENT: Final = "uniform"
 
 
 class ExpertFlowError(Exception):
