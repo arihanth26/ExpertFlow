@@ -31,24 +31,25 @@ Start times for pending jobs depend on Blackwell slices being freed; the schedul
 
 ## V2 jobs (queued 2026-12-31 11:15 Eastern, 21:45 India)
 
-Guard: V2 GPU jobs start only after the last V1 job (8144293) has started, so V1 keeps its share of the per-user
-running GPU-minute cap (1920). All V2 GPU jobs: ice-gpu, H100 or H200 (feature HX00), 8 GPUs; later jobs are pinned
-to the GPU type of the first model job.
+V1 finished at 11:49 Eastern, so V2 jobs were widened to H100, H200 or Blackwell MIG slices (whichever starts first)
+and the node with the ECC fault is excluded. A0 and A1 started at 12:05 Eastern (22:35 India) on Blackwell MIG
+2g.48gb slices, the V1 hardware; A2 and Wave B are pinned to the same type. Hardware generalization on full GPUs
+(H100/H200) is a separate later run. Correctness Phase 2 runs on Blackwell slices to match V1 exactly.
 
 | Job | Name | Limit | Depends on | Content |
 |---|---|---|---|---|
 | 8146036 | ef2-diag-p1 | 3 h (CPU, cpu-gnr, 256 GB) | none | Stock HF fp32/bf16 references (correctness Phase 1) |
-| 8146037 | ef2-diag-p2 | 55 min | afterok p1 | EP fp32/bf16 vs references, verdict (Phase 2) |
-| 8146157 | ef2-A0 | 40 min | V1 guard | Kernel self-test, GPU tests, topology and NCCL probe, dispatch microbenchmarks |
-| 8146158 | ef2-A1 | 60 min | V1 guard | Calibration, equivalence, decode profiling and cost-model fit |
+| 8146037 | ef2-diag-p2 | 55 min (Blackwell slices) | afterok p1 | EP fp32/bf16 vs references, verdict (Phase 2) |
+| 8146157 | ef2-A0 | 40 min | running since 12:05 ET | Kernel self-test, GPU tests, topology and NCCL probe, dispatch microbenchmarks |
+| 8146158 | ef2-A1 | 60 min | running since 12:05 ET | Calibration, equivalence, decode profiling and cost-model fit |
 | 8146164 | ef2-A2 | 45 min | afterany A1 | Prefill profiling, kernel comparison |
 | 8146159..63 | ef2-Bscr1..5 | 60 min | afterok A1 | V2 policy screen across workloads |
 | 8146165..68 | ef2-Bbud1..4 | 50 min | afterok A1 | Replica budget sweep |
 | 8146169..73 | ef2-Bswp1..5 | 60 min | afterok A1 | Batch, length and rate sweeps |
 
-Estimated completion if H100/H200 capacity frees by mid afternoon Eastern: Wave A by early evening Eastern, Wave B
-within 4 to 6 hours after A1 (at most about 4 jobs run at once under the cap). Real start times depend on capacity;
-the scheduler gives no estimate.
+Estimates: A0 and A1 end by about 13:05 Eastern (23:35 India); A2 and Wave B then run at most about 4 at a time
+under the per-user cap, so Wave B ends roughly 16:30 to 18:00 Eastern (03:00 to 04:30 India, January 1) if Blackwell
+slices stay available.
 
 V2-C (freeze and held-out evaluation on fresh data) is prepared after Wave B screen results; its primary comparison is
 pre-registered before any Wave B result is read.
