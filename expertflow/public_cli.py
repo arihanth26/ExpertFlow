@@ -215,28 +215,28 @@ def cmd_generate(a) -> int:
         eng.close()
 
 
-def cmd_serve(a) -> int:
+def _forward(module: str, what: str, argv) -> int:
+    import importlib
     try:
-        from .server import serve
-    except ImportError as e:
-        print(f"error: the inference server (expertflow.server) is not available in this installation: {e}",
-              file=sys.stderr)
+        fn = importlib.import_module(module).main
+    except (ImportError, AttributeError) as e:
+        print(f"error: {what} ({module}) is not available in this installation: {e}", file=sys.stderr)
         return 2
-    kw = {}
-    if a.api_key:
-        kw["api_key"] = a.api_key
-    return serve(_engine_config(a), host=a.host, port=a.port, **kw) or 0
+    try:
+        rc = fn(list(argv))
+    except SystemExit as e:
+        rc = e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
+    return int(rc or 0)
+
+
+def cmd_serve(a) -> int:
+    """Forward to the server command line; it binds 127.0.0.1 by default and refuses non-loopback binds
+    without an API key."""
+    return _forward("expertflow.server.serve", "the inference server", a.args)
 
 
 def cmd_benchmark(a) -> int:
-    try:
-        from .bench import main as bench_main
-    except ImportError as e:
-        print(f"error: the benchmark tools (expertflow.bench) are not available in this installation: {e}",
-              file=sys.stderr)
-        return 2
-    rc = bench_main(list(a.args))
-    return int(rc or 0)
+    return _forward("expertflow.bench.cli", "the benchmark tools", a.args)
 
 
 def cmd_inspect(a) -> int:
@@ -422,13 +422,13 @@ def build_parser() -> argparse.ArgumentParser:
     _add_engine_args(p)
     p.set_defaults(f=cmd_generate)
 
-    p = sp.add_parser("serve", help="start the OpenAI-compatible HTTP server (expertflow.server)",
-                      description="Start the OpenAI-compatible inference server.\n\nExample:\n"
-                                  "  expertflow serve --model expertflow/tiny-random-moe --port 8000", formatter_class=RD)
-    p.add_argument("--host", default="127.0.0.1")
-    p.add_argument("--port", type=int, default=8000)
-    p.add_argument("--api-key", default=None, help="require this bearer token")
-    _add_engine_args(p)
+    p = sp.add_parser("serve", help="start the OpenAI-compatible HTTP server; arguments go to expertflow.server",
+                      description="Start the OpenAI-compatible inference server (python -m expertflow.server). All "
+                                  "arguments are passed through: run `expertflow serve --help` for the server's options. "
+                                  "It binds 127.0.0.1 by default and refuses other interfaces without an API key.\n\n"
+                                  "Example:\n  expertflow serve --model expertflow/tiny-random-moe --device cpu --port 8000",
+                      formatter_class=RD, add_help=False)
+    p.add_argument("args", nargs=argparse.REMAINDER)
     p.set_defaults(f=cmd_serve)
 
     p = sp.add_parser("benchmark", help="run the benchmark tools (expertflow.bench); arguments are passed through",
@@ -480,10 +480,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
-    if argv and argv[0] in ("research", "benchmark"):
+    if argv and argv[0] in ("research", "benchmark", "serve"):
         # forward everything after the subcommand untouched (argparse REMAINDER drops leading options)
         ns = argparse.Namespace(args=argv[1:])
-        return cmd_research(ns) if argv[0] == "research" else cmd_benchmark(ns)
+        return {"research": cmd_research, "benchmark": cmd_benchmark, "serve": cmd_serve}[argv[0]](ns)
     ap = build_parser()
     a = ap.parse_args(argv)
     import logging

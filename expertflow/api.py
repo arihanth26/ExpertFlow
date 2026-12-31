@@ -173,7 +173,13 @@ def _resolve_dtype(name: str, device: torch.device, hw: HardwareInfo) -> torch.d
 # ------------------------------------------------------------------------------------------------- engine
 
 class Engine:
-    """Expert-parallel MoE inference engine (implements ``expertflow.api_types.EngineProtocol``)."""
+    """Expert-parallel MoE inference engine (implements ``expertflow.api_types.EngineProtocol``).
+
+    Thread safety: on rank 0 every public method may be called from several threads at once. Requests go through
+    an internal submission queue to one scheduler thread, which batches concurrent requests together.
+    """
+
+    thread_safe = True
 
     def __init__(self, config: EngineConfig, *, expert_load=None):
         validate_config(config)
@@ -317,6 +323,11 @@ class Engine:
                            trust_remote_code=trust_remote_code)
         return cls(cfg, expert_load=expert_load)
 
+    @classmethod
+    def from_config(cls, config: EngineConfig, **kw) -> "Engine":
+        """Same as ``Engine(config)``."""
+        return cls(config, **kw)
+
     def _init_distributed(self, env: DistEnv) -> None:
         import torch.distributed as dist
         if not dist.is_initialized():
@@ -384,10 +395,19 @@ class Engine:
 
     # ------------------------------------------------------------------ requests
     def _encode(self, prompt: str, chat: bool = False) -> list:
+        """Token ids for a prompt. Special tokens (such as BOS) are added unless the text is a rendered chat
+        template or already starts with the BOS token, so templated prompts never get a second BOS."""
         if not isinstance(prompt, str):
             raise ConfigError("prompt must be a string")
+        bos = getattr(self.tokenizer, "bos_token", None)
+        if bos and prompt.startswith(bos):
+            chat = True
         ids = self.tokenizer(prompt, add_special_tokens=not chat)["input_ids"]
         return list(ids)
+
+    def count_tokens(self, text: str) -> int:
+        """Number of prompt tokens the engine would use for ``text`` in generate or stream."""
+        return len(self._encode(text))
 
     def _start(self, ids: list, gen: Optional[GenerationConfig], request_id: Optional[str] = None):
         self._check_usable()
@@ -396,7 +416,8 @@ class Engine:
             raise ConfigError("config must be an expertflow.GenerationConfig")
         gen.validate()
         if isinstance(gen.stop, str):
-            gen = GenerationConfig(gen.max_new_tokens, gen.temperature, gen.top_p, gen.top_k, (gen.stop,), gen.seed)
+            import dataclasses
+            gen = dataclasses.replace(gen, stop=(gen.stop,))
         if not ids:
             raise ConfigError("prompt is empty after tokenization")
         if len(ids) >= self.max_seq_len:
@@ -427,21 +448,31 @@ class Engine:
             raise ConfigError(f"got {len(cs)} generation configs for {n} prompts")
         return cs
 
-    def generate(self, prompts, config=None):
+    def generate(self, prompts, config=None, request_id=None):
         """Generate completions. ``prompts``: a string (returns one Response) or a list of strings (returns a list).
 
         ``config``: one GenerationConfig for every prompt, or a list with one per prompt.
+        ``request_id``: for one prompt, its id; for a list, either a list of ids or a prefix (ids become
+        ``<prefix>-<i>``). Ids can be passed to ``cancel`` from another thread while ``generate`` waits.
         All prompts are submitted at once and scheduled with continuous batching.
         """
         single = isinstance(prompts, str)
         plist = [prompts] if single else list(prompts)
         cfgs = self._configs(config, len(plist))
+        if request_id is None or single:
+            rids = [request_id] * len(plist)
+        elif isinstance(request_id, str):
+            rids = [f"{request_id}-{i}" for i in range(len(plist))]
+        else:
+            rids = list(request_id)
+            if len(rids) != len(plist):
+                raise ConfigError(f"got {len(rids)} request ids for {len(plist)} prompts")
         self._check_usable()
         ids = [self._encode(p) for p in plist]
         states = []
         try:
-            for i, c in zip(ids, cfgs):
-                states.append(self._start(i, c))
+            for i, c, r in zip(ids, cfgs, rids):
+                states.append(self._start(i, c, r))
         except BaseException:
             for st in states:
                 self._frontend.cancel(st.rid)
@@ -511,6 +542,35 @@ class Engine:
     def stats(self) -> EngineStats:
         self._check_usable()
         return self._frontend.stats()
+
+    def reset_stats(self) -> None:
+        """Zero the counters reported by ``stats()`` (and the CUDA peak memory counter)."""
+        self._check_usable()
+        self._frontend.reset_stats()
+
+    def set_dispatch(self, policy: str, info: Optional[str] = None, rounds: Optional[int] = None) -> str:
+        """Switch the replica dispatch policy on every rank between two scheduler steps (blocks until applied).
+        Requests in flight continue; a dispatch policy changes only which replica runs a token. Returns the policy
+        now in effect ("auto" resolves to the safe default "primary"). Non-default policies warn as experimental."""
+        self._check_usable()
+        pol = resolve_dispatch(policy)
+        if info is not None and info not in DISPATCH_INFO:
+            raise ConfigError(f"dispatch_info must be one of {DISPATCH_INFO}")
+        if rounds is not None and rounds < 1:
+            raise ConfigError("dispatch_rounds must be >= 1")
+        if pol != SAFE_DEFAULT_DISPATCH:
+            msg = f"dispatch={pol!r} is experimental; the safe default is {SAFE_DEFAULT_DISPATCH!r}"
+            warnings.warn(msg, ExperimentalFeatureWarning, stacklevel=2)
+            log.warning(msg)
+        kw = dict(policy=pol)
+        if info is not None:
+            kw["info"] = info
+        if rounds is not None:
+            kw["rounds"] = rounds
+        self._frontend.control({"set_policy": kw})
+        self.dispatch = pol
+        self._frontend.dispatch = pol
+        return pol
 
     def queue_depth(self) -> dict:
         """Requests waiting for a slot and running, overall and per rank."""

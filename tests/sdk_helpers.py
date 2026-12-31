@@ -76,7 +76,16 @@ def dist_worker(rank, world, port, cache, prompts, lens, kw, q):
             evs = list(e.stream(prompts[0], GenerationConfig(max_new_tokens=lens[0])))
             st = e.stats()
             out = dict(tokens=[r.token_ids for r in res], stream=[x.token_id for x in evs], world=st.world_size,
-                       imbalance=st.moe_imbalance_mean, dispatch=st.dispatch, completed=st.requests_completed)
+                       imbalance=st.moe_imbalance_mean, dispatch=st.dispatch, completed=st.requests_completed,
+                       remote_fraction=st.remote_fraction, dispatch_bytes=st.dispatch_bytes,
+                       combine_bytes=st.combine_bytes)
+            # switch policy on every rank, outputs must not change
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                e.set_dispatch("round_robin" if st.dispatch == "primary" else "primary")
+            out["switched"] = [r.token_ids for r in e.generate(prompts, [GenerationConfig(max_new_tokens=n) for n in lens])]
+            e.reset_stats()
+            out["after_reset"] = e.stats().requests_completed
         else:
             try:
                 e.generate("x")

@@ -32,7 +32,7 @@ def test_top_level_help(capsys):
     assert "random untrained" in out
 
 
-@pytest.mark.parametrize("cmd", ["doctor", "generate", "serve", "inspect", "profile", "models", "version"])
+@pytest.mark.parametrize("cmd", ["doctor", "generate", "inspect", "profile", "models", "version"])
 def test_subcommand_help(cmd, capsys):
     with pytest.raises(SystemExit) as e:
         main([cmd, "--help"])
@@ -111,23 +111,33 @@ def test_profile(capsys):
 
 
 def test_serve_and_benchmark_fallbacks(monkeypatch, capsys):
-    monkeypatch.setitem(sys.modules, "expertflow.server", None)
-    monkeypatch.setitem(sys.modules, "expertflow.bench", None)
+    monkeypatch.setitem(sys.modules, "expertflow.server.serve", None)
+    monkeypatch.setitem(sys.modules, "expertflow.bench.cli", None)
     assert main(["serve", "--port", "0"]) == 2
     assert "expertflow.server" in capsys.readouterr().err
     assert main(["benchmark", "--help"]) == 2
     assert "expertflow.bench" in capsys.readouterr().err
 
 
-def test_serve_calls_server(monkeypatch):
+def test_serve_and_benchmark_forward_arguments(monkeypatch):
     import types
     seen = {}
-    fake = types.ModuleType("expertflow.server")
-    fake.serve = lambda cfg, host, port, **kw: seen.update(cfg=cfg, host=host, port=port, **kw)
-    monkeypatch.setitem(sys.modules, "expertflow.server", fake)
-    assert main(["serve", "--model", DEMO, "--host", "0.0.0.0", "--port", "9001", "--dispatch", "auto"]) == 0
-    assert seen["port"] == 9001 and seen["host"] == "0.0.0.0" and seen["cfg"].model == DEMO
-    assert seen["cfg"].moe.dispatch == "auto"
+    pkg_s, mod_s = types.ModuleType("expertflow.server"), types.ModuleType("expertflow.server.serve")
+    mod_s.main = lambda argv: seen.setdefault("serve", argv) and 0
+    pkg_b, mod_b = types.ModuleType("expertflow.bench"), types.ModuleType("expertflow.bench.cli")
+
+    def bench(argv):
+        seen["bench"] = argv
+        raise SystemExit(3)
+    mod_b.main = bench
+    for k, v in {"expertflow.server": pkg_s, "expertflow.server.serve": mod_s, "expertflow.bench": pkg_b,
+                 "expertflow.bench.cli": mod_b}.items():
+        monkeypatch.setitem(sys.modules, k, v)
+    args = ["--model", DEMO, "--host", "127.0.0.1", "--port", "9001", "--api-key-file", "k.txt"]
+    assert main(["serve"] + args) == 0
+    assert seen["serve"] == args
+    assert main(["benchmark", "--help"]) == 3
+    assert seen["bench"] == ["--help"]
 
 
 def test_research_forwarding(capsys):

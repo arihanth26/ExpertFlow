@@ -58,6 +58,8 @@ class LocalBatch:
         self.phase_ms: dict = {}     # accumulated per-phase MoE timings when ctx.profile is on
         self.forward_ms = {"prefill": 0.0, "decode": 0.0, "idle": 0.0}
         self.forward_count = {"prefill": 0, "decode": 0, "idle": 0}
+        self.traffic = [0, 0, 0]     # since last take_traffic(): sent_remote, recv_remote, assignments
+        self.elem_bytes = torch.tensor([], dtype=self.dtype).element_size()
 
     # ------------------------------------------------------------------ bookkeeping
     @property
@@ -87,8 +89,11 @@ class LocalBatch:
         return ev
 
     # ------------------------------------------------------------------ token handling
+    def _is_eos(self, s: Seq, tok: int) -> bool:
+        return tok in self.eos and not s.gen.ignore_eos
+
     def _finish_reason(self, s: Seq, tok: int, stopped: bool) -> Optional[str]:
-        if tok in self.eos or stopped:
+        if self._is_eos(s, tok) or stopped:
             return "stop"
         if len(s.tokens) >= s.gen.max_new_tokens or len(s.prompt) + len(s.tokens) >= self.max_seq_len:
             return "length"
@@ -99,12 +104,13 @@ class LocalBatch:
         ev, keep = [], []
         for i, (s, t) in enumerate(zip(seqs, toks)):
             s.tokens.append(int(t))
-            if t in self.eos:
+            eos = self._is_eos(s, int(t))
+            if eos:
                 delta, stopped = s.tracker.flush(), False
             else:
                 delta, stopped = s.tracker.add(t)
             reason = self._finish_reason(s, int(t), stopped)
-            if reason is not None and not stopped and t not in self.eos:
+            if reason is not None and not stopped and not eos:
                 delta += s.tracker.flush()
             ev.append((s.rid, int(t), delta, len(s.tokens) - 1, reason is not None, reason))
             if reason is None:
@@ -127,14 +133,26 @@ class LocalBatch:
     def _drain_moe(self) -> list:
         """Per MoE layer call: tokens received by this rank (its expert load). Clears layer stats."""
         loads = []
+        tr = self.traffic
         for m in self.layers:
             for st in m.stats:
                 loads.append(int(st["recv"]))
+                tr[0] += int(st["sent_remote"])
+                tr[1] += int(st["recv_remote"])
+                tr[2] += int(st["tokens"]) * m.top_k
                 if self.ctx.profile:
                     for k, v in st["timer"].read().items():
                         self.phase_ms[k] = self.phase_ms.get(k, 0.0) + float(v)
             m.stats.clear()
         return loads
+
+    def take_traffic(self) -> list:
+        t, self.traffic = self.traffic, [0, 0, 0]
+        return t
+
+    def set_policy(self, **kw) -> None:
+        for m in self.layers:
+            m.set_policy(**kw)
 
     def _timed(self, kind, fn):
         t = time.perf_counter()

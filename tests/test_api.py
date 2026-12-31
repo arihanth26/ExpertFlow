@@ -191,3 +191,78 @@ def test_two_process_engine_matches_hf(cache_dir, kw):
     assert out["imbalance"] is not None and out["imbalance"] >= 1.0
     assert out["dispatch"] == kw.get("dispatch", "primary")
     assert res[1][2] == "worker refused"
+    assert out["switched"] == want and out["after_reset"] == 0
+    assert 0 < out["remote_fraction"] < 1 and out["dispatch_bytes"] > 0 and out["combine_bytes"] > 0
+
+
+def test_server_facing_helpers(engine):
+    assert Engine.thread_safe is True
+    assert engine.count_tokens("hello") == len(engine._encode("hello")) == 5
+    msgs = [{"role": "user", "content": "hi"}]
+    rendered = engine.apply_chat_template(msgs)
+    assert engine.count_tokens(rendered) == engine.chat(msgs, GenerationConfig(max_new_tokens=1)).usage.prompt_tokens
+    r = engine.generate("abc", GenerationConfig(max_new_tokens=2), request_id="my-id")
+    assert r.request_id == "my-id"
+    rs = engine.generate(["a", "b"], GenerationConfig(max_new_tokens=2), request_id="batch")
+    assert [x.request_id for x in rs] == ["batch-0", "batch-1"]
+    rs = engine.generate(["a", "b"], GenerationConfig(max_new_tokens=2), request_id=["x1", "x2"])
+    assert [x.request_id for x in rs] == ["x1", "x2"]
+
+
+def test_from_config(cache_dir):
+    with Engine.from_config(EngineConfig(model=DEMO, device="cpu")) as e:
+        assert e.generate("hi", GenerationConfig(max_new_tokens=2)).usage.completion_tokens >= 1
+
+
+def test_cancel_batch_from_other_thread(engine):
+    import threading
+    import time
+    out = {}
+    th = threading.Thread(target=lambda: out.setdefault("r", engine.generate(
+        ["a", "b", "c"], GenerationConfig(max_new_tokens=100000), request_id="bc")))
+    th.start()
+    time.sleep(0.5)
+    for i in range(3):
+        engine.cancel(f"bc-{i}")
+    th.join(60)
+    assert [r.finish_reason for r in out["r"]] == ["cancelled"] * 3
+
+
+def test_concurrent_threads_match_sequential(engine):
+    from concurrent.futures import ThreadPoolExecutor
+    cfg = GenerationConfig(max_new_tokens=10)
+    want = [engine.generate(p, cfg).token_ids for p in PROMPTS]
+
+    def one(p):
+        return [e.token_id for e in engine.stream(p, cfg) if e.token_id >= 0]
+    with ThreadPoolExecutor(len(PROMPTS)) as ex:
+        got = list(ex.map(one, PROMPTS))
+    assert got == want
+
+
+def test_set_dispatch_and_reset_stats(cache_dir):
+    with Engine.from_pretrained(DEMO, device="cpu") as e:
+        ref = e.generate(PROMPTS[1], GenerationConfig(max_new_tokens=8)).token_ids
+        s = e.stats()
+        assert s.requests_completed == 1 and s.remote_fraction == 0.0 and s.dispatch_bytes == 0
+        with pytest.warns(ExperimentalFeatureWarning):
+            assert e.set_dispatch("round_robin") == "round_robin"
+        assert all(m.policy_args["policy"] == "round_robin" for m in e.moe.values())
+        assert e.generate(PROMPTS[1], GenerationConfig(max_new_tokens=8)).token_ids == ref
+        assert e.stats().dispatch == "round_robin"
+        assert e.set_dispatch("auto") == "primary"
+        with pytest.raises(ConfigError):
+            e.set_dispatch("bogus")
+        e.reset_stats()
+        s = e.stats()
+        assert s.requests_completed == 0 and s.completion_tokens == 0 and s.remote_fraction is None
+
+
+def test_ignore_eos(cache_dir):
+    with Engine.from_pretrained(DEMO, device="cpu") as e:
+        first = e.generate(PROMPTS[0], GenerationConfig(max_new_tokens=6)).token_ids[0]
+        e._batch.eos.add(first)   # pretend the first greedy token is end-of-sequence
+        r = e.generate(PROMPTS[0], GenerationConfig(max_new_tokens=6))
+        assert r.token_ids == [first] and r.finish_reason == "stop"
+        r = e.generate(PROMPTS[0], GenerationConfig(max_new_tokens=6, ignore_eos=True))
+        assert len(r.token_ids) == 6 and r.finish_reason == "length"

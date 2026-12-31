@@ -32,7 +32,9 @@ log = logging.getLogger("expertflow.runtime")
 # ---------------------------------------------------------------------------------------------- one step
 
 def step_local(batch: LocalBatch, cmd: dict, rank: int, world: int, ctrl_group=None) -> tuple:
-    """Run one scheduler step on this rank. Returns (events, moe_loads per forward pass)."""
+    """Run one scheduler step on this rank. Returns (events, moe_loads per forward pass, traffic counters)."""
+    if cmd.get("set_policy"):
+        batch.set_policy(**cmd["set_policy"])
     ev = batch.cancel(cmd.get("cancel", ()))
     batch.admit(cmd.get("admit", {}).get(rank, ()))
     has_dec, has_pre = bool(batch.active), bool(batch.pending)
@@ -58,7 +60,7 @@ def step_local(batch: LocalBatch, cmd: dict, rank: int, world: int, ctrl_group=N
         else:
             l = batch.idle_pass()
         loads.append(l)
-    return ev, loads
+    return ev, loads, batch.take_traffic()
 
 
 def worker_loop(batch: LocalBatch, rank: int, world: int, ctrl_group, device=None) -> None:
@@ -129,6 +131,8 @@ class Frontend:
         self.itl_sum, self.itl_n = 0.0, 0
         self.busy_s = 0.0
         self.imb_sum, self.imb_n = 0.0, 0
+        self.traffic = [0, 0, 0]
+        self.ops: list = []            # (control dict, threading.Event) applied on every rank between steps
         self.thread = threading.Thread(target=self._run, name="expertflow-scheduler", daemon=True)
         self.thread.start()
 
@@ -161,8 +165,37 @@ class Frontend:
             return dict(waiting=len(self.waiting) + len(self.incoming), running=sum(self.per_rank),
                         per_rank=list(self.per_rank))
 
+    def control(self, op: dict, timeout: float = 600.0) -> None:
+        """Apply a control operation (for example {"set_policy": {...}}) on every rank between two steps; blocks."""
+        done = threading.Event()
+        with self.lock:
+            if self.closing or self.error is not None:
+                from ..api_types import EngineClosedError
+                raise EngineClosedError("engine is closed or failed")
+            self.ops.append((op, done))
+        self.wake.set()
+        if not done.wait(timeout):
+            raise ExpertFlowError("control operation timed out")
+        if self.error is not None:
+            raise ExpertFlowError(f"engine failed: {self.error!r}")
+
+    def reset_stats(self) -> None:
+        with self.lock:
+            self.t0 = time.monotonic()
+            self.n_done = self.n_cancelled = self.n_error = 0
+            self.prompt_tokens = self.completion_tokens = 0
+            self.ttft_sum, self.ttft_n = 0.0, 0
+            self.itl_sum, self.itl_n = 0.0, 0
+            self.busy_s = 0.0
+            self.imb_sum, self.imb_n = 0.0, 0
+            self.traffic = [0, 0, 0]
+            if self.device is not None and self.device.type == "cuda":
+                torch.cuda.reset_peak_memory_stats(self.device)
+
     def stats(self) -> EngineStats:
         with self.lock:
+            sent, recv, assign = self.traffic
+            row = self.batch.H * self.batch.elem_bytes
             mem = None
             if self.device is not None and self.device.type == "cuda":
                 mem = int(torch.cuda.max_memory_allocated(self.device))
@@ -173,7 +206,9 @@ class Frontend:
                 mean_itl_s=self.itl_sum / self.itl_n if self.itl_n else None,
                 tokens_per_s=self.completion_tokens / self.busy_s if self.busy_s > 0 else None,
                 world_size=self.world, dispatch=self.dispatch, placement=self.placement,
-                moe_imbalance_mean=self.imb_sum / self.imb_n if self.imb_n else None, gpu_memory_bytes=mem)
+                moe_imbalance_mean=self.imb_sum / self.imb_n if self.imb_n else None, gpu_memory_bytes=mem,
+                dispatch_bytes=sent * row if assign else None, combine_bytes=recv * row if assign else None,
+                remote_fraction=sent / assign if assign else None)
 
     def close(self, timeout: float = 600.0) -> None:
         with self.lock:
@@ -191,20 +226,33 @@ class Frontend:
                     while self.incoming:
                         self.waiting.append(self.incoming.popleft())
                     cancels, self.cancels = self.cancels, set()
+                    ops, self.ops = self.ops, []
                     closing = self.closing
                 if closing:
+                    for _, ev in ops:
+                        ev.set()
                     self._finish_all("cancelled")
                     break
                 cancel_cmd = self._apply_cancels(cancels)
                 admit = self._assign()
-                if not admit and not cancel_cmd and sum(self.per_rank) == 0:
+                if not admit and not cancel_cmd and not ops and sum(self.per_rank) == 0:
                     self.wake.wait(0.5)
                     self.wake.clear()
                     continue
                 t = time.monotonic()
                 cmd = dict(op="step", admit=admit, cancel=sorted(cancel_cmd))
-                outs = self._step(cmd)
-                self.busy_s += time.monotonic() - t
+                pol = {}
+                for op, _ in ops:
+                    pol.update(op.get("set_policy", {}))
+                if pol:
+                    cmd["set_policy"] = pol
+                try:
+                    outs = self._step(cmd)
+                finally:
+                    for _, ev in ops:
+                        ev.set()
+                if sum(self.per_rank) or admit:
+                    self.busy_s += time.monotonic() - t
                 self._handle(outs)
         except BaseException as e:  # noqa: report to every waiting caller, then stop
             log.exception("scheduler failed")
@@ -257,6 +305,10 @@ class Frontend:
     def _handle(self, outs) -> None:
         now = time.monotonic()
         # MoE load imbalance per forward pass and layer: max over ranks / mean over ranks
+        with self.lock:
+            for o in outs:
+                for i in range(3):
+                    self.traffic[i] += o[2][i]
         if self.world > 1:
             n_pass = len(outs[0][1])
             for p in range(n_pass):
@@ -266,7 +318,7 @@ class Frontend:
                     if m > 0:
                         self.imb_sum += max(vals) / m
                         self.imb_n += 1
-        for ev, _ in outs:
+        for ev, _, _ in outs:
             for rid, tok, delta, idx, fin, reason in ev:
                 st = self.reqs.get(rid)
                 if st is None:
