@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<title>Results | ExpertFlow</title>
+<meta name="description" content="Measured results for ExpertFlow on Qwen3-30B-A3B and Mixtral-8x7B: speed, tail latency, imbalance, correctness, quality and cost, with the sealed evaluation status.">
+<!--#include head-->
+<script type="module" src="assets/js/results.js"></script>
+</head>
+<body>
+<!--#include header-->
+<main id="main">
+  <section class="section" style="padding-top:34px;padding-bottom:26px">
+    <div class="wrap">
+      <h1 style="font-size:clamp(1.8rem,3.4vw,2.5rem)">Results</h1>
+      <p class="lead" style="max-width:75ch"><b>Sending work to copies of busy experts made GPU load more even ({{v:wf_imb_range}}% lower imbalance) but did not make serving faster than hash dispatch on these GPU slices: water-fill took {{v:wf_slow_range}} times as long, and only ignoring the copies was faster.</b></p>
+      <p class="context-line"><b>Context:</b> Qwen3-30B-A3B-Instruct-2507 (rev {{v:q_rev}}), bf16, 8 MIG 2g.48gb slices of NVIDIA RTX PRO 6000 Blackwell Server Edition, no peer-to-peer (traffic through host memory), end-to-end serving with 256 requests per set, 16 or 32 extra copy slots, baseline: hash dispatch (vLLM-style). Development stage, 3 to 15 matched sets per comparison. Mixtral-8x7B (rev {{v:m_rev}}, 4 slices) is a separate check and is never pooled with Qwen.</p>
+      <p style="margin-top:12px"><!--#gen sealed_status--></p>
+      <!--#gen headline-->
+      <details>
+        <summary>Which result scopes exist</summary>
+        <div class="details-body small">
+          <ul>
+            <li><b>End-to-end serving, measured on GPUs</b> (strongest, shown by default): all speed, latency and imbalance numbers on this page.</li>
+            <li><b>Calibration measurements on GPUs</b>: per-layer phase timers and migration stalls, used for the cost model and the payback chart.</li>
+            <li><b>Derived from measurements</b>: the payback curve (labeled at the chart).</li>
+            <li><b>Recorded demo replay</b>: <a href="inside.html">Inside ExpertFlow</a>; 1, 4 and 16 requests, 40 answer pieces each.</li>
+            <li><b>CPU simulation and trace-driven models</b>: none are reported on this page. Earlier modeled results from an older project version are not mixed in.</li>
+          </ul>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <div class="wrap">
+    <section class="q-block" id="q1">
+      <h2>1. How many requests finish on time?{{i:Goodput|Requests per second that finish correctly and on time.}}</h2>
+      <!--#gen q1-->
+    </section>
+    <section class="q-block" id="q2">
+      <h2>2. Who waits the longest?{{i:P99|99 out of 100 requests finish within this time, approximately.}}</h2>
+      <!--#gen q2-->
+    </section>
+    <section class="q-block" id="q3">
+      <h2>3. Where did time go?{{i:Imbalance|The busiest GPU's work divided by the average GPU's work in a layer. Everyone waits for the busiest one.}}</h2>
+      <!--#gen q3-->
+    </section>
+    <section class="q-block" id="q4">
+      <h2>4. What actually helped?{{i:Matched set|One workload served by every policy, so differences come from the policy, not the inputs.}}</h2>
+      <!--#gen q4-->
+    </section>
+    <section class="q-block" id="q5">
+      <h2>5. Did answers change?{{i:Noise floor|How much the same model's top token already changes when only the batch size changes. Policies are judged against it.}}</h2>
+      <p class="takeaway">Replica policies stayed within the measured bf16 noise floor ({{v:q_rep_flips}} non-tie flips, bound {{v:q_bound}}). The distributed Qwen path against the stock Hugging Face model agreed on {{v:q_stock_top1}}% of top tokens but had {{v:q_stock_flips}} non-tie flips against a bound of {{v:q_stock_bound}}, so that check is <b>not verified</b> under the predeclared rule and is being investigated.</p>
+      <p class="small muted">The stock model was run on the CPU for this check because its 61 GB of bf16 weights do not fit one 48 GB slice.</p>
+      <!--#gen q5-->
+    </section>
+    <section class="q-block" id="q6">
+      <h2>6. What did it cost?{{i:GPU-hours per million tokens|Slice-hours used, divided by answer tokens produced, times one million. Lower is cheaper.}}</h2>
+      <!--#gen q6-->
+    </section>
+    <section class="q-block" id="all">
+      <h2>All measures</h2>
+      <p class="muted">Every per-arm measure from the summary tables, filterable. Download the full CSV and JSON on <a href="reproduce.html#downloads">Reproduce</a>.</p>
+      <!--#gen all_measures-->
+    </section>
+    <section class="q-block" id="issues">
+      <h2>Known data issues</h2>
+      <!--#gen data_issues-->
+      <p class="small muted">Development decision recorded in the freeze file: {{v:selected_label}} (freeze hash {{v:freeze_hash}}).</p>
+    </section>
+  </div>
+</main>
+<!--#include footer-->
+</body>
+</html>

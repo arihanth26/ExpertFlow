@@ -1,0 +1,120 @@
+{
+ "id": "on-time",
+ "title": "Share of requests that met the service targets at one matched load (Qwen, 16 extra slots, development)",
+ "units": "percent of requests; mean over matched sets (3 per arm and workload)",
+ "source": "results/summary/<run>/sets.csv stage D, slo_attainment and goodput_req_s, mean over sets",
+ "data": [
+  {
+   "scenario": "shift",
+   "arm": "D16-hash",
+   "slo_attainment": 0.888021,
+   "goodput_req_s": 2.047989,
+   "n_sets": 3,
+   "rate_req_s": 3.342
+  },
+  {
+   "scenario": "shift",
+   "arm": "D16-primary",
+   "slo_attainment": 0.96224,
+   "goodput_req_s": 2.21226,
+   "n_sets": 3,
+   "rate_req_s": 3.342
+  },
+  {
+   "scenario": "shift",
+   "arm": "D16-local",
+   "slo_attainment": 0.875,
+   "goodput_req_s": 1.9731,
+   "n_sets": 3,
+   "rate_req_s": 3.342
+  },
+  {
+   "scenario": "shift",
+   "arm": "D16-round_robin",
+   "slo_attainment": 0.901042,
+   "goodput_req_s": 2.023828,
+   "n_sets": 3,
+   "rate_req_s": 3.342
+  },
+  {
+   "scenario": "shift",
+   "arm": "D16-waterfill-global",
+   "slo_attainment": 0.0,
+   "goodput_req_s": 0.0,
+   "n_sets": 3,
+   "rate_req_s": 3.342
+  },
+  {
+   "scenario": "shift",
+   "arm": "D16-waterfill-local",
+   "slo_attainment": 0.0,
+   "goodput_req_s": 0.0,
+   "n_sets": 3,
+   "rate_req_s": 3.342
+  },
+  {
+   "scenario": "shift",
+   "arm": "D16-waterfill-stale",
+   "slo_attainment": 0.0,
+   "goodput_req_s": 0.0,
+   "n_sets": 3,
+   "rate_req_s": 3.342
+  },
+  {
+   "scenario": "stable",
+   "arm": "D16-hash",
+   "slo_attainment": 0.910156,
+   "goodput_req_s": 1.978044,
+   "n_sets": 3,
+   "rate_req_s": 3.342
+  },
+  {
+   "scenario": "stable",
+   "arm": "D16-primary",
+   "slo_attainment": 0.940104,
+   "goodput_req_s": 2.035468,
+   "n_sets": 3,
+   "rate_req_s": 3.342
+  },
+  {
+   "scenario": "stable",
+   "arm": "D16-local",
+   "slo_attainment": 0.842448,
+   "goodput_req_s": 1.7318,
+   "n_sets": 3,
+   "rate_req_s": 3.342
+  },
+  {
+   "scenario": "stable",
+   "arm": "D16-round_robin",
+   "slo_attainment": 0.86849,
+   "goodput_req_s": 1.829671,
+   "n_sets": 3,
+   "rate_req_s": 3.342
+  },
+  {
+   "scenario": "stable",
+   "arm": "D16-waterfill-global",
+   "slo_attainment": 0.0,
+   "goodput_req_s": 0.0,
+   "n_sets": 3,
+   "rate_req_s": 3.342
+  },
+  {
+   "scenario": "stable",
+   "arm": "D16-waterfill-local",
+   "slo_attainment": 0.0,
+   "goodput_req_s": 0.0,
+   "n_sets": 3,
+   "rate_req_s": 3.342
+  },
+  {
+   "scenario": "stable",
+   "arm": "D16-waterfill-stale",
+   "slo_attainment": 0.0,
+   "goodput_req_s": 0.0,
+   "n_sets": 3,
+   "rate_req_s": 3.342
+  }
+ ]
+}

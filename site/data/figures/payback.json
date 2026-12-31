@@ -1,0 +1,24 @@
+{
+ "id": "payback",
+ "title": "Would moving a copy pay for itself? (derived from calibration measurements)",
+ "units": "derived: net = steps x measured per-step saving minus measured move stall",
+ "source": "calibration.json move_ms, per_step_saving_ms, H, persistence",
+ "data": [
+  {
+   "model": "qwen",
+   "move_ms": 2072.831,
+   "per_step_saving_ms": 0.0008963362391214424,
+   "break_even_steps": 2312560,
+   "persistence_steps": 128,
+   "net_at_persistence_ms": -2072.7163
+  },
+  {
+   "model": "mixtral",
+   "move_ms": 2656.598,
+   "per_step_saving_ms": 0.004267318992717151,
+   "break_even_steps": 622546,
+   "persistence_steps": 128,
+   "net_at_persistence_ms": -2656.0518
+  }
+ ]
+}

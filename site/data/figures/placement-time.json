@@ -1,0 +1,50 @@
+{
+ "id": "placement-time",
+ "title": "Placement choices and controllers against prefix-fit placement (Qwen, development)",
+ "units": "percent; 15 matched sets; paired bootstrap 95% interval",
+ "source": "frozen.json stages.M.comparisons[*].time_gain",
+ "data": [
+  {
+   "policy": "eplb",
+   "time_gain_pct": -0.1939,
+   "ci_lo": -1.6329,
+   "ci_hi": 1.0417,
+   "n_sets": 15
+  },
+  {
+   "policy": "uniform",
+   "time_gain_pct": -0.4038,
+   "ci_lo": -1.519,
+   "ci_hi": 0.3799,
+   "n_sets": 15
+  },
+  {
+   "policy": "peak",
+   "time_gain_pct": -0.5302,
+   "ci_lo": -1.8021,
+   "ci_hi": 0.4291,
+   "n_sets": 15
+  },
+  {
+   "policy": "ctl-smoothed",
+   "time_gain_pct": -1.788,
+   "ci_lo": -2.7211,
+   "ci_hi": -0.7994,
+   "n_sets": 15
+  },
+  {
+   "policy": "ctl-speed",
+   "time_gain_pct": -1.7926,
+   "ci_lo": -2.5586,
+   "ci_hi": -0.9121,
+   "n_sets": 15
+  },
+  {
+   "policy": "ctl-conservative",
+   "time_gain_pct": -1.8944,
+   "ci_lo": -2.4172,
+   "ci_hi": -1.2923,
+   "n_sets": 15
+  }
+ ]
+}

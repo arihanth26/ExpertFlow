@@ -1,0 +1,88 @@
+{
+ "id": "equivalence-flips",
+ "title": "Next-token agreement on identical inputs (teacher-forced)",
+ "units": "count of positions where the top-1 token differs and is not a near-tie",
+ "source": "results/summary/<run>/equivalence.json verdict.checks",
+ "data": [
+  {
+   "model": "qwen",
+   "check": "ep_primary_vs_stock_hf",
+   "flips": 21,
+   "bound": 17.08,
+   "ok": false,
+   "n": 1014
+  },
+  {
+   "model": "qwen",
+   "check": "hash_vs_ep_primary",
+   "flips": 10,
+   "bound": 17.08,
+   "ok": true,
+   "n": 1014
+  },
+  {
+   "model": "qwen",
+   "check": "round_robin_vs_ep_primary",
+   "flips": 6,
+   "bound": 17.08,
+   "ok": true,
+   "n": 1014
+  },
+  {
+   "model": "qwen",
+   "check": "local_vs_ep_primary",
+   "flips": 6,
+   "bound": 17.08,
+   "ok": true,
+   "n": 1014
+  },
+  {
+   "model": "qwen",
+   "check": "waterfill_vs_ep_primary",
+   "flips": 7,
+   "bound": 17.08,
+   "ok": true,
+   "n": 1014
+  },
+  {
+   "model": "qwen",
+   "check": "greedy_vs_ep_primary",
+   "flips": 9,
+   "bound": 17.08,
+   "ok": true,
+   "n": 1014
+  },
+  {
+   "model": "mixtral",
+   "check": "hash_vs_ep_primary",
+   "flips": 7,
+   "bound": 17.08,
+   "ok": true,
+   "n": 380
+  },
+  {
+   "model": "mixtral",
+   "check": "round_robin_vs_ep_primary",
+   "flips": 5,
+   "bound": 17.08,
+   "ok": true,
+   "n": 380
+  },
+  {
+   "model": "mixtral",
+   "check": "waterfill_vs_ep_primary",
+   "flips": 4,
+   "bound": 17.08,
+   "ok": true,
+   "n": 380
+  },
+  {
+   "model": "mixtral",
+   "check": "greedy_vs_ep_primary",
+   "flips": 4,
+   "bound": 17.08,
+   "ok": true,
+   "n": 380
+  }
+ ]
+}

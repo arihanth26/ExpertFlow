@@ -1,0 +1,43 @@
+{
+ "id": "imbalance-vs-time",
+ "title": "More even work did not mean faster serving (Qwen, 16 extra slots, development)",
+ "units": "percent; 3 matched sets; paired bootstrap 95% interval",
+ "source": "frozen.json stages.D['16'].comparisons[*].imbalance_change_pct and time_gain",
+ "data": [
+  {
+   "policy": "primary",
+   "imbalance_change_pct": 13.9785,
+   "time_gain_pct": 3.3865
+  },
+  {
+   "policy": "local",
+   "imbalance_change_pct": -0.9611,
+   "time_gain_pct": -7.0079
+  },
+  {
+   "policy": "round_robin",
+   "imbalance_change_pct": -1.5527,
+   "time_gain_pct": -5.5372
+  },
+  {
+   "policy": "greedy",
+   "imbalance_change_pct": -12.1577,
+   "time_gain_pct": -94.3331
+  },
+  {
+   "policy": "waterfill-global",
+   "imbalance_change_pct": -14.0322,
+   "time_gain_pct": -106.7217
+  },
+  {
+   "policy": "waterfill-local",
+   "imbalance_change_pct": -9.2201,
+   "time_gain_pct": -103.4004
+  },
+  {
+   "policy": "waterfill-stale",
+   "imbalance_change_pct": -1.9026,
+   "time_gain_pct": -123.3515
+  }
+ ]
+}

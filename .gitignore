@@ -16,3 +16,5 @@ ops/ledger.jsonl
 ops/campaign.json
 ops/STATUS-JOBS.md
 ops/ledger-v2.jsonl
+site/qa/screenshots/
+site/qa/qa-report.json

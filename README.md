@@ -160,6 +160,21 @@ for scheduler limits and MIG setup.
 | `slurm/` | Batch scripts for the campaign |
 | `tests/` | Unit, distributed, model-equivalence, reporting and packaging tests |
 | `docs/` | Documentation |
+| `expertflow/site_data.py` | Builds the website from `results/summary` (charts, replay, downloads; no raw files or host names) |
+| `site/` | Website source (pages, styles, scripts, vendored KaTeX) and browser QA in `site/qa/` |
+
+## Website
+
+The project website is built from the committed result summaries and deployed to GitHub Pages by
+`.github/workflows/pages.yml` on pushes to `main`. To build and check it locally (no GPU, no model):
+
+```bash
+pip install -e ".[dev]" matplotlib
+python -m expertflow.site_data            # writes site/data, site/assets/figures and site/dist
+python -m pytest -q tests/test_site_data.py
+cd site && npm ci && npx playwright install chromium && node qa/qa.mjs   # browser QA at /ExpertFlow/
+node qa/serve.mjs                          # preview at http://localhost:4173/ExpertFlow/
+```
 
 ## Contributing
 

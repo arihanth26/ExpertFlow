@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<title>Reproduce | ExpertFlow</title>
+<meta name="description" content="Install, run and check ExpertFlow: setup, commands, hardware, pinned model revisions, data sources, limitations and sanitized downloads.">
+<!--#include head-->
+</head>
+<body>
+<!--#include header-->
+<main id="main">
+  <section class="section" style="padding-top:34px">
+    <div class="wrap prose">
+      <h1 style="font-size:clamp(1.8rem,3.4vw,2.5rem)">Reproduce</h1>
+      <p class="lead">Everything needed to rerun the experiments, rebuild this site, and check the numbers yourself.</p>
+
+      <h2 id="setup">1. Set up</h2>
+      <pre><code>git clone https://github.com/arihanth26/ExpertFlow.git
+cd ExpertFlow
+python -m venv .venv &amp;&amp; . .venv/bin/activate
+pip install -e ".[dev]"
+python -m pytest tests/          # unit, distributed (gloo, CPU) and model-equivalence tests
+python -m expertflow.cli doctor --local-only</code></pre>
+      <p>Python 3.11 or newer. The engine uses PyTorch, Hugging Face Transformers 5.x, safetensors and NumPy. Tests run on a CPU; experiments need GPUs.</p>
+
+      <h2 id="hardware">2. Hardware used</h2>
+      <ul>
+        <li>NVIDIA RTX PRO 6000 Blackwell Server Edition, split into MIG 2g.48gb slices (half a card, 48 GB each).</li>
+        <li>Qwen3-30B-A3B on 8 slices; Mixtral-8x7B on 4 slices. One node per run.</li>
+        <li>The slices have no peer-to-peer path, so GPU-to-GPU traffic goes through host shared memory. This is the main reason per-token dispatch overhead dominates here.</li>
+        <li>Any Slurm GPU cluster with enough memory per GPU should work; results on faster links may differ.</li>
+      </ul>
+
+      <h2 id="commands">3. Run the experiments</h2>
+      <pre><code>python -m expertflow.cli prepare      # download pinned public datasets, check sha256, make hash splits
+python -m expertflow.cli plan         # write content-addressed experiment plans (plans/)
+python -m expertflow.cli submit       # submit sharded Slurm jobs (needs ops/remote.json for your cluster)
+python -m expertflow.cli status       # job and block status
+python -m expertflow.cli collect      # copy finished block records into results/raw (kept private)
+python -m expertflow.cli summarize    # build results/summary tables, freeze and gate files
+python -m expertflow.cli build-site   # rebuild this website into site/dist</code></pre>
+      <p>Cluster settings go in <code>ops/remote.json</code>, which is never committed: an SSH host, a user name, a working directory, and the Slurm account and QoS to charge. Stages can also be submitted one at a time with <code>calibrate</code>, <code>develop</code>, <code>freeze</code> and <code>evaluate</code>; <code>resume</code> resubmits only unfinished blocks.</p>
+      <p>Experiment scope: calibration and equivalence (wave 1 and 2), development comparisons with cheap quality checks (wave 3), an automatic freeze (wave 4), then the sealed evaluation on held-out test workloads with full quality benchmarks (wave 5). Development data never tunes the sealed comparison.</p>
+
+      <h2 id="models">4. Models</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th scope="col">Model</th><th scope="col">Revision</th><th scope="col">Experts</th><th scope="col">Precision</th><th scope="col">Role</th></tr></thead>
+        <tbody>
+          <tr><td><a href="https://huggingface.co/Qwen/Qwen3-30B-A3B-Instruct-2507">Qwen/Qwen3-30B-A3B-Instruct-2507</a></td><td><code>{{v:q_rev}}</code></td><td class="num">8 of 128</td><td>bf16</td><td>Primary model, full study</td></tr>
+          <tr><td><a href="https://huggingface.co/mistralai/Mixtral-8x7B-Instruct-v0.1">mistralai/Mixtral-8x7B-Instruct-v0.1</a></td><td><code>{{v:m_rev}}</code></td><td class="num">2 of 8</td><td>bf16</td><td>Cross-architecture check</td></tr>
+        </tbody>
+      </table></div>
+
+      <h2 id="data">5. Data sources</h2>
+      <!--#gen manifest-->
+      <p class="small muted">Demo prompts (R1 to R16) are self-authored public examples written for the replay.</p>
+
+      <h2 id="site">6. Rebuild and test this website</h2>
+      <pre><code>pip install matplotlib numpy pytest
+python -m expertflow.site_data            # results/summary -&gt; site/data, figures, site/dist
+python -m pytest tests/test_site_data.py  # chart values equal the source tables
+cd site &amp;&amp; npm install &amp;&amp; npx playwright install chromium
+node qa/qa.mjs                            # browser checks at the /ExpertFlow/ subpath</code></pre>
+      <p>The build re-reads whatever result files exist, shows "pending" for missing or invalid inputs, and fails if a host name or a cluster path would be published. Replay events are regenerated when a recorded demo block is present under <code>results/raw</code>; otherwise the committed sanitized event files are kept.</p>
+
+      <h2 id="limits">7. Limitations</h2>
+      <ul>
+        <li>One hardware configuration: MIG slices without peer-to-peer links. Faster interconnects or larger batches may change the balance between dispatch overhead and load imbalance.</li>
+        <li>The sealed final evaluation is still running; its results are shown as pending until complete.</li>
+        <li>The Qwen distributed path against the stock model is not verified under the predeclared rule (21 non-tie flips against a bound of 17.08) and is being investigated.</li>
+        <li>HumanEval is not run: executing generated code needs an authorized sandbox.</li>
+        <li>Energy per token and dollar cost are unavailable: power cannot be attributed to one MIG slice, and no documented hourly rate is recorded.</li>
+        <li>Per-request p99 is not reported for 256-request sets; it is below the predeclared 10,000-event floor.</li>
+        <li>The demo replay keeps 4 of 48 layers to stay small, and the demo recorded no weight moves.</li>
+      </ul>
+
+      <h2 id="downloads">8. Sanitized downloads</h2>
+      <!--#gen downloads-->
+    </div>
+  </section>
+</main>
+<!--#include footer-->
+</body>
+</html>

@@ -1,0 +1,116 @@
+{
+ "id": "layer-phases",
+ "title": "Where one MoE layer spends its time (calibration, fixed workload)",
+ "units": "ms per layer step, mean over all layers and steps of one calibration run (Qwen 18,240 layer steps)",
+ "source": "results/summary/<run>/calibration.json ['fixed/primary'|'fixed/round_robin'].moe.phase_ms[*].mean",
+ "data": [
+  {
+   "model": "qwen",
+   "phase": "router",
+   "primary_ms": 0.1204,
+   "round_robin_ms": 0.1193
+  },
+  {
+   "model": "qwen",
+   "phase": "info",
+   "primary_ms": 0.1245,
+   "round_robin_ms": 0.1233
+  },
+  {
+   "model": "qwen",
+   "phase": "decide",
+   "primary_ms": 0.1027,
+   "round_robin_ms": 0.2945
+  },
+  {
+   "model": "qwen",
+   "phase": "pack",
+   "primary_ms": 0.1564,
+   "round_robin_ms": 0.1504
+  },
+  {
+   "model": "qwen",
+   "phase": "a2a_counts",
+   "primary_ms": 0.8966,
+   "round_robin_ms": 0.7509
+  },
+  {
+   "model": "qwen",
+   "phase": "a2a_dispatch",
+   "primary_ms": 0.2151,
+   "round_robin_ms": 0.221
+  },
+  {
+   "model": "qwen",
+   "phase": "compute",
+   "primary_ms": 1.0201,
+   "round_robin_ms": 1.0624
+  },
+  {
+   "model": "qwen",
+   "phase": "a2a_combine",
+   "primary_ms": 0.4693,
+   "round_robin_ms": 0.4397
+  },
+  {
+   "model": "qwen",
+   "phase": "combine",
+   "primary_ms": 0.1122,
+   "round_robin_ms": 0.122
+  },
+  {
+   "model": "mixtral",
+   "phase": "router",
+   "primary_ms": 0.0706,
+   "round_robin_ms": 0.0532
+  },
+  {
+   "model": "mixtral",
+   "phase": "info",
+   "primary_ms": 0.1251,
+   "round_robin_ms": 0.1168
+  },
+  {
+   "model": "mixtral",
+   "phase": "decide",
+   "primary_ms": 0.1224,
+   "round_robin_ms": 0.3568
+  },
+  {
+   "model": "mixtral",
+   "phase": "pack",
+   "primary_ms": 0.2659,
+   "round_robin_ms": 0.1749
+  },
+  {
+   "model": "mixtral",
+   "phase": "a2a_counts",
+   "primary_ms": 0.6334,
+   "round_robin_ms": 0.5654
+  },
+  {
+   "model": "mixtral",
+   "phase": "a2a_dispatch",
+   "primary_ms": 0.1959,
+   "round_robin_ms": 0.1979
+  },
+  {
+   "model": "mixtral",
+   "phase": "compute",
+   "primary_ms": 1.6856,
+   "round_robin_ms": 1.8461
+  },
+  {
+   "model": "mixtral",
+   "phase": "a2a_combine",
+   "primary_ms": 0.9972,
+   "round_robin_ms": 0.3468
+  },
+  {
+   "model": "mixtral",
+   "phase": "combine",
+   "primary_ms": 0.0245,
+   "round_robin_ms": 0.0359
+  }
+ ]
+}
