@@ -668,8 +668,9 @@ def render_dist(site: Path, dist: Path, base: str, build_info: dict, site_data: 
         for name, txt in partials.items():
             html = html.replace(f"<!--#include {name}-->", txt)
         cur = page.name
+        current_attr = ' aria-current="page"'
         nav = "\n".join(
-            f'<li><a href="{href}"{" aria-current=\"page\"" if href == cur else ""}>{label}</a></li>'
+            f'<li><a href="{href}"{current_attr if href == cur else ""}>{label}</a></li>'
             for href, label in nav_pages)
         html = html.replace("<!--#nav-->", nav)
         html = html.replace("{{BUILD_DATE}}", build_info["date"]).replace("{{BUILD_ID}}", build_info["id"])
