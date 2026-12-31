@@ -179,3 +179,66 @@ def test_ep_fp32_matches_stock_fp32(tiny, world, port, extra):
         assert "ep-bf16-primary-batch1" in p2["variants"]
         assert not vd["outcome"].startswith(("D-FAIL", "HARNESS"))
     print(f"DIAG-TINY world={world} " + json.dumps(summary))
+
+
+def test_negative_control_detects_and_localizes_a_corrupted_expert(tiny):
+    """The harness must not be blind: a 1 percent error in one expert of layer 1 (world 1, no process
+    group needed) must fail rule D2 at layer 1 and leave layer 0 untouched."""
+    from expertflow import model as mdl
+    from expertflow import placement as pl
+    from expertflow.ep import EPContext
+    from transformers import AutoConfig
+    ck = str(tiny["ck"])
+    cfg = AutoConfig.from_pretrained(ck)
+    ctx = EPContext(0, 1, torch.device("cpu"))
+    places = {l: pl.uniform(mdl.num_experts(cfg), 1, 0) for l in mdl.moe_layer_ids(cfg)}
+    model, moe, _ = mdl.build(ck, ctx, places, dtype=torch.float32)
+    j = list(moe[1].placement.slots[0]).index(3)
+    moe[1].w2[j].mul_(1.01)
+    T = eq.load_reference(tiny["d"] / "p1" / "ref" / "T32")
+    peer, cap = eq.Peer(ctx, moe), eq.Capture(model, moe)
+    lg = eq.run_full(model, tiny["ids"], tiny["mask"], peer, cap)
+    fr = eq.compare_records(T, cap.records(), "fr")
+    kw = cap.layer_kwargs
+    cap.reset()
+    eq.run_tfl(model, T["h_in"], tiny["mask"], kw, peer, cap)
+    tfl = eq.compare_records(T, cap.records(), "tfl")
+    cap.reset()
+    eq.run_tfm(model, T["moe_in"], peer, cap)
+    tfm = eq.compare_records(T, cap.records(), "tfm")
+    assert tfm[0]["moe_out_matched"]["rel"] == 0.0 and tfm[1]["moe_out_matched"]["rel"] > 1e-4
+    v = dict(spec=dict(dtype="float32"), fr=fr, tfl=tfl, tfm=tfm, logits_vs_T32=eq.logits_metrics(T["logits"], lg))
+    d = verdict.defect(v, tiny["p1"])
+    assert d["status"] == "fail" and d["D2"]["status"] == "fail" and d["D2"]["first_fail_layer"] == 1, d
+    assert d["component"] == "experts or combine" and d["earliest_failing_layer"] == 1
+    assert eq.earliest_divergence(eq.series(fr), [1e-4] * len(fr), 3) == 1
+    print("DIAG-NEGATIVE-CONTROL tfm_rel=" + json.dumps([r["moe_out_matched"]["rel"] for r in tfm]))
+
+
+def test_cli_end_to_end_with_real_tokenizer(tmp_path):
+    """phase1 and phase2 command-line paths with the real Qwen tokenizer and chat template on the tiny
+    model (2 gloo ranks), then the verdict CLI. Skipped when the tokenizer cannot be downloaded."""
+    from expertflow import smoke
+    try:
+        ck = smoke.tiny_model(tmp_path)
+    except Exception as e:  # noqa: offline environment
+        pytest.skip(f"tokenizer unavailable: {e!r}")
+    data = tmp_path / "data"
+    data.mkdir()
+    rows = []
+    for cls in ("text", "math", "code"):
+        for i in range(4):
+            rows.append(dict(rid=f"{cls}-{i}", cls=cls, split="calibration", prompt=f"Prompt {i} about {cls}: " + "word " * (5 + 3 * i)))
+    (data / "prompts.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    p1 = tmp_path / "p1"
+    phase1.main(["--model-path", str(ck), "--data-dir", str(data), "--out", str(p1), "--n-seqs", "3", "--seq-len", "24",
+                 "--gen-new", "3", "--variants", "T32,S16"])
+    r1 = json.loads((p1 / "phase1.json").read_text())
+    assert r1["inputs"]["batch"][0] == 3 and r1["inputs"]["n_prompts"] == len(eq.CHAT_PROMPTS)
+    assert "S16" in r1["variants"] and "logits" in r1["variants"]["S16"]
+    res = phase2.run_local(ck, p1, tmp_path / "p2", world=2, port=29651, variants=["ep-fp32-primary"], extra=2)
+    assert all(r[1] == "ok" for r in res), res
+    verdict.main(["--phase1", str(p1 / "phase1.json"), "--phase2", str(tmp_path / "p2" / "phase2.json"), "--out", str(tmp_path / "v.json")])
+    v = json.loads((tmp_path / "v.json").read_text())
+    assert v["D"]["ep-fp32-primary"]["D1"]["status"] == "pass" and v["D"]["ep-fp32-primary"]["D2"]["status"] == "pass"
+    assert v["outcome"] == "PENDING"  # round_robin fp32 and bf16 variants were not run: never reported as pass
