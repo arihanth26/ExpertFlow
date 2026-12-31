@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.smoke/
+data/raw/
+data/prepared/
+results/raw/
+ops/remote.json
+ops/commands.log
+ops/doctor-*.json
+site/node_modules/
+site/dist/
+.pytest_cache/
+.hypothesis/

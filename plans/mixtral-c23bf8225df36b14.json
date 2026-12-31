@@ -1,0 +1,511 @@
+{
+ "model": {
+  "repo": "mistralai/Mixtral-8x7B-Instruct-v0.1",
+  "revision": "602298b38fe3",
+  "experts": 8,
+  "top_k": 2
+ },
+ "world": 4,
+ "extra": 4,
+ "max_batch": 16,
+ "margin_s": 900,
+ "est_factor": 1.5,
+ "blocks": [
+  {
+   "id": "x1-equivalence",
+   "type": "equivalence",
+   "n_seqs": 4,
+   "seq_len": 256,
+   "extra": 4,
+   "est_s": 1800,
+   "stock_reference": false,
+   "policies": [
+    "primary",
+    "hash",
+    "round_robin",
+    "waterfill",
+    "greedy"
+   ],
+   "critical": true
+  },
+  {
+   "id": "x2-calibrate",
+   "type": "calibrate",
+   "scenarios": [
+    "fixed",
+    "shift"
+   ],
+   "n": 128,
+   "n_trace": 64,
+   "est_s": 2400,
+   "critical": true
+  },
+  {
+   "id": "x2-calib-load",
+   "type": "calib_load",
+   "n": 128,
+   "rate": "cap50",
+   "est_s": 600
+  },
+  {
+   "id": "x3-S-fixed-1",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "test",
+   "seed": 3001,
+   "n": 128,
+   "rate": null,
+   "arms": [
+    {
+     "name": "X-noreplica",
+     "placement": "uniform",
+     "extra": 0,
+     "policy": "primary"
+    },
+    {
+     "name": "X-baseline",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "hash"
+    },
+    {
+     "name": "X-dispatch",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "X-joint",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8,
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 1020,
+   "stage": "X"
+  },
+  {
+   "id": "x3-S-fixed-2",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "test",
+   "seed": 3002,
+   "n": 128,
+   "rate": null,
+   "arms": [
+    {
+     "name": "X-noreplica",
+     "placement": "uniform",
+     "extra": 0,
+     "policy": "primary"
+    },
+    {
+     "name": "X-baseline",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "hash"
+    },
+    {
+     "name": "X-dispatch",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "X-joint",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8,
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 1020,
+   "stage": "X"
+  },
+  {
+   "id": "x3-S-fixed-3",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "test",
+   "seed": 3003,
+   "n": 128,
+   "rate": null,
+   "arms": [
+    {
+     "name": "X-noreplica",
+     "placement": "uniform",
+     "extra": 0,
+     "policy": "primary"
+    },
+    {
+     "name": "X-baseline",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "hash"
+    },
+    {
+     "name": "X-dispatch",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "X-joint",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8,
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 1020,
+   "stage": "X"
+  },
+  {
+   "id": "x3-S-fixed-4",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "test",
+   "seed": 3004,
+   "n": 128,
+   "rate": null,
+   "arms": [
+    {
+     "name": "X-noreplica",
+     "placement": "uniform",
+     "extra": 0,
+     "policy": "primary"
+    },
+    {
+     "name": "X-baseline",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "hash"
+    },
+    {
+     "name": "X-dispatch",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "X-joint",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8,
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 1020,
+   "stage": "X"
+  },
+  {
+   "id": "x3-S-fixed-5",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "test",
+   "seed": 3005,
+   "n": 128,
+   "rate": null,
+   "arms": [
+    {
+     "name": "X-noreplica",
+     "placement": "uniform",
+     "extra": 0,
+     "policy": "primary"
+    },
+    {
+     "name": "X-baseline",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "hash"
+    },
+    {
+     "name": "X-dispatch",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "X-joint",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8,
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 1020,
+   "stage": "X"
+  },
+  {
+   "id": "x3-S-shift-1",
+   "type": "set",
+   "scenario": "shift",
+   "split": "test",
+   "seed": 3001,
+   "n": 128,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "X-noreplica",
+     "placement": "uniform",
+     "extra": 0,
+     "policy": "primary"
+    },
+    {
+     "name": "X-baseline",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "hash"
+    },
+    {
+     "name": "X-dispatch",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "X-joint",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8,
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 1020,
+   "stage": "X"
+  },
+  {
+   "id": "x3-S-shift-2",
+   "type": "set",
+   "scenario": "shift",
+   "split": "test",
+   "seed": 3002,
+   "n": 128,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "X-noreplica",
+     "placement": "uniform",
+     "extra": 0,
+     "policy": "primary"
+    },
+    {
+     "name": "X-baseline",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "hash"
+    },
+    {
+     "name": "X-dispatch",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "X-joint",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8,
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 1020,
+   "stage": "X"
+  },
+  {
+   "id": "x3-S-shift-3",
+   "type": "set",
+   "scenario": "shift",
+   "split": "test",
+   "seed": 3003,
+   "n": 128,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "X-noreplica",
+     "placement": "uniform",
+     "extra": 0,
+     "policy": "primary"
+    },
+    {
+     "name": "X-baseline",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "hash"
+    },
+    {
+     "name": "X-dispatch",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "X-joint",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8,
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 1020,
+   "stage": "X"
+  },
+  {
+   "id": "x3-S-shift-4",
+   "type": "set",
+   "scenario": "shift",
+   "split": "test",
+   "seed": 3004,
+   "n": 128,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "X-noreplica",
+     "placement": "uniform",
+     "extra": 0,
+     "policy": "primary"
+    },
+    {
+     "name": "X-baseline",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "hash"
+    },
+    {
+     "name": "X-dispatch",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "X-joint",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8,
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 1020,
+   "stage": "X"
+  },
+  {
+   "id": "x3-S-shift-5",
+   "type": "set",
+   "scenario": "shift",
+   "split": "test",
+   "seed": 3005,
+   "n": 128,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "X-noreplica",
+     "placement": "uniform",
+     "extra": 0,
+     "policy": "primary"
+    },
+    {
+     "name": "X-baseline",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "hash"
+    },
+    {
+     "name": "X-dispatch",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "X-joint",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8,
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 1020,
+   "stage": "X"
+  }
+ ]
+}

@@ -1,0 +1,143 @@
+{
+ "sources": {
+  "dolly": {
+   "repo": "databricks/databricks-dolly-15k",
+   "revision": "bdd27f4d94b9c1f951818a7da7fd7aeea5dbff1a",
+   "file": "databricks-dolly-15k.jsonl",
+   "license": "CC-BY-SA-3.0",
+   "sha256": "2df9083338b4abd6bceb5635764dab5d833b393b55759dffb0959b6fcbf794ec",
+   "n": 15011
+  },
+  "gsm8k_train": {
+   "repo": "openai/gsm8k",
+   "revision": "740312add88f781978c0658806c59bc2815b9866",
+   "file": "main/train-00000-of-00001.parquet",
+   "license": "MIT",
+   "sha256": "ea82612ea9582142387730c793eb67d3b12849002bc0b7fa6f8efafa7351419d",
+   "n": 7473
+  },
+  "gsm8k_test": {
+   "repo": "openai/gsm8k",
+   "revision": "740312add88f781978c0658806c59bc2815b9866",
+   "file": "main/test-00000-of-00001.parquet",
+   "license": "MIT",
+   "sha256": "ee7b8da9e381df27b9e3f7758a159ab2bdaa4dbaa910546cbbc47e0cb44e4f59",
+   "n": 1319
+  },
+  "mbpp": {
+   "repo": "google-research-datasets/mbpp",
+   "revision": "4bb6404fdc6cacfda99d4ac4205087b89d32030c",
+   "file": "full/train-00000-of-00001.parquet",
+   "license": "CC-BY-4.0",
+   "sha256": "09d125ca31edacb7800be8c67c45abff618faf0214ff551291817d06bdb914ae",
+   "n": 374
+  },
+  "mbpp_val": {
+   "repo": "google-research-datasets/mbpp",
+   "revision": "4bb6404fdc6cacfda99d4ac4205087b89d32030c",
+   "file": "full/validation-00000-of-00001.parquet",
+   "license": "CC-BY-4.0",
+   "sha256": "3f0ec060987432d99fe8fb409d31e6c67445b208a01741c5583517c80a10fe80",
+   "n": 90
+  },
+  "mmlu_test": {
+   "repo": "cais/mmlu",
+   "revision": "c30699e8356da336a370243923dbaf21066bb9fe",
+   "file": "all/test-00000-of-00001.parquet",
+   "license": "MIT",
+   "sha256": "74a41822ce7d3def56e1682f958469c04642a5336a5ce912fa375fdb90fb25d7",
+   "n": 14042
+  },
+  "mmlu_dev": {
+   "repo": "cais/mmlu",
+   "revision": "c30699e8356da336a370243923dbaf21066bb9fe",
+   "file": "all/dev-00000-of-00001.parquet",
+   "license": "MIT",
+   "sha256": "2b19bde1ed8ca6b482fb283abc90e8e0d9d228947029c0b91795d64b28b3bc3f",
+   "n": 285
+  },
+  "hellaswag_val": {
+   "repo": "Rowan/hellaswag",
+   "revision": "218ec52e09a7e7462a5400043bb9a69a41d06b76",
+   "file": "data/validation-00000-of-00001.parquet",
+   "license": "MIT",
+   "sha256": "899813071e1e95efafec90f856e1987d2150fa4d020fc005df6962c259f660cd",
+   "n": 10042
+  },
+  "wikitext2_test": {
+   "repo": "Salesforce/wikitext",
+   "revision": "b08601e04326c79dfdd32d625aee71d232d685c3",
+   "file": "wikitext-2-raw-v1/test-00000-of-00001.parquet",
+   "license": "CC-BY-SA-3.0",
+   "sha256": "5f1bea067869d04849c0f975a2b29c4ff47d867f484f5010ea5e861eab246d91",
+   "n": 4358
+  },
+  "humaneval": {
+   "repo": "openai/openai_humaneval",
+   "revision": "7dce6050a7d6d172f3cc5c32aa97f52fa1a2e544",
+   "file": "openai_humaneval/test-00000-of-00001.parquet",
+   "license": "MIT",
+   "sha256": "2f2871a15fbc95b6c683043359f4ed8e144c5a1c4f24f25f66bc51f598dfcfb6",
+   "n": 164
+  }
+ },
+ "files": {
+  "prompts.jsonl": {
+   "sha256": "141a6057f0805dde02df3f3171d3ae4799eb1d06c470a31674743d56ab186ee8",
+   "n": 22948
+  },
+  "quality_mmlu.jsonl": {
+   "sha256": "111b5d70066dffe31e4c58abd1104afcd8b4ac6a60e5cd8e035bc076a0c8d8ec",
+   "n": 14042
+  },
+  "quality_mmlu_fewshot.jsonl": {
+   "sha256": "071a8344f0bfe8e13a2a056fd45825c8ab8ff40ff793c8396f51cbde9ea911c5",
+   "n": 285
+  },
+  "quality_gsm8k.jsonl": {
+   "sha256": "08d0084cbd5ff08152bb07badc8321f91ea832a96bfcbc9b14fbfa17889a4592",
+   "n": 1319
+  },
+  "quality_gsm8k_fewshot.jsonl": {
+   "sha256": "3f7ee50a459a52ed756683a31829ee9feb74db2b71c5638a09bf31139b8fee14",
+   "n": 8
+  },
+  "quality_hellaswag.jsonl": {
+   "sha256": "73c0e3f0623b1898efd04863951068562f08d5076a2d81b44287c7c86d6ad050",
+   "n": 10042
+  },
+  "quality_wikitext2.jsonl": {
+   "sha256": "0db9e82d940fa68fd59bdd6e4b29b8a80d349b2b159c68c85642903ad9550ca2",
+   "n": 1
+  },
+  "quality_humaneval.jsonl": {
+   "sha256": "991b08437c795c8201d0400b6694bb4f02b5c737b3f62813f2ff55c90bc4bf73",
+   "n": 164
+  }
+ },
+ "counts": {
+  "prompts_by_split_class": {
+   "calibration/code": 97,
+   "calibration/math": 1557,
+   "calibration/text": 2984,
+   "development/code": 190,
+   "development/math": 2993,
+   "development/text": 6006,
+   "test/code": 177,
+   "test/math": 2923,
+   "test/text": 6021
+  },
+  "mmlu_by_split": {
+   "final": 11229,
+   "development": 2813
+  },
+  "gsm8k_by_split": {
+   "final": 1035,
+   "development": 284
+  },
+  "hellaswag_by_split": {
+   "final": 8035,
+   "development": 2007
+  }
+ }
+}

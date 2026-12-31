@@ -1,0 +1,16 @@
+[project]
+name = "expertflow"
+version = "0.1.0"
+description = "Exact replica dispatch and payback-gated expert placement for distributed MoE inference"
+requires-python = ">=3.11"
+license = {text = "Apache-2.0"}
+dependencies = ["numpy>=2.0", "torch>=2.4", "transformers>=5.25", "safetensors", "huggingface_hub"]
+
+[project.optional-dependencies]
+dev = ["pytest", "hypothesis", "pyarrow", "matplotlib"]
+
+[project.scripts]
+ef = "expertflow.cli:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

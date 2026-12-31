@@ -1,0 +1,3610 @@
+{
+ "model": {
+  "repo": "Qwen/Qwen3-30B-A3B-Instruct-2507",
+  "revision": "0d7cf23991f4",
+  "experts": 128,
+  "top_k": 8
+ },
+ "world": 8,
+ "extra": 16,
+ "max_batch": 16,
+ "margin_s": 900,
+ "est_factor": 1.5,
+ "blocks": [
+  {
+   "id": "w1-equivalence",
+   "type": "equivalence",
+   "n_seqs": 8,
+   "seq_len": 256,
+   "extra": 16,
+   "est_s": 1500,
+   "critical": true
+  },
+  {
+   "id": "w2-calibrate",
+   "type": "calibrate",
+   "scenarios": [
+    "fixed",
+    "shift"
+   ],
+   "n": 256,
+   "n_trace": 128,
+   "est_s": 2400,
+   "critical": true
+  },
+  {
+   "id": "w2-calib-load",
+   "type": "calib_load",
+   "n": 256,
+   "rate": "cap50",
+   "est_s": 600
+  },
+  {
+   "id": "w3-D-16-fixed-1",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "development",
+   "seed": 1,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    {
+     "name": "D16-hash",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "hash"
+    },
+    {
+     "name": "D16-primary",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "primary"
+    },
+    {
+     "name": "D16-round_robin",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "round_robin"
+    },
+    {
+     "name": "D16-local",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "local"
+    },
+    {
+     "name": "D16-waterfill-global",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "D16-waterfill-local",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "local",
+     "rounds": 8
+    },
+    {
+     "name": "D16-waterfill-stale",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "stale",
+     "rounds": 8
+    },
+    {
+     "name": "D16-greedy",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "greedy"
+    }
+   ],
+   "est_s": 1260,
+   "budget": 16,
+   "stage": "D"
+  },
+  {
+   "id": "w3-D-16-fixed-2",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "development",
+   "seed": 2,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    {
+     "name": "D16-hash",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "hash"
+    },
+    {
+     "name": "D16-primary",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "primary"
+    },
+    {
+     "name": "D16-round_robin",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "round_robin"
+    },
+    {
+     "name": "D16-local",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "local"
+    },
+    {
+     "name": "D16-waterfill-global",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "D16-waterfill-local",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "local",
+     "rounds": 8
+    },
+    {
+     "name": "D16-waterfill-stale",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "stale",
+     "rounds": 8
+    },
+    {
+     "name": "D16-greedy",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "greedy"
+    }
+   ],
+   "est_s": 1260,
+   "budget": 16,
+   "stage": "D"
+  },
+  {
+   "id": "w3-D-16-fixed-3",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "development",
+   "seed": 3,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    {
+     "name": "D16-hash",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "hash"
+    },
+    {
+     "name": "D16-primary",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "primary"
+    },
+    {
+     "name": "D16-round_robin",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "round_robin"
+    },
+    {
+     "name": "D16-local",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "local"
+    },
+    {
+     "name": "D16-waterfill-global",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "D16-waterfill-local",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "local",
+     "rounds": 8
+    },
+    {
+     "name": "D16-waterfill-stale",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "stale",
+     "rounds": 8
+    },
+    {
+     "name": "D16-greedy",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "greedy"
+    }
+   ],
+   "est_s": 1260,
+   "budget": 16,
+   "stage": "D"
+  },
+  {
+   "id": "w3-D-16-stable-1",
+   "type": "set",
+   "scenario": "stable",
+   "split": "development",
+   "seed": 1,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "D16-hash",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "hash"
+    },
+    {
+     "name": "D16-primary",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "primary"
+    },
+    {
+     "name": "D16-round_robin",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "round_robin"
+    },
+    {
+     "name": "D16-local",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "local"
+    },
+    {
+     "name": "D16-waterfill-global",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "D16-waterfill-local",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "local",
+     "rounds": 8
+    },
+    {
+     "name": "D16-waterfill-stale",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "stale",
+     "rounds": 8
+    }
+   ],
+   "est_s": 1110,
+   "budget": 16,
+   "stage": "D"
+  },
+  {
+   "id": "w3-D-16-stable-2",
+   "type": "set",
+   "scenario": "stable",
+   "split": "development",
+   "seed": 2,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "D16-hash",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "hash"
+    },
+    {
+     "name": "D16-primary",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "primary"
+    },
+    {
+     "name": "D16-round_robin",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "round_robin"
+    },
+    {
+     "name": "D16-local",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "local"
+    },
+    {
+     "name": "D16-waterfill-global",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "D16-waterfill-local",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "local",
+     "rounds": 8
+    },
+    {
+     "name": "D16-waterfill-stale",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "stale",
+     "rounds": 8
+    }
+   ],
+   "est_s": 1110,
+   "budget": 16,
+   "stage": "D"
+  },
+  {
+   "id": "w3-D-16-stable-3",
+   "type": "set",
+   "scenario": "stable",
+   "split": "development",
+   "seed": 3,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "D16-hash",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "hash"
+    },
+    {
+     "name": "D16-primary",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "primary"
+    },
+    {
+     "name": "D16-round_robin",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "round_robin"
+    },
+    {
+     "name": "D16-local",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "local"
+    },
+    {
+     "name": "D16-waterfill-global",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "D16-waterfill-local",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "local",
+     "rounds": 8
+    },
+    {
+     "name": "D16-waterfill-stale",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "stale",
+     "rounds": 8
+    }
+   ],
+   "est_s": 1110,
+   "budget": 16,
+   "stage": "D"
+  },
+  {
+   "id": "w3-D-16-shift-1",
+   "type": "set",
+   "scenario": "shift",
+   "split": "development",
+   "seed": 1,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "D16-hash",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "hash"
+    },
+    {
+     "name": "D16-primary",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "primary"
+    },
+    {
+     "name": "D16-round_robin",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "round_robin"
+    },
+    {
+     "name": "D16-local",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "local"
+    },
+    {
+     "name": "D16-waterfill-global",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "D16-waterfill-local",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "local",
+     "rounds": 8
+    },
+    {
+     "name": "D16-waterfill-stale",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "stale",
+     "rounds": 8
+    }
+   ],
+   "est_s": 1110,
+   "budget": 16,
+   "stage": "D"
+  },
+  {
+   "id": "w3-D-16-shift-2",
+   "type": "set",
+   "scenario": "shift",
+   "split": "development",
+   "seed": 2,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "D16-hash",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "hash"
+    },
+    {
+     "name": "D16-primary",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "primary"
+    },
+    {
+     "name": "D16-round_robin",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "round_robin"
+    },
+    {
+     "name": "D16-local",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "local"
+    },
+    {
+     "name": "D16-waterfill-global",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "D16-waterfill-local",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "local",
+     "rounds": 8
+    },
+    {
+     "name": "D16-waterfill-stale",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "stale",
+     "rounds": 8
+    }
+   ],
+   "est_s": 1110,
+   "budget": 16,
+   "stage": "D"
+  },
+  {
+   "id": "w3-D-16-shift-3",
+   "type": "set",
+   "scenario": "shift",
+   "split": "development",
+   "seed": 3,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "D16-hash",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "hash"
+    },
+    {
+     "name": "D16-primary",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "primary"
+    },
+    {
+     "name": "D16-round_robin",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "round_robin"
+    },
+    {
+     "name": "D16-local",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "local"
+    },
+    {
+     "name": "D16-waterfill-global",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "D16-waterfill-local",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "local",
+     "rounds": 8
+    },
+    {
+     "name": "D16-waterfill-stale",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "stale",
+     "rounds": 8
+    }
+   ],
+   "est_s": 1110,
+   "budget": 16,
+   "stage": "D"
+  },
+  {
+   "id": "w3-D-32-fixed-1",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "development",
+   "seed": 1,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    {
+     "name": "D32-hash",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "hash"
+    },
+    {
+     "name": "D32-primary",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "primary"
+    },
+    {
+     "name": "D32-round_robin",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "round_robin"
+    },
+    {
+     "name": "D32-local",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "local"
+    },
+    {
+     "name": "D32-waterfill-global",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "D32-waterfill-local",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "local",
+     "rounds": 8
+    },
+    {
+     "name": "D32-waterfill-stale",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "stale",
+     "rounds": 8
+    },
+    {
+     "name": "D32-greedy",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "greedy"
+    }
+   ],
+   "est_s": 1260,
+   "budget": 32,
+   "stage": "D"
+  },
+  {
+   "id": "w3-D-32-fixed-2",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "development",
+   "seed": 2,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    {
+     "name": "D32-hash",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "hash"
+    },
+    {
+     "name": "D32-primary",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "primary"
+    },
+    {
+     "name": "D32-round_robin",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "round_robin"
+    },
+    {
+     "name": "D32-local",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "local"
+    },
+    {
+     "name": "D32-waterfill-global",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "D32-waterfill-local",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "local",
+     "rounds": 8
+    },
+    {
+     "name": "D32-waterfill-stale",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "stale",
+     "rounds": 8
+    },
+    {
+     "name": "D32-greedy",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "greedy"
+    }
+   ],
+   "est_s": 1260,
+   "budget": 32,
+   "stage": "D"
+  },
+  {
+   "id": "w3-D-32-fixed-3",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "development",
+   "seed": 3,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    {
+     "name": "D32-hash",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "hash"
+    },
+    {
+     "name": "D32-primary",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "primary"
+    },
+    {
+     "name": "D32-round_robin",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "round_robin"
+    },
+    {
+     "name": "D32-local",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "local"
+    },
+    {
+     "name": "D32-waterfill-global",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "D32-waterfill-local",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "local",
+     "rounds": 8
+    },
+    {
+     "name": "D32-waterfill-stale",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "stale",
+     "rounds": 8
+    },
+    {
+     "name": "D32-greedy",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "greedy"
+    }
+   ],
+   "est_s": 1260,
+   "budget": 32,
+   "stage": "D"
+  },
+  {
+   "id": "w3-D-32-stable-1",
+   "type": "set",
+   "scenario": "stable",
+   "split": "development",
+   "seed": 1,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "D32-hash",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "hash"
+    },
+    {
+     "name": "D32-primary",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "primary"
+    },
+    {
+     "name": "D32-round_robin",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "round_robin"
+    },
+    {
+     "name": "D32-local",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "local"
+    },
+    {
+     "name": "D32-waterfill-global",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "D32-waterfill-local",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "local",
+     "rounds": 8
+    },
+    {
+     "name": "D32-waterfill-stale",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "stale",
+     "rounds": 8
+    }
+   ],
+   "est_s": 1110,
+   "budget": 32,
+   "stage": "D"
+  },
+  {
+   "id": "w3-D-32-stable-2",
+   "type": "set",
+   "scenario": "stable",
+   "split": "development",
+   "seed": 2,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "D32-hash",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "hash"
+    },
+    {
+     "name": "D32-primary",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "primary"
+    },
+    {
+     "name": "D32-round_robin",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "round_robin"
+    },
+    {
+     "name": "D32-local",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "local"
+    },
+    {
+     "name": "D32-waterfill-global",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "D32-waterfill-local",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "local",
+     "rounds": 8
+    },
+    {
+     "name": "D32-waterfill-stale",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "stale",
+     "rounds": 8
+    }
+   ],
+   "est_s": 1110,
+   "budget": 32,
+   "stage": "D"
+  },
+  {
+   "id": "w3-D-32-stable-3",
+   "type": "set",
+   "scenario": "stable",
+   "split": "development",
+   "seed": 3,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "D32-hash",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "hash"
+    },
+    {
+     "name": "D32-primary",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "primary"
+    },
+    {
+     "name": "D32-round_robin",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "round_robin"
+    },
+    {
+     "name": "D32-local",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "local"
+    },
+    {
+     "name": "D32-waterfill-global",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "D32-waterfill-local",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "local",
+     "rounds": 8
+    },
+    {
+     "name": "D32-waterfill-stale",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "stale",
+     "rounds": 8
+    }
+   ],
+   "est_s": 1110,
+   "budget": 32,
+   "stage": "D"
+  },
+  {
+   "id": "w3-D-32-shift-1",
+   "type": "set",
+   "scenario": "shift",
+   "split": "development",
+   "seed": 1,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "D32-hash",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "hash"
+    },
+    {
+     "name": "D32-primary",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "primary"
+    },
+    {
+     "name": "D32-round_robin",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "round_robin"
+    },
+    {
+     "name": "D32-local",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "local"
+    },
+    {
+     "name": "D32-waterfill-global",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "D32-waterfill-local",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "local",
+     "rounds": 8
+    },
+    {
+     "name": "D32-waterfill-stale",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "stale",
+     "rounds": 8
+    }
+   ],
+   "est_s": 1110,
+   "budget": 32,
+   "stage": "D"
+  },
+  {
+   "id": "w3-D-32-shift-2",
+   "type": "set",
+   "scenario": "shift",
+   "split": "development",
+   "seed": 2,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "D32-hash",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "hash"
+    },
+    {
+     "name": "D32-primary",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "primary"
+    },
+    {
+     "name": "D32-round_robin",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "round_robin"
+    },
+    {
+     "name": "D32-local",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "local"
+    },
+    {
+     "name": "D32-waterfill-global",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "D32-waterfill-local",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "local",
+     "rounds": 8
+    },
+    {
+     "name": "D32-waterfill-stale",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "stale",
+     "rounds": 8
+    }
+   ],
+   "est_s": 1110,
+   "budget": 32,
+   "stage": "D"
+  },
+  {
+   "id": "w3-D-32-shift-3",
+   "type": "set",
+   "scenario": "shift",
+   "split": "development",
+   "seed": 3,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "D32-hash",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "hash"
+    },
+    {
+     "name": "D32-primary",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "primary"
+    },
+    {
+     "name": "D32-round_robin",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "round_robin"
+    },
+    {
+     "name": "D32-local",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "local"
+    },
+    {
+     "name": "D32-waterfill-global",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "D32-waterfill-local",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "local",
+     "rounds": 8
+    },
+    {
+     "name": "D32-waterfill-stale",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "stale",
+     "rounds": 8
+    }
+   ],
+   "est_s": 1110,
+   "budget": 32,
+   "stage": "D"
+  },
+  {
+   "id": "w3-Z-0-fixed-1",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "development",
+   "seed": 1,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    {
+     "name": "D0-hash",
+     "placement": "uniform",
+     "extra": 0,
+     "policy": "hash"
+    },
+    {
+     "name": "D0-waterfill-global",
+     "placement": "uniform",
+     "extra": 0,
+     "policy": "waterfill"
+    }
+   ],
+   "est_s": 360,
+   "stage": "Z",
+   "budget": 0
+  },
+  {
+   "id": "w3-Z-0-fixed-2",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "development",
+   "seed": 2,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    {
+     "name": "D0-hash",
+     "placement": "uniform",
+     "extra": 0,
+     "policy": "hash"
+    },
+    {
+     "name": "D0-waterfill-global",
+     "placement": "uniform",
+     "extra": 0,
+     "policy": "waterfill"
+    }
+   ],
+   "est_s": 360,
+   "stage": "Z",
+   "budget": 0
+  },
+  {
+   "id": "w3-R-16-fixed-1",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "development",
+   "seed": 1,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    {
+     "name": "R-4",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 4
+    },
+    {
+     "name": "R-8",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "R-16",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 16
+    }
+   ],
+   "est_s": 510,
+   "stage": "R"
+  },
+  {
+   "id": "w3-R-16-fixed-2",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "development",
+   "seed": 2,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    {
+     "name": "R-4",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 4
+    },
+    {
+     "name": "R-8",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "R-16",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 16
+    }
+   ],
+   "est_s": 510,
+   "stage": "R"
+  },
+  {
+   "id": "w3-R-16-fixed-3",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "development",
+   "seed": 3,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    {
+     "name": "R-4",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 4
+    },
+    {
+     "name": "R-8",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "R-16",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 16
+    }
+   ],
+   "est_s": 510,
+   "stage": "R"
+  },
+  {
+   "id": "w3-selectD",
+   "type": "select_d",
+   "est_s": 30
+  },
+  {
+   "id": "w3-M-fixed-1",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "development",
+   "seed": 1,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    {
+     "name": "M-uniform",
+     "placement": "uniform",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-prefix",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-eplb",
+     "placement": "eplb",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-peak",
+     "placement": "peak",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-ctl-conservative",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-speed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "speed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-smoothed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "smoothed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-conservative-shadow",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "shadow",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 1260,
+   "stage": "M"
+  },
+  {
+   "id": "w3-M-fixed-2",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "development",
+   "seed": 2,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    {
+     "name": "M-uniform",
+     "placement": "uniform",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-prefix",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-eplb",
+     "placement": "eplb",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-peak",
+     "placement": "peak",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-ctl-conservative",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-speed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "speed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-smoothed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "smoothed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-conservative-shadow",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "shadow",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 1260,
+   "stage": "M"
+  },
+  {
+   "id": "w3-M-fixed-3",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "development",
+   "seed": 3,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    {
+     "name": "M-uniform",
+     "placement": "uniform",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-prefix",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-eplb",
+     "placement": "eplb",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-peak",
+     "placement": "peak",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-ctl-conservative",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-speed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "speed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-smoothed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "smoothed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-conservative-shadow",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "shadow",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 1260,
+   "stage": "M"
+  },
+  {
+   "id": "w3-M-shift-1",
+   "type": "set",
+   "scenario": "shift",
+   "split": "development",
+   "seed": 1,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "M-uniform",
+     "placement": "uniform",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-prefix",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-eplb",
+     "placement": "eplb",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-peak",
+     "placement": "peak",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-ctl-conservative",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-speed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "speed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-smoothed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "smoothed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-conservative-shadow",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "shadow",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 1260,
+   "stage": "M"
+  },
+  {
+   "id": "w3-M-shift-2",
+   "type": "set",
+   "scenario": "shift",
+   "split": "development",
+   "seed": 2,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "M-uniform",
+     "placement": "uniform",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-prefix",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-eplb",
+     "placement": "eplb",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-peak",
+     "placement": "peak",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-ctl-conservative",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-speed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "speed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-smoothed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "smoothed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-conservative-shadow",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "shadow",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 1260,
+   "stage": "M"
+  },
+  {
+   "id": "w3-M-shift-3",
+   "type": "set",
+   "scenario": "shift",
+   "split": "development",
+   "seed": 3,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "M-uniform",
+     "placement": "uniform",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-prefix",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-eplb",
+     "placement": "eplb",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-peak",
+     "placement": "peak",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-ctl-conservative",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-speed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "speed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-smoothed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "smoothed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-conservative-shadow",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "shadow",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 1260,
+   "stage": "M"
+  },
+  {
+   "id": "w3-M-burst-1",
+   "type": "set",
+   "scenario": "burst",
+   "split": "development",
+   "seed": 1,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "M-uniform",
+     "placement": "uniform",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-prefix",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-eplb",
+     "placement": "eplb",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-peak",
+     "placement": "peak",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-ctl-conservative",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-speed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "speed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-smoothed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "smoothed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-conservative-shadow",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "shadow",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 1260,
+   "stage": "M"
+  },
+  {
+   "id": "w3-M-burst-2",
+   "type": "set",
+   "scenario": "burst",
+   "split": "development",
+   "seed": 2,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "M-uniform",
+     "placement": "uniform",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-prefix",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-eplb",
+     "placement": "eplb",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-peak",
+     "placement": "peak",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-ctl-conservative",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-speed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "speed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-smoothed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "smoothed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-conservative-shadow",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "shadow",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 1260,
+   "stage": "M"
+  },
+  {
+   "id": "w3-M-burst-3",
+   "type": "set",
+   "scenario": "burst",
+   "split": "development",
+   "seed": 3,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "M-uniform",
+     "placement": "uniform",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-prefix",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-eplb",
+     "placement": "eplb",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-peak",
+     "placement": "peak",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-ctl-conservative",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-speed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "speed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-smoothed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "smoothed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-conservative-shadow",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "shadow",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 1260,
+   "stage": "M"
+  },
+  {
+   "id": "w3-M-reversal-1",
+   "type": "set",
+   "scenario": "reversal",
+   "split": "development",
+   "seed": 1,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "M-uniform",
+     "placement": "uniform",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-prefix",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-eplb",
+     "placement": "eplb",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-peak",
+     "placement": "peak",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-ctl-conservative",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-speed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "speed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-smoothed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "smoothed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-conservative-shadow",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "shadow",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 1260,
+   "stage": "M"
+  },
+  {
+   "id": "w3-M-reversal-2",
+   "type": "set",
+   "scenario": "reversal",
+   "split": "development",
+   "seed": 2,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "M-uniform",
+     "placement": "uniform",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-prefix",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-eplb",
+     "placement": "eplb",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-peak",
+     "placement": "peak",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-ctl-conservative",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-speed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "speed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-smoothed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "smoothed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-conservative-shadow",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "shadow",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 1260,
+   "stage": "M"
+  },
+  {
+   "id": "w3-M-reversal-3",
+   "type": "set",
+   "scenario": "reversal",
+   "split": "development",
+   "seed": 3,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "M-uniform",
+     "placement": "uniform",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-prefix",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-eplb",
+     "placement": "eplb",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-peak",
+     "placement": "peak",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-ctl-conservative",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-speed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "speed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-smoothed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "smoothed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-conservative-shadow",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "shadow",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 1260,
+   "stage": "M"
+  },
+  {
+   "id": "w3-M-stable-1",
+   "type": "set",
+   "scenario": "stable",
+   "split": "development",
+   "seed": 1,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "M-uniform",
+     "placement": "uniform",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-prefix",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-eplb",
+     "placement": "eplb",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-peak",
+     "placement": "peak",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-ctl-conservative",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-speed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "speed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-smoothed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "smoothed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-conservative-shadow",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "shadow",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 1260,
+   "stage": "M"
+  },
+  {
+   "id": "w3-M-stable-2",
+   "type": "set",
+   "scenario": "stable",
+   "split": "development",
+   "seed": 2,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "M-uniform",
+     "placement": "uniform",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-prefix",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-eplb",
+     "placement": "eplb",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-peak",
+     "placement": "peak",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-ctl-conservative",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-speed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "speed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-smoothed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "smoothed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-conservative-shadow",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "shadow",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 1260,
+   "stage": "M"
+  },
+  {
+   "id": "w3-M-stable-3",
+   "type": "set",
+   "scenario": "stable",
+   "split": "development",
+   "seed": 3,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "M-uniform",
+     "placement": "uniform",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-prefix",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-eplb",
+     "placement": "eplb",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-peak",
+     "placement": "peak",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-ctl-conservative",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-speed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "speed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-smoothed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "smoothed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-conservative-shadow",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "shadow",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 1260,
+   "stage": "M"
+  },
+  {
+   "id": "w3-A-shift-1",
+   "type": "set",
+   "scenario": "shift",
+   "split": "development",
+   "seed": 1,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "A-conservative",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "A-Hhalf",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "half"
+     }
+    },
+    {
+     "name": "A-Hdouble",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "double"
+     }
+    },
+    {
+     "name": "A-guard3",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "guard3",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "A-noguard",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "noguard",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "A-nocharge",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "nocharge",
+      "mode": "active",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 960,
+   "stage": "A"
+  },
+  {
+   "id": "w3-A-shift-2",
+   "type": "set",
+   "scenario": "shift",
+   "split": "development",
+   "seed": 2,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "A-conservative",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "A-Hhalf",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "half"
+     }
+    },
+    {
+     "name": "A-Hdouble",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "double"
+     }
+    },
+    {
+     "name": "A-guard3",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "guard3",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "A-noguard",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "noguard",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "A-nocharge",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "nocharge",
+      "mode": "active",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 960,
+   "stage": "A"
+  },
+  {
+   "id": "w3-J-fixed-1",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "development",
+   "seed": 1,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    {
+     "name": "J-static-hash",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "hash"
+    },
+    {
+     "name": "J-static-sel",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "J-adapt-hash",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "hash",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "J-adapt-sel",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 660,
+   "stage": "J"
+  },
+  {
+   "id": "w3-J-fixed-2",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "development",
+   "seed": 2,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    {
+     "name": "J-static-hash",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "hash"
+    },
+    {
+     "name": "J-static-sel",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "J-adapt-hash",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "hash",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "J-adapt-sel",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 660,
+   "stage": "J"
+  },
+  {
+   "id": "w3-J-fixed-3",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "development",
+   "seed": 3,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    {
+     "name": "J-static-hash",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "hash"
+    },
+    {
+     "name": "J-static-sel",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "J-adapt-hash",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "hash",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "J-adapt-sel",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 660,
+   "stage": "J"
+  },
+  {
+   "id": "w3-J-shift-1",
+   "type": "set",
+   "scenario": "shift",
+   "split": "development",
+   "seed": 1,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "J-static-hash",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "hash"
+    },
+    {
+     "name": "J-static-sel",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "J-adapt-hash",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "hash",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "J-adapt-sel",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 660,
+   "stage": "J"
+  },
+  {
+   "id": "w3-J-shift-2",
+   "type": "set",
+   "scenario": "shift",
+   "split": "development",
+   "seed": 2,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "J-static-hash",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "hash"
+    },
+    {
+     "name": "J-static-sel",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "J-adapt-hash",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "hash",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "J-adapt-sel",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 660,
+   "stage": "J"
+  },
+  {
+   "id": "w3-J-shift-3",
+   "type": "set",
+   "scenario": "shift",
+   "split": "development",
+   "seed": 3,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "J-static-hash",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "hash"
+    },
+    {
+     "name": "J-static-sel",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "J-adapt-hash",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "hash",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "J-adapt-sel",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 660,
+   "stage": "J"
+  },
+  {
+   "id": "w3-quality-dev",
+   "type": "quality",
+   "split": "development",
+   "tasks": {
+    "mmlu": 400,
+    "hellaswag": 400,
+    "gsm8k": 96,
+    "wikitext2": 48
+   },
+   "arms": [
+    {
+     "name": "q-base",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "hash"
+    },
+    {
+     "name": "q-sel",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D"
+    }
+   ],
+   "est_s": 1500
+  },
+  {
+   "id": "w4-freeze",
+   "type": "freeze",
+   "est_s": 60,
+   "critical": true
+  },
+  {
+   "id": "w5-P-fixed-1",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "test",
+   "seed": 1001,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-fixed-2",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "test",
+   "seed": 1002,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-fixed-3",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "test",
+   "seed": 1003,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-fixed-4",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "test",
+   "seed": 1004,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-fixed-5",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "test",
+   "seed": 1005,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-fixed-6",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "test",
+   "seed": 1006,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-fixed-7",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "test",
+   "seed": 1007,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-fixed-8",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "test",
+   "seed": 1008,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-fixed-9",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "test",
+   "seed": 1009,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-fixed-10",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "test",
+   "seed": 1010,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-stable-1",
+   "type": "set",
+   "scenario": "stable",
+   "split": "test",
+   "seed": 1001,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-stable-2",
+   "type": "set",
+   "scenario": "stable",
+   "split": "test",
+   "seed": 1002,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-stable-3",
+   "type": "set",
+   "scenario": "stable",
+   "split": "test",
+   "seed": 1003,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-stable-4",
+   "type": "set",
+   "scenario": "stable",
+   "split": "test",
+   "seed": 1004,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-stable-5",
+   "type": "set",
+   "scenario": "stable",
+   "split": "test",
+   "seed": 1005,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-stable-6",
+   "type": "set",
+   "scenario": "stable",
+   "split": "test",
+   "seed": 1006,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-stable-7",
+   "type": "set",
+   "scenario": "stable",
+   "split": "test",
+   "seed": 1007,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-stable-8",
+   "type": "set",
+   "scenario": "stable",
+   "split": "test",
+   "seed": 1008,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-stable-9",
+   "type": "set",
+   "scenario": "stable",
+   "split": "test",
+   "seed": 1009,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-stable-10",
+   "type": "set",
+   "scenario": "stable",
+   "split": "test",
+   "seed": 1010,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-shift-1",
+   "type": "set",
+   "scenario": "shift",
+   "split": "test",
+   "seed": 1001,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-shift-2",
+   "type": "set",
+   "scenario": "shift",
+   "split": "test",
+   "seed": 1002,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-shift-3",
+   "type": "set",
+   "scenario": "shift",
+   "split": "test",
+   "seed": 1003,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-shift-4",
+   "type": "set",
+   "scenario": "shift",
+   "split": "test",
+   "seed": 1004,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-shift-5",
+   "type": "set",
+   "scenario": "shift",
+   "split": "test",
+   "seed": 1005,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-shift-6",
+   "type": "set",
+   "scenario": "shift",
+   "split": "test",
+   "seed": 1006,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-shift-7",
+   "type": "set",
+   "scenario": "shift",
+   "split": "test",
+   "seed": 1007,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-shift-8",
+   "type": "set",
+   "scenario": "shift",
+   "split": "test",
+   "seed": 1008,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-shift-9",
+   "type": "set",
+   "scenario": "shift",
+   "split": "test",
+   "seed": 1009,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-shift-10",
+   "type": "set",
+   "scenario": "shift",
+   "split": "test",
+   "seed": 1010,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-quality-final",
+   "type": "quality",
+   "split": "final",
+   "tasks": {
+    "mmlu": null,
+    "hellaswag": null,
+    "gsm8k": null,
+    "wikitext2": null
+   },
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 5400
+  },
+  {
+   "id": "w5-L-stable-cap25",
+   "type": "set",
+   "scenario": "stable",
+   "split": "test",
+   "seed": 2000,
+   "n": 256,
+   "rate": "cap25",
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "L",
+   "sealed": true
+  },
+  {
+   "id": "w5-L-stable-cap50",
+   "type": "set",
+   "scenario": "stable",
+   "split": "test",
+   "seed": 2000,
+   "n": 256,
+   "rate": "cap50",
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "L",
+   "sealed": true
+  },
+  {
+   "id": "w5-L-stable-cap100",
+   "type": "set",
+   "scenario": "stable",
+   "split": "test",
+   "seed": 2000,
+   "n": 256,
+   "rate": "cap100",
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "L",
+   "sealed": true
+  },
+  {
+   "id": "w5-L-stable-cap125",
+   "type": "set",
+   "scenario": "stable",
+   "split": "test",
+   "seed": 2000,
+   "n": 256,
+   "rate": "cap125",
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "L",
+   "sealed": true
+  }
+ ]
+}
