@@ -1,38 +1,43 @@
 # ExpertFlow project status
 
-Updated 2026-12-31 10:30 US Eastern (21:00 India).
+Updated 2026-12-31 10:50 US Eastern (21:20 India). Release target: v0.1.0 by 2027-01-04 23:59 India (13:29 Eastern).
 
-## Where things stand
+## Areas
 
-| Area | State |
-|---|---|
-| Engine, dispatch, placement, controller, runner, CLI | Built. Local unit, distributed (gloo) and model-equivalence tests pass. |
-| Full pipeline smoke on the cluster software stack | Passed on PACE ice-cpu (job 8135465, torch 2.14, 2 ranks, every block type). |
-| GPU experiments | Qwen equivalence, calibration and development complete; Mixtral complete; Qwen sealed evaluation in progress. |
-| Results, gate, freeze | Freeze done: nothing qualified, policy static; diagnostic challenger round robin. Interim summaries in results/summary. |
-| Site, README, docs | Not started beyond the plan. |
+| Area | Owner (branch) | State |
+|---|---|---|
+| A. V1 sealed campaign | coordinator (expertflow-v3) | Mixtral complete. Qwen final wave: 24 of 38 blocks done, f2-05 running, f2-06..08 waiting for Blackwell slices. |
+| B. V2 GPU work (profiling, policies, kernels) | v2-dispatch | Instrumentation, policies, Triton kernels and job specs in progress (no GPU jobs yet). |
+| C. Correctness (Qwen stock comparison: 21 flips vs bound 17.08) | v2-diag | Layer-wise diagnostics and predeclared decision rules in progress; CPU fp32 reference job next. |
+| D. Public Python API, runtime, public CLI, examples | v2-sdk | In progress. |
+| E. OpenAI-compatible server (subset), metrics, benchmark CLI | v2-server | In progress. |
+| F. Kernels and runtime | v2-dispatch, v2-sdk | In progress. |
+| G. Website | site | In progress (Pages build prepared locally; deployment not authorized). |
+| H. CI/CD | v2-oss (site workflows on site) | In progress. |
+| I. Docs, licensing, packaging, audit | v2-oss | In progress. |
+| J. Observability and benchmarking | v2-server | In progress. |
 
-## Hardware actually used
+Reporting fix (gate pending/incomplete status, flag sanitization, no silent pair dropping) is committed with 18 regression
+tests (abfbbf9); 32 tests pass on PACE CPU. Corrected summaries are regenerated after the V1 final wave ends.
 
-RTX PRO 6000 Blackwell Server Edition nodes in ice-bw-gpu. Each node has 8 physical 96 GB cards, each split into two
-MIG 2g.48gb slices; a job's "GPU" is one slice (half a card, 48 GB, isolated memory and compute). Ranks on slices of the
-same physical card need NCCL_MULTI_RANK_GPU_ENABLE=1. No peer-to-peer between slices. Per-run energy is not attributable
-on MIG and is reported as unavailable. H100 and H200 had no capacity that could start soon.
+## Hardware actually used (V1)
 
-## Scheduler constraint that shaped the plan
+RTX PRO 6000 Blackwell Server Edition nodes in ice-bw-gpu: each 96 GB card is split into two MIG 2g.48gb slices; a job's
+"GPU" is one slice. Ranks on slices of the same card need NCCL_MULTI_RANK_GPU_ENABLE=1. No peer-to-peer between slices.
+Energy is not attributable on MIG and is reported as unavailable.
 
-QOS coc-ice caps each job at 960 GPU-minutes (8 GPUs for 2 hours, 4 GPUs for 4 hours). The plan is split into
-short parallel shards (`expertflow/campaign.py`). Qwen: 22 jobs in 5 waves (equivalence and calibration, then
-development D, then development M/A/J with Stage D selection, then freeze and sealed evaluation). Mixtral: 6 jobs.
-The first job of a model to start pins every pending sibling to the same partition and GPU type.
+## Cluster capacity right now (10:40 Eastern)
 
-## Incidents
+All H100, H200, A100, L40S and A40 GPUs are allocated; 6 of 8 Blackwell nodes are in maintenance. V2 GPU jobs are
+submitted as soon as their scripts pass CPU tests, on whichever full-GPU type can start first; V1 keeps priority on
+Blackwell slices.
 
-- Local macOS gloo hang (both ranks inside the same matched collective): not reproduced on Linux; GPU runs use NCCL.
-- Submitted 16-hour jobs could never start (QOS cap): cancelled, replanned as shards.
-- run.sbatch counted all GPUs on a shared node: fixed to SLURM_GPUS_ON_NODE.
-- MIG: one slice per rank, NCCL multi-rank flag, CPU bf16 stock reference when the model exceeds one slice.
-- Uncorrectable ECC error on one Blackwell node (one card): node excluded for every job.
+## Known issues
+
+- Qwen EP vs stock HF (CPU bf16 reference): 21 non-tie flips against a bound of 17.08, so V1 equivalence is reported
+  as failed until the layer-wise investigation concludes. Thresholds are not relaxed.
+- HellaSwag V1 final covers 7685 of 8035 rows (duplicate upstream ids); fixed for V2. See docs/FAILURES.md.
+- Frozen-arm label says "D32-round_robin" while the frozen candidate uses 16 extra slots (label only).
 
 ## Commands
 
