@@ -107,6 +107,14 @@ if _HAVE_TRITON:
                 w = w * 1048576 // mx[:, None]
                 rows = tl.sum(w, axis=1)
                 w = tl.where(valid & (rows[:, None] == 0), 1, w)
+            # guard against predicting worse than primary (exact integer loads)
+            cwg = tl.cumsum(w, axis=1)
+            Wg = tl.maximum(tl.sum(w, axis=1), 1)
+            Ag = tl.where(valid, c[:, None] * cwg // Wg[:, None] - c[:, None] * (cwg - w) // Wg[:, None], 0)
+            la = tl.sum(tl.sum(tl.where(onehot, Ag[:, :, None], 0), axis=0), axis=0)
+            lp = tl.sum(tl.where((rr0[:, None] == r[None, :]) & emask[:, None], c[:, None], 0), axis=0)
+            worse = tl.max(la, axis=0) > tl.max(lp, axis=0)
+            w = tl.where(worse, tl.where(valid & (m[None, :] == 0), 1, 0).to(tl.int64), w)
         elif KIND == 1:
             c = local
             w = tl.load(tab_ptr + e[:, None] * M + m[None, :], mask=vm, other=0)
@@ -204,7 +212,13 @@ def headroom_weights_torch(ctot, rr, n, R, rounds=1):
         w = torch.where(valid, w * ratio[rrc], torch.zeros_like(w))
         mx = w.max(1, keepdim=True).values.clamp(min=1)
         w = _fix_zero_rows(w * Q // mx, valid)
-    return w
+    cw = w.cumsum(1)
+    Wt = cw[:, -1:].clamp(min=1)
+    A = torch.where(valid, ctot[:, None] * cw // Wt - ctot[:, None] * (cw - w) // Wt, torch.zeros_like(w))
+    la = torch.zeros(R, dtype=torch.long, device=ctot.device).index_add_(0, rrc.reshape(-1), A.reshape(-1))
+    lp = torch.zeros(R, dtype=torch.long, device=ctot.device).index_add_(0, rrc[:, 0], ctot)
+    prim = (valid & (torch.arange(M, device=ctot.device)[None] == 0)).long()
+    return torch.where(la.max() > lp.max(), prim, w)
 
 
 def occurrence_torch(ids, E):

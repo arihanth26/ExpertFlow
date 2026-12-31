@@ -186,6 +186,8 @@ def headroom_weights(ctot, rr, n, R, rounds=1, bias=None):
     3. w[e, m] = h[rank of replica m]; experts whose replicas all lack headroom split evenly.
     4. ``rounds`` multiplicative corrections: inflow I[r] under the current proportional split;
        w[e, m] *= h[r] / I[r] (Q16 fixed point, capped), then each row is renormalized to Q.
+    5. Guard: if the resulting integer allocation's busiest rank exceeds primary dispatch's, fall back
+       to primary weights (so a fresh decision never predicts worse than doing nothing).
     Leading batch dimensions (layers) are supported.
     """
     ctot = np.asarray(ctot, np.int64)
@@ -226,6 +228,16 @@ def headroom_weights(ctot, rr, n, R, rounds=1, bias=None):
         w = np.where(valid, w * rg, 0)
         mx = np.maximum(w.max(2, keepdims=True), 1)
         w = _fix_zero_rows(w * Q // mx, valid)
+    # guard: the integer allocation must not leave the busiest rank worse off than primary dispatch
+    # (the level ignores which ranks hold replicas, so a split can overshoot); compare exact integer loads
+    A = np.diff(np.concatenate([np.zeros((L, E, 1), np.int64), cum_alloc(ctot, w)], 2), axis=2)
+    la = np.zeros((L, R), np.int64)
+    np.add.at(la, (lidx3, rrc), np.where(valid, A, 0))
+    lp = np.zeros((L, R), np.int64)
+    np.add.at(lp, (lidx, rrc[..., 0]), ctot)
+    worse = la.max(1) > lp.max(1)
+    prim = (np.arange(M) == 0)[None, None, :] & valid
+    w = np.where(worse[:, None, None], prim.astype(np.int64), w)
     return w[0] if squeeze else w
 
 

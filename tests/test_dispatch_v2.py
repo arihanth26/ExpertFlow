@@ -109,7 +109,7 @@ def test_onepass_allocation_quality_vs_primary_and_v1_waterfill():
         rows.append((prim, one, v1, c.sum() / R))
     rows = np.array(rows)
     print("mean busiest rank: primary %.1f one-pass %.1f v1-waterfill %.1f ideal %.1f" % tuple(rows.mean(0)))
-    assert (rows[:, 1] <= rows[:, 0] + 1).mean() > 0.95, rows.mean(0)
+    assert (rows[:, 1] <= rows[:, 0]).all(), rows.mean(0)  # guard: never worse than primary
     assert rows[:, 1].mean() <= rows[:, 2].mean() * 1.08, rows.mean(0)  # within 8% of V1's 8-round best response
     assert rows[:, 1].mean() < rows[:, 0].mean()
 
