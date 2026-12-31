@@ -25,6 +25,8 @@ evaluation is in progress. Results are added under `results/summary/` as they ar
 | `plans/` | Content-addressed experiment plans and job shards |
 | `slurm/` | Batch scripts |
 | `tests/` | Unit, distributed (gloo) and model-equivalence tests |
+| `expertflow/site_data.py` | Builds the website from `results/summary` (charts, replay, downloads; no raw files or host names) |
+| `site/` | Website source (pages, styles, scripts, vendored KaTeX) and browser QA in `site/qa/` |
 
 ## Models and hardware
 
@@ -56,6 +58,19 @@ python -m expertflow.cli collect && python -m expertflow.cli summarize
 ```
 
 Cluster settings live in `ops/remote.json`, which is not committed.
+
+## Website
+
+The project website is built from the committed result summaries and deployed to GitHub Pages by
+`.github/workflows/pages.yml` on pushes to `main`. To build and check it locally (no GPU, no model):
+
+```bash
+pip install numpy matplotlib pytest
+python -m expertflow.site_data            # writes site/data, site/assets/figures and site/dist
+python -m pytest -q tests/test_site_data.py
+cd site && npm ci && npx playwright install chromium && node qa/qa.mjs   # browser QA at /ExpertFlow/
+node qa/serve.mjs                          # preview at http://localhost:4173/ExpertFlow/
+```
 
 ## Limitations
 
