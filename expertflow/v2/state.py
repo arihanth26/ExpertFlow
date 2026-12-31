@@ -88,9 +88,7 @@ class V2State:
         self.last_layer = m.layer
         li = self.index[m.layer]
         R = self.ctx.world
-        if m._fd is not None and m._fd.no_replicas:
-            mode = "primary"
-        elif cfg.mode == "primary":
+        if (m._fd is not None and m._fd.no_replicas) or cfg.mode == "primary":
             mode = "primary"
         elif cfg.mode == "waterfill":
             mode = "fresh" if (cfg.info == "global" and R > 1) else "local"

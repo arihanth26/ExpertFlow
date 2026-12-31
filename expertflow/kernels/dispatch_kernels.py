@@ -188,7 +188,7 @@ def _fix_zero_rows(w, valid):
 
 
 def headroom_weights_torch(ctot, rr, n, R, rounds=1):
-    E, M = rr.shape
+    M = rr.shape[1]
     valid = rr >= 0
     rrc = rr.clamp(min=0)
     single = n == 1

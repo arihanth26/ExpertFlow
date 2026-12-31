@@ -27,7 +27,7 @@ Mechanisms
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field, asdict
+from dataclasses import asdict, dataclass, field
 
 import numpy as np
 
@@ -271,7 +271,7 @@ def assign_ref(ids, offs, cumA, rr, rs, keyinv, R, S, k):
     state goes to send position p.
     """
     ids = np.asarray(ids, np.int64)
-    E, M = rr.shape
+    E = rr.shape[0]
     N = len(ids)
     offs = np.asarray(offs, np.int64)
     local = np.bincount(ids, minlength=E).astype(np.int64)
@@ -373,7 +373,6 @@ def consolidate_tables(H, rr, n, cp: CostParams):
     """
     H = np.asarray(H, float)
     L, R, E = H.shape
-    M = rr.shape[2]
     c = H.sum(1)
     valid = rr >= 0
     rrc = np.maximum(rr, 0)
@@ -406,8 +405,9 @@ def consolidate_tables(H, rr, n, cp: CostParams):
         cand = rrc[lr, e]  # [L, M]
         cv = valid[lr, e]
         hl = H[lr[:, None], cand, e[:, None]]  # [L, M] own share at candidate rank
-        g = lambda a: np.take_along_axis(a, cand, 1)
-        newc = _costs(cp, g(tok) + ce[:, None], g(act) + (ce > cp.act_thr)[:, None], g(rin) + ce[:, None] - hl, g(rout))
+        newc = _costs(cp, np.take_along_axis(tok, cand, 1) + ce[:, None],
+                      np.take_along_axis(act, cand, 1) + (ce > cp.act_thr)[:, None],
+                      np.take_along_axis(rin, cand, 1) + ce[:, None] - hl, np.take_along_axis(rout, cand, 1))
         newc = np.where(cv, newc, np.inf)
         jj = np.argmin(newc, 1)
         jj = np.where(ok, jj, 0)
@@ -431,7 +431,6 @@ def local_preference(H, rr, holds, j, cp: CostParams, cost):
     current bottleneck. Returns per-source replica tables jsrc[L, R, E] and updated cost."""
     H = np.asarray(H, float)
     L, R, E = H.shape
-    M = rr.shape[2]
     jsrc = np.broadcast_to(j[:, None, :], (L, R, E)).copy()
     rrc = np.maximum(rr, 0)
     chosen = np.take_along_axis(rrc, j[..., None], 2)[..., 0]  # [L, E]
@@ -481,7 +480,7 @@ def split_tables(H, rr, n, R, rounds=1, scale=16):
 def split_costs(H, rr, w, cp: CostParams):
     """Predicted per-rank cost [L, R] when every source splits by weights w[L, E, M]."""
     H = np.asarray(H, float)
-    L, R, E = H.shape
+    L, R, _ = H.shape
     frac = w / np.maximum(w.sum(2, keepdims=True), 1)
     flows = H[..., None] * frac[:, None]  # [L, R(src), E, M]
     rrc = np.maximum(rr, 0)

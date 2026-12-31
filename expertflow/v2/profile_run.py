@@ -150,7 +150,7 @@ def block_v2_equivalence(runner, b):
         got = []
         for _ in range(b.get("repeats", 2)):  # second pass: tables and EMA state warmed by the first
             got = []
-            for (bi, bm), lg in Q.lockstep_forward(runner.engine, batches):
+            for (_, bm), lg in Q.lockstep_forward(runner.engine, batches):
                 got.append(lg[bm.bool().to(runner.device)].to("cpu", torch.bfloat16))
         if runner.rank == 0:
             cand = torch.cat(got)
@@ -415,7 +415,7 @@ def main():
     a = ap.parse_args()
     from ..runner import Runner
     from .plans_v2 import PROFILE_ARMS
-    plan = dict(world=int(os.environ.get("WORLD_SIZE", 1)), extra=16, max_batch=16, margin_s=300, est_factor=1.2,
+    plan = dict(world=int(os.environ.get("WORLD_SIZE", "1")), extra=16, max_batch=16, margin_s=300, est_factor=1.2,
                 blocks=[dict(id=f"v2-profile-{a.scenario}", type="v2_profile", scenario=a.scenario, split="development", seed=101,
                              n=a.n, out_len=[32, 64], arms=PROFILE_ARMS, est_s=900)])
     r = Runner(plan, a.run_dir, a.model_path, a.data_dir, a.deadline)

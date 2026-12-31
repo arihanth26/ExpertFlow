@@ -10,7 +10,7 @@ import pytest
 def test_microbench_quick_cpu(tmp_path):
     from expertflow.v2 import microbench
     out = tmp_path / "mb.json"
-    res = microbench.main(["--out", str(out), "--device", "cpu", "--quick", "--backends", "torch"])
+    microbench.main(["--out", str(out), "--device", "cpu", "--quick", "--backends", "torch"])
     d = json.loads(out.read_text())
     pols = {r["policy"] for r in d["rows"]}
     assert {"v1:primary", "v1:waterfill-global", "v2:primary", "v2:remap", "v2:waterfill-global"} <= pols
@@ -27,7 +27,7 @@ def test_plans_v2_write_and_shards(tmp_path):
         for b in plan["blocks"]:
             assert b.get("split", "development") in ("development", "calibration")
         assert j["est_min"] * 1.5 + 10 <= 60 or len(j["blocks"]) == 1
-    a1, a2 = P.wave_a()
+    a1, _ = P.wave_a()
     assert a1["blocks"][0]["type"] == "v2_calib"
 
 

@@ -2,10 +2,11 @@
 import numpy as np
 import pytest
 import torch
-from hypothesis import given, settings, strategies as st
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from expertflow import placement as pl
-from expertflow.dispatch import rank_loads_from_idx, waterfill_alloc_np
+from expertflow.dispatch import waterfill_alloc_np
 from expertflow.kernels import FusedDispatch
 from expertflow.kernels.selftest import check_case, make_case
 from expertflow.v2 import budget, core
@@ -97,7 +98,7 @@ def test_onepass_allocation_quality_vs_primary_and_v1_waterfill():
         E, R = 64, 8
         load = rng.gamma(0.4, size=E) + 1e-3
         p = pl.greedy_replicate(load, R, 16)
-        rr, rs, n, keyinv = core.padded_tables(p)
+        rr, _, n, _ = core.padded_tables(p)
         prob = rng.permutation(load / load.sum()) if rng.random() < 0.5 else load / load.sum()
         c = rng.multinomial(4096, prob)
         prim = np.bincount(rr[:, 0], weights=c, minlength=R).max()
@@ -139,7 +140,7 @@ def test_tables_valid_and_not_worse_than_primary_on_average():
     assert ((j >= 0) & (j < n)).all() and (j[n == 1] == 0).all()
     prim = core.primary_costs(H, rr, cp)
     assert cost.max(1).mean() <= prim.max(1).mean()
-    jsrc, cost2 = core.local_preference(H, rr, holds, j, core.CostParams(a_slot_us=0.0, b_tok_us=0.1, c_remote_us=2.0), cost)
+    jsrc, _ = core.local_preference(H, rr, holds, j, core.CostParams(a_slot_us=0.0, b_tok_us=0.1, c_remote_us=2.0), cost)
     assert jsrc.shape == (L, R, E) and ((jsrc >= 0) & (jsrc < n[:, None, :])).all()
     changed = jsrc != j[:, None, :]
     l_, s_, e_ = np.nonzero(changed)

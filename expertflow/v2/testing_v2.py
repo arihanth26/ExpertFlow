@@ -15,8 +15,8 @@ import torch.distributed as dist
 
 from .. import placement as pl
 from ..ep import EPContext, EPMoE, read_stats
-from ..testing import H, I, K, _dense, _weights
 from ..testing import E as E_TEST
+from ..testing import H, K, _dense, _weights
 
 # cost that forces the adaptive gate open (any positive saving beats zero overhead)
 OPEN = dict(a_slot_us=0.0, b_tok_us=1.0, c_remote_us=0.0, gather_us=0.0, decide_us=0.0)
@@ -134,7 +134,7 @@ def worker(rank, world, port, result_q):
         checks += 1
         dist.barrier()
         result_q.put((rank, "ok", checks))
-    except Exception:
+    except Exception:  # noqa: BLE001
         result_q.put((rank, "fail", traceback.format_exc()))
     finally:
         if dist.is_initialized():

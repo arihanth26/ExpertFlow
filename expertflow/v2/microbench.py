@@ -101,7 +101,8 @@ def bench_config(dev, rng, E, R, k, budget, T, H, policies, backends, reps, cloc
     ids = torch.as_tensor(ids_all[rank], device=dev)
     N = ids.numel()
     S = p.S
-    do_pack = N * H * 2 <= pack_max
+    nbytes = N * H * 2
+    do_pack = nbytes <= pack_max
     x = torch.randn(T, H, device=dev, dtype=torch.bfloat16 if dev.type == "cuda" else torch.float32) if do_pack else None
     tok_index = torch.arange(T, device=dev).repeat_interleave(k)
     rows = []
@@ -135,7 +136,7 @@ def bench_config(dev, rng, E, R, k, budget, T, H, policies, backends, reps, cloc
             return sx, cnt
         add(pol, "torch", dec, dec_pack)
     # V2 fused modes
-    rr, rs, n, keyinv = core.padded_tables(p)
+    rr, _, n, _ = core.padded_tables(p)
     Hc = C.cpu().numpy()[None].astype(float)
     j, _ = core.consolidate_tables(Hc, rr[None], n[None], core.CostParams())
     w = core.split_tables(Hc, rr[None], n[None], R)[0]
@@ -147,27 +148,26 @@ def bench_config(dev, rng, E, R, k, budget, T, H, policies, backends, reps, cloc
         for pol in [q for q in policies if q.startswith("v2:")]:
             name = pol[3:]
             if name == "primary":
-                pa = lambda loc: fd.plan("primary", loc, piggy=False)
+                pa = lambda loc, fd=fd: fd.plan("primary", loc, piggy=False)
             elif name == "remap":
-                pa = lambda loc: fd.plan("index", loc, table=jt, piggy=True)
+                pa = lambda loc, fd=fd: fd.plan("index", loc, table=jt, piggy=True)
             elif name == "split":
-                pa = lambda loc: fd.plan("weights", loc, table=wt, piggy=True)
+                pa = lambda loc, fd=fd: fd.plan("weights", loc, table=wt, piggy=True)
             elif name == "waterfill-local":
-                pa = lambda loc: fd.plan("alloc", loc, rounds=1)
+                pa = lambda loc, fd=fd: fd.plan("alloc", loc, rounds=1)
             elif name == "waterfill-global":
-                pa = lambda loc: fd.plan("alloc", loc, ctot=ctot, offs=offs, rounds=1)
+                pa = lambda loc, fd=fd: fd.plan("alloc", loc, ctot=ctot, offs=offs, rounds=1)
             else:
                 raise ValueError(pol)
             gl = name == "waterfill-global"
 
             def dec(pa=pa, fd=fd, gl=gl):
                 loc = torch.bincount(ids, minlength=E)
-                cumA, pay, start = pa(loc)
+                cumA, _, start = pa(loc)
                 return fd.assign(ids, offs if gl else None, cumA, start, k)
 
             def dec_pack(dec=dec):
-                send_pos, src_tok, dst = dec()
-                return x[src_tok]
+                return x[dec()[1]]
             add(pol, be, dec, dec_pack)
     return rows
 
@@ -179,7 +179,7 @@ def bench_refresh(rng, E, R, L, budget, modes=("remap", "remap_local", "split", 
     cp = core.CostParams()
     out = []
     for m in modes:
-        def f():
+        def f(m=m):
             if m == "remap":
                 core.consolidate_tables(Hc, rr, n, cp)
             elif m == "remap_local":

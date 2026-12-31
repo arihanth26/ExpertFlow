@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import glob
 import json
 import os
@@ -86,9 +87,9 @@ def static(out, sizes_mb=(0.004, 1, 64), reps=10):
 
 
 def _rank_env():
-    r = int(os.environ.get("RANK", os.environ.get("SLURM_PROCID", 0)))
-    w = int(os.environ.get("WORLD_SIZE", os.environ.get("SLURM_NTASKS", 1)))
-    lr = int(os.environ.get("LOCAL_RANK", os.environ.get("SLURM_LOCALID", 0)))
+    r = int(os.environ.get("RANK", os.environ.get("SLURM_PROCID", "0")))
+    w = int(os.environ.get("WORLD_SIZE", os.environ.get("SLURM_NTASKS", "1")))
+    lr = int(os.environ.get("LOCAL_RANK", os.environ.get("SLURM_LOCALID", "0")))
     return r, w, lr
 
 
@@ -115,8 +116,9 @@ def parse_nccl_logs(pattern):
 
 
 def nccl(out, E=128, S=18, H=2048, reps=30, nccl_info=True):
-    import torch.distributed as dist
     from datetime import timedelta
+
+    import torch.distributed as dist
     rank, world, lr = _rank_env()
     logdir = os.path.join(os.path.dirname(os.path.abspath(out)), "nccl_logs")
     if nccl_info:
@@ -190,10 +192,8 @@ def nccl(out, E=128, S=18, H=2048, reps=30, nccl_info=True):
     dist.barrier()
     if rank == 0 and nccl_info:  # keep outputs compact
         for f in glob.glob(os.path.join(logdir, "nccl.*.log")):
-            try:
+            with contextlib.suppress(OSError):
                 os.remove(f)
-            except OSError:
-                pass
     dist.destroy_process_group()
     return res
 
