@@ -120,9 +120,12 @@ only.
   so the frozen configuration is the static baseline (uniform placement, primary dispatch).
 - **Mixtral cross-check (complete).** Run on 4 slices with the same pipeline; summaries are in
   `results/summary/mixtral-*`.
-- **Sealed evaluation (in progress).** The held-out comparison for Qwen3-30B-A3B runs a labeled diagnostic challenger
-  (round-robin replica dispatch) against the frozen baseline. Its gate result is reported as pending until every
-  predeclared pair is complete.
+- **Sealed evaluation (complete).** The held-out comparison for Qwen3-30B-A3B ran a labeled diagnostic challenger
+  (round-robin replica dispatch) against the frozen baseline on 30 matched sets (fixed, stable and shift arrivals,
+  10 each). The predeclared gate returned `reject_invalid`: by its rules, any comparison whose correctness flag fails
+  is rejected before timing is considered, and the full-model equivalence check below failed. Descriptively, the
+  challenger was slower in every class (geometric-mean time ratio about 1.08 overall), consistent with the development
+  stage. Details in `results/summary/qwen-*/gate.json` and `pairs.csv`.
 - **Numerical equivalence.** Replica dispatch policies match ExpertFlow's single-copy path within the bf16 noise floor
   on both models. The full expert-parallel Qwen model versus the stock Hugging Face model exceeded the predeclared
   top-1 flip bound (21 against 17.1 over 1014 positions); this is under investigation. Details in

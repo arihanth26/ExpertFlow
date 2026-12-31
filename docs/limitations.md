@@ -12,8 +12,10 @@ where the evidence is thin. It is updated as results arrive; the authoritative n
 - **Less load imbalance did not mean faster serving.** On the tested hardware, GPU water-fill dispatch reduced MoE load
   imbalance by about 2 to 19 percent in the development stage, but end-to-end serving was about 2 times slower than
   the baseline. Dispatch and the extra all-to-all traffic cost more than the balance saved on this configuration.
-- **Sealed evaluation in progress.** Final results for Qwen3-30B-A3B are not complete. Until they are, the release
-  reports them as pending, and no claim about the sealed comparison is made.
+- **The sealed evaluation was rejected as invalid.** The predeclared gate rejects any comparison whose correctness
+  flag fails, and the full-model equivalence check failed (below), so the sealed Qwen3-30B-A3B comparison has no
+  qualifying or non-qualifying verdict, only `reject_invalid`. The timing data is published descriptively: the
+  round-robin challenger was about 8 percent slower than the static baseline.
 - **Numerical equivalence with the reference is not established for the full model.** Replica dispatch policies agree
   with ExpertFlow's own single-copy path within the bf16 noise floor for both models. But for Qwen3-30B-A3B the
   expert-parallel model versus the stock Hugging Face model (CPU bf16 reference) exceeded the predeclared top-1 flip
