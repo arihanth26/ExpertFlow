@@ -1,0 +1,12 @@
+ExpertFlow
+Copyright 2026 The ExpertFlow Authors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes software developed as part of the ExpertFlow research kit:
+  lab/gate.py (paired stratified bootstrap gate), included unchanged.
+
+This product does not include or redistribute model weights or benchmark datasets.
+Model weights are downloaded by the user from their publishers under the publishers' licenses.
+Benchmark and prompt datasets listed in data/manifest.json are downloaded by the user from their
+sources under their own licenses; see THIRD_PARTY_NOTICES.md.

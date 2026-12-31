@@ -1,0 +1,64 @@
+name: Bug report
+description: Something does not work as documented
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please do not include credentials, private paths, cluster user names or unpublished data.
+        For security problems use https://github.com/arihanth26/ExpertFlow/security/advisories/new instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Minimal commands or code. The tiny CPU checkpoint (`expertflow.model.make_tiny_checkpoint`) is ideal if it reproduces the problem.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and error output
+      render: text
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Python API
+        - expertflow CLI
+        - Inference server
+        - Distributed engine (dispatch, placement, migration)
+        - Model loading
+        - Benchmarks or research pipeline
+        - Packaging or installation
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: ExpertFlow version or commit
+      description: Output of `expertflow version`, or `git rev-parse --short HEAD`.
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: OS, Python, PyTorch, Transformers and CUDA versions, GPU model and count (MIG or full GPU), number of ranks, launcher (torchrun, srun).
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Model and revision
+      placeholder: Qwen/Qwen3-30B-A3B-Instruct-2507 @ 0d7cf23991f4
