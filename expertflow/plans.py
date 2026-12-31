@@ -96,9 +96,10 @@ def qwen_plan(world=8, seeds_dev=(1, 2, 3), seeds_test=tuple(range(1, 11)), n=25
         for seed in seeds_test:
             blocks.append(set_block(f"w5-P-{sc}-{seed}", sc, "test", 1000 + seed, ["frozen:baseline", "frozen:candidate"],
                                     n=n, rate=rate, stage="P", sealed=True))
-    blocks.append(dict(id="w5-quality-final", type="quality", split="final",
-                       tasks=dict(mmlu=None, hellaswag=None, gsm8k=None, wikitext2=None),
-                       arms=["frozen:baseline", "frozen:candidate"], est_s=5400))
+    # one block per task: the full final splits do not fit one 2-hour job (QOS cap of 960 GPU-minutes per job)
+    for task, est in (("mmlu", 2400), ("hellaswag", 2400), ("gsm8k", 1800), ("wikitext2", 600)):
+        blocks.append(dict(id=f"w5-quality-final-{task}", type="quality", split="final", tasks={task: None},
+                           arms=["frozen:baseline", "frozen:candidate"], est_s=est))
     for load in ("cap25", "cap50", "cap100", "cap125"):
         blocks.append(set_block(f"w5-L-stable-{load}", "stable", "test", 2000, ["frozen:baseline", "frozen:candidate"], n=n, rate=load,
                                 stage="L", sealed=True))

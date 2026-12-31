@@ -83,6 +83,27 @@ def metric_rows(rows, model_rev, baseline_of):
     return out
 
 
+QUALITY_TASKS = ("mmlu", "hellaswag", "gsm8k", "wikitext2")
+
+
+def merge_quality(parts):
+    """Merge per-task quality blocks (each one job) into one record; complete only if every task is ok."""
+    ok = [b for b in parts if b.get("status") == "ok"]
+    if not ok:
+        return None
+    out = dict(per_arm={}, paired={}, margins=ok[0]["result"]["margins"], verdict={}, blocks=[b["block_id"] for b in ok])
+    for b in ok:
+        r = b["result"]
+        for arm, d in r["per_arm"].items():
+            out["per_arm"].setdefault(arm, {}).update(d)
+        out["paired"].update(r["paired"])
+        out["verdict"].update(r["verdict"])
+    have = {t for b in ok for t in b["block"].get("tasks", {})}
+    out["missing_tasks"] = [t for t in QUALITY_TASKS if t not in have]
+    out["complete"] = not out["missing_tasks"]
+    return out
+
+
 def pairs_for_gate(blocks, quality_ok, correct):
     rows = []
     for bid, d in blocks.items():
@@ -140,12 +161,12 @@ def summarize_all(raw_root, out_root):
             correct = all(v["top1_disagree_nontie"] == 0 for k, v in ag.items() if k.endswith("_vs_ep_primary")) and \
                 all(v["exact_sequences"] >= v["n"] - 1 for v in gen.values())
             (od / "equivalence.json").write_text(json.dumps(eq["result"], indent=1))
-        qf = blocks.get("w5-quality-final")
+        qf = merge_quality([b for k, b in sorted(blocks.items()) if k.startswith("w5-quality-final")])
         quality_ok = False
-        if qf and qf["status"] == "ok":
-            v = qf["result"]["verdict"]
-            quality_ok = all(x == "noninferior" for k, x in v.items() if not k.startswith("humaneval"))
-            (od / "quality.json").write_text(json.dumps({k: qf["result"][k] for k in ("per_arm", "paired", "margins", "verdict")}, indent=1))
+        if qf:
+            v = qf["verdict"]
+            quality_ok = qf["complete"] and all(x == "noninferior" for k, x in v.items() if not k.startswith("humaneval"))
+            (od / "quality.json").write_text(json.dumps(qf, indent=1))
         qd = blocks.get("w3-quality-dev")
         if qd and qd["status"] == "ok":
             (od / "quality_dev.json").write_text(json.dumps({k: qd["result"][k] for k in ("per_arm", "paired", "margins", "verdict")}, indent=1))

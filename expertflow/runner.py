@@ -634,15 +634,22 @@ class Runner:
 
     # ------------------------------------------------------------------ main loop
     def run(self):
-        prog_path = self.run_dir / "progress.json"
-        prog = json.loads(prog_path.read_text()) if prog_path.exists() else {"done": {}, "events": []}
+        # Several shard jobs may share one run directory concurrently. A block counts as done when its own
+        # result file (written atomically, status ok) carries this block's hash; each shard keeps its own
+        # progress file, so no file is read-modified-written by two jobs.
         plan_hash = sha_json(self.plan)
+        self.prog_path = self.run_dir / f"progress-{plan_hash[:12]}.json"
+        prog = json.loads(self.prog_path.read_text()) if self.prog_path.exists() else {"done": {}, "events": []}
         for b in self.plan["blocks"]:
             bid = b["id"]
             bpath = self.run_dir / "blocks" / f"{bid}.json"
-            if bid in prog["done"] and bpath.exists():
-                d = json.loads(bpath.read_text())
-                if hashlib.sha256(bpath.read_bytes()).hexdigest() == prog["done"][bid]["sha256"] and d.get("block_hash") == sha_json(b):
+            if bpath.exists():
+                try:
+                    d = json.loads(bpath.read_text())
+                except ValueError:
+                    d = {}
+                if d.get("status") == "ok" and d.get("block_hash") == sha_json(b):
+                    prog["done"].setdefault(bid, dict(sha256=hashlib.sha256(bpath.read_bytes()).hexdigest(), status="ok", reused=True))
                     continue
             need = b.get("est_s", 600) * self.plan.get("est_factor", 1.5) + self.plan.get("margin_s", 600)
             if self.agree_stop(need):
@@ -680,7 +687,7 @@ class Runner:
             if status == "ok":
                 prog["done"][bid] = dict(sha256=hashlib.sha256(path.read_bytes()).hexdigest(), seconds=rec["seconds"], status=status)
             prog["events"].append(dict(t=time.time(), event=status, block=bid, seconds=rec["seconds"]))
-            atomic_write(self.run_dir / "progress.json", json.dumps(prog, indent=1))
+            atomic_write(self.prog_path, json.dumps(prog, indent=1))
         dist.barrier()
 
 

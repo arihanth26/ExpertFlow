@@ -82,9 +82,9 @@ def run(root="smoke", world=2, data_dir="data/prepared"):
            "--deadline", str(time.time() + 3600)]
     env = dict(os.environ, OMP_NUM_THREADS="1", EF_DEBUG_SYNC=os.environ.get("EF_DEBUG_SYNC", "1"))
     r = subprocess.run(cmd, env=env)
-    prog = json.loads((run_dir / "progress.json").read_text())
+    done = {p.stem for p in (run_dir / "blocks").glob("*.json") if json.loads(p.read_text()).get("status") == "ok"}
     failed = [p.name for p in (run_dir / "blocks").glob("*.failed.*")]
-    return r.returncode, run_dir, len(prog["done"]), len(plan["blocks"]), failed
+    return r.returncode, run_dir, len(done), len(plan["blocks"]), failed
 
 
 if __name__ == "__main__":

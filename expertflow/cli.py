@@ -18,6 +18,8 @@ import sys
 import time
 from pathlib import Path
 
+from . import campaign as C
+
 ROOT = Path(__file__).resolve().parent.parent
 OPS = ROOT / "ops"
 LEDGER = OPS / "ledger.jsonl"
@@ -251,52 +253,108 @@ def submit_one(name, plan_file, run, gres, partitions, constraint, time_limit, m
     return jid
 
 
-def cmd_submit(a):
+def write_shard_plans(model, base_name, shards):
+    """Write one content-addressed plan file per shard (top-level keys of the base plan, subset of blocks)."""
+    base = json.loads((ROOT / "plans" / base_name).read_text())
+    (ROOT / "plans" / "shards").mkdir(parents=True, exist_ok=True)
+    for s in shards:
+        sp_ = {k: v for k, v in base.items() if k != "blocks"}
+        sp_.update(blocks=s["blocks"], shard_of=base_name, shard=s["name"])
+        name = f"shards/{s['name']}-{content_hash(sp_)}.json"
+        (ROOT / "plans" / name).write_text(json.dumps(sp_, indent=1))
+        s["plan"] = name
+
+
+def campaigns():
+    p = OPS / C.CAMPAIGN_FILE
+    return json.loads(p.read_text()) if p.exists() else {}
+
+
+def submit_campaign(model, a, rel, base_name, run, shards):
     from . import plans as P
-    pl_files = write_plans()
-    plan_name = pl_files["qwen"]
-    plan = json.loads((ROOT / "plans" / plan_name).read_text())
-    if STAGES[a.stage]:
-        plan["blocks"] = [b for b in plan["blocks"] if b["id"].startswith(STAGES[a.stage])]
-        plan_name = f"qwen-{a.stage}-{content_hash(plan)}.json"
-        (ROOT / "plans" / plan_name).write_text(json.dumps(plan, indent=1))
-    rel = release()
+    meta = P.QWEN if model == "qwen" else P.MIXTRAL
+    write_shard_plans(model, base_name, shards)
     sync_inputs()
-    run = a.run or f"qwen-{content_hash([plan_name, rel])}"
-    common = dict(gres="gpu:8", partitions=a.partitions, constraint=a.constraint, time_limit=a.time, mem=a.mem, cpus=64,
-                  dry=a.dry_run, rel=rel)
-    ja = submit_one("ef-qwen-a", plan_name, run, repo=P.QWEN["repo"], revision=P.QWEN["revision"], **common)
-    if a.dry_run or not ja:
+    print(C.describe(shards))
+    ids: dict[str, list[str]] = {}
+    jobs = []
+    for s in shards:
+        deps = []
+        for wave, kind in s["after"]:
+            if ids.get(wave):
+                deps.append(kind + ":" + ":".join(ids[wave]))
+        dep = ",".join(deps) or None
+        jid = submit_one(s["name"], s["plan"], run, gres=s["gres"], partitions=a.partitions, constraint=a.constraint,
+                         time_limit=s["time"], mem=s["mem"], cpus=s["cpus"], dependency=dep, dry=a.dry_run,
+                         repo=meta["repo"], revision=meta["revision"], rel=rel)
+        if a.dry_run:
+            continue
+        ids.setdefault(s["wave"], []).append(jid)
+        jobs.append(dict(name=s["name"], job_id=jid, wave=s["wave"], plan=s["plan"], time=s["time"], dependency=dep,
+                         blocks=[b["id"] for b in s["blocks"]]))
+    if a.dry_run:
         return
-    jb = submit_one("ef-qwen-b", plan_name, run, dependency=f"afterany:{ja}", repo=P.QWEN["repo"], revision=P.QWEN["revision"], **common)
-    # job A pins its continuation B to the same GPU type when it starts (file read by run.sbatch)
-    ssh(["bash", "-c", f"mkdir -p {shlex.quote(remote_abs() + '/runs/' + run)} && echo {jb} > {shlex.quote(remote_abs() + '/runs/' + run + '/pin_peers')}"], check=False)
-    jc = None
-    if a.mixtral:  # independent model: runs concurrently on its own allocation
-        mx = dict(common, gres="gpu:4", cpus=32, mem="400G")
-        jc = submit_one("ef-mixtral", pl_files["mixtral"], f"mixtral-{content_hash([pl_files['mixtral'], rel])}",
-                        repo=P.MIXTRAL["repo"], revision=P.MIXTRAL["revision"], **mx)
-    print(f"submitted A={ja} B={jb} (afterany:A) C={jc}")
+    # whichever shard starts first pins every pending sibling to its partition and GPU type
+    allids = ",".join(j["job_id"] for j in jobs)
+    rdir = remote_abs() + "/runs/" + run
+    ssh(["bash", "-c", f"mkdir -p {shlex.quote(rdir)} && echo {allids} > {shlex.quote(rdir + '/pin_peers')}"])
+    cs = campaigns()
+    cs[model] = dict(model=model, run=run, base_plan=base_name, release=rel, jobs=cs.get(model, {}).get("jobs", []) + jobs,
+                     total_blocks=len(json.loads((ROOT / "plans" / base_name).read_text())["blocks"]))
+    (OPS / C.CAMPAIGN_FILE).write_text(json.dumps(cs, indent=1))
+    print(f"{model}: submitted {len(jobs)} shard jobs: {allids}")
+
+
+def cmd_submit(a):
+    """Submit the Qwen campaign (and the Mixtral cross-check) as parallel shards under the QOS cap."""
+    pl_files = write_plans()
+    rel = release()
+    cs = campaigns()
+    for model, ngpu in (("qwen", 8), ("mixtral", 4)):
+        if model == "mixtral" and not a.mixtral:
+            continue
+        base_name = pl_files[model]
+        plan = json.loads((ROOT / "plans" / base_name).read_text())
+        if model == "qwen" and STAGES[a.stage]:
+            plan["blocks"] = [b for b in plan["blocks"] if b["id"].startswith(STAGES[a.stage])]
+        run = a.run or cs.get(model, {}).get("run") or f"{model}-{content_hash([base_name, rel])}"
+        # Mixtral: 2-hour shards on 4 GPUs (half its cap) for more parallel, earlier-starting jobs
+        shards = C.build(model, plan, ngpu, target_s=7200 if model == "mixtral" else None)
+        submit_campaign(model, a, rel, base_name, run, shards)
+
+
+def done_blocks(run):
+    r = ssh(["bash", "-c", f"cd {shlex.quote(remote_abs() + '/runs/' + run + '/blocks')} 2>/dev/null && "
+             "grep -l '\"status\": \"ok\"' $(ls | grep -E '^[^.]+\\.json$') 2>/dev/null"], check=False)
+    return {Path(x).stem for x in r.stdout.split()}
 
 
 def cmd_status(a):
-    led = [r for r in ledger() if r.get("action") == "submit"]
-    act = active_jobs() if led else {}
+    cs = campaigns()
+    act = active_jobs()
     rows = []
-    for r in led:
-        st = act.get(r["job_id"])
-        if st is None:
-            s = ssh(["sacct", "-n", "-X", "-P", "-j", r["job_id"], "-o", "State,Elapsed,Start,End,AllocTRES,NodeList"], check=False).stdout.strip()
-            st = dict(state=s.split("|")[0] if s else "UNKNOWN", sacct=s)
-        prog = ssh(["cat", f"{remote_cfg()['root']}/runs/{r['run']}/progress.json"], check=False)
-        done = len(json.loads(prog.stdout)["done"]) if prog.returncode == 0 and prog.stdout.strip() else 0
-        rows.append(dict(job=r["job_id"], name=r["name"], run=r["run"], blocks_done=done, **st))
-    print(json.dumps(rows, indent=1))
-    write_status(rows)
+    for model, c in cs.items():
+        done = done_blocks(c["run"])
+        for j in c["jobs"]:
+            st = act.get(j["job_id"])
+            if st is None:
+                s_ = ssh(["sacct", "-n", "-X", "-P", "-j", j["job_id"], "-o", "State,Elapsed,Start,End,NodeList"], check=False).stdout.strip()
+                f = (s_.splitlines() or [""])[0].split("|")
+                st = dict(state=f[0] or "UNKNOWN", start=f[2] if len(f) > 2 else "", end=f[3] if len(f) > 3 else "", reason="")
+            nb = sum(1 for b in j["blocks"] if b in done)
+            rows.append(dict(model=model, job=j["job_id"], name=j["name"], wave=j["wave"], blocks_done=f"{nb}/{len(j['blocks'])}",
+                             **{k: st.get(k, "") for k in ("state", "start", "end", "reason")}))
+        print(f"{model}: {len(done)}/{c['total_blocks']} plan blocks complete (run {c['run']})")
+    for r in rows:
+        print(f"{r['job']:>9} {r['name']:15s} {r['state']:10s} {r['blocks_done']:>6s} start={r['start']} {r['reason']}")
+    write_status(rows, {m: (len(done_blocks(c["run"])), c["total_blocks"]) for m, c in cs.items()})
 
 
-def write_status(rows):
-    lines = ["# Job status", "", f"Updated {both_tz(dt.datetime.now(dt.timezone.utc))}.", "",
+def write_status(rows, totals=None):
+    lines = ["# Job status", "", f"Updated {both_tz(dt.datetime.now(dt.timezone.utc))}.", ""]
+    for m, (d, t) in (totals or {}).items():
+        lines.append(f"- {m}: {d}/{t} plan blocks complete")
+    lines += ["",
              "| Job | Name | State | Blocks done | Start | End/Estimate | Reason |", "|---|---|---|---|---|---|---|"]
     for r in rows:
         lines.append(f"| {r['job']} | {r['name']} | {r['state']} | {r['blocks_done']} | {r.get('start', '')} | {r.get('end', '')} | {r.get('reason', '')} |")
@@ -316,30 +374,39 @@ def cmd_summarize(a):
 
 
 def cmd_resume(a):
-    """Reconcile ledger, scheduler state and completed blocks; submit a bounded continuation only
-    if the last job ended, blocks remain, and no job for this run is queued or running."""
-    led = [r for r in ledger() if r.get("action") == "submit" and r["name"].startswith("ef-qwen")]
-    if not led:
+    """Reconcile campaign, scheduler state and completed blocks. Resubmit only blocks that are not done and
+    belong to no queued or running shard, as new shards without dependencies (their inputs already exist),
+    bounded at --max-jobs resume rounds per model."""
+    cs = campaigns()
+    if not cs:
         sys.exit("nothing submitted yet: run `ef submit`")
     act = active_jobs()
-    run, plan_name = led[-1]["run"], led[-1]["plan"]
-    live = [r for r in led if r["job_id"] in act and r["run"] == run]
-    plan = json.loads((ROOT / "plans" / plan_name).read_text())
-    prog = ssh(["cat", f"{remote_cfg()['root']}/runs/{run}/progress.json"], check=False)
-    done = set(json.loads(prog.stdout)["done"]) if prog.returncode == 0 and prog.stdout.strip() else set()
-    remaining = [b["id"] for b in plan["blocks"] if b["id"] not in done]
-    print(json.dumps(dict(run=run, done=len(done), remaining=len(remaining), live=[r["job_id"] for r in live]), indent=1))
-    if live or not remaining:
-        print("no action: " + ("a job for this run is queued or running" if live else "all blocks complete"))
-        return
-    conts = sum(1 for r in led if r["run"] == run)
-    if conts >= a.max_jobs:
-        sys.exit(f"continuation cap reached ({conts} jobs for this run); inspect failures before resubmitting")
-    from . import plans as P
     rel = release()
-    sync_inputs()
-    submit_one(f"ef-qwen-c{conts}", plan_name, run, gres="gpu:8", partitions=a.partitions, constraint=a.constraint, time_limit=a.time,
-               mem=a.mem, cpus=64, rel=rel, repo=P.QWEN["repo"], revision=P.QWEN["revision"])
+    for model, c in cs.items():
+        done = done_blocks(c["run"])
+        live = {b for j in c["jobs"] if j["job_id"] in act for b in j["blocks"]}
+        base = json.loads((ROOT / "plans" / c["base_plan"]).read_text())
+        left = [b for b in base["blocks"] if b["id"] not in done and b["id"] not in live]
+        print(f"{model}: done {len(done)}/{len(base['blocks'])}, live {len(live)}, to resubmit {len(left)}")
+        if not left:
+            continue
+        rounds = c.get("resume_rounds", 0)
+        if rounds >= a.max_jobs:
+            print(f"{model}: resume cap reached ({rounds}); inspect failures first")
+            continue
+        sub = dict(base, blocks=left)
+        ngpu = 8 if model == "qwen" else 4
+        shards = C.build(model, sub, ngpu, target_s=7200 if model == "mixtral" else None) if len(left) > 3 else None
+        if shards is None:
+            shards = [dict(name=f"ef-{model[0]}-r", wave="r", after=[], blocks=left, gres=f"gpu:{ngpu}", cpus=ngpu * 6,
+                           mem=f"{ngpu * 56}G", time=C.hms(min(C.GPU_MIN_CAP * 60 // ngpu, C.need_seconds(left, base))))]
+        for s in shards:
+            s["name"] = s["name"] + f"-r{rounds + 1}"
+            s["after"] = []
+        submit_campaign(model, a, rel, c["base_plan"], c["run"], shards)
+        cs = campaigns()
+        cs[model]["resume_rounds"] = rounds + 1
+        (OPS / C.CAMPAIGN_FILE).write_text(json.dumps(cs, indent=1))
 
 
 def cmd_build_site(a):
