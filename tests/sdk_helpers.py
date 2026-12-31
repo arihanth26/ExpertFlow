@@ -57,3 +57,47 @@ def free_port() -> int:
     p = s.getsockname()[1]
     s.close()
     return p
+
+
+def dist_worker(rank, world, port, cache, prompts, lens, kw, q):
+    """One rank of a CPU (gloo) Engine run. Rank 0 generates; every rank closes the engine."""
+    import traceback
+    os.environ.update(MASTER_ADDR="127.0.0.1", MASTER_PORT=str(port), RANK=str(rank), WORLD_SIZE=str(world),
+                      LOCAL_RANK=str(rank), EXPERTFLOW_CACHE=str(cache), OMP_NUM_THREADS="1")
+    try:
+        import warnings
+        from expertflow import Engine, ExpertFlowError, GenerationConfig
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            e = Engine.from_pretrained(DEMO, device="cpu", **kw)
+        out = None
+        if e.is_main_process:
+            res = e.generate(prompts, [GenerationConfig(max_new_tokens=n) for n in lens])
+            evs = list(e.stream(prompts[0], GenerationConfig(max_new_tokens=lens[0])))
+            st = e.stats()
+            out = dict(tokens=[r.token_ids for r in res], stream=[x.token_id for x in evs], world=st.world_size,
+                       imbalance=st.moe_imbalance_mean, dispatch=st.dispatch, completed=st.requests_completed)
+        else:
+            try:
+                e.generate("x")
+                out = "worker accepted a request"
+            except ExpertFlowError:
+                out = "worker refused"
+        e.close()
+        q.put((rank, "ok", out))
+    except Exception:
+        q.put((rank, "fail", traceback.format_exc()))
+
+
+def run_dist(world, cache, prompts, lens, kw, timeout=600):
+    import multiprocessing as mp
+    ctx = mp.get_context("spawn")
+    q = ctx.Queue()
+    port = free_port()
+    procs = [ctx.Process(target=dist_worker, args=(r, world, port, str(cache), prompts, lens, kw, q)) for r in range(world)]
+    for p in procs:
+        p.start()
+    res = [q.get(timeout=timeout) for _ in procs]
+    for p in procs:
+        p.join(60)
+    return sorted(res, key=lambda r: r[0])
