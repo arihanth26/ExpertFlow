@@ -73,16 +73,26 @@ def run(model_path, ref_dir, out_dir, variants=DEFAULT, extra=16, deadline=None,
     ref_dir, out_dir = Path(ref_dir), Path(out_dir)
     inp = torch.load(ref_dir / "inputs.pt", weights_only=True)
     ids, mask, prompts = inp["ids"], inp["mask"], inp["prompts"]
+    subset = list(inp.get("subset", range(ids.shape[0])))
+    rows = eq.subset_rows(mask, subset)
+    ids_s, mask_s = ids[subset], mask[subset]
     sha = eq.inputs_sha(ids, mask, prompts)
     seq = eq.seq_index(mask)
     T = S16 = T_gen = None
-    res = dict(inputs=dict(sha=sha, sha_phase1=inp.get("sha"), n_valid=int(mask.sum()), batch=list(ids.shape)),
+    res = dict(inputs=dict(sha=sha, sha_phase1=inp.get("sha"), n_valid=int(mask.sum()), batch=list(ids.shape), subset=subset,
+                           n_subset=int(rows.sum())),
                world=world, extra=extra, env={}, variants={}, skipped=[], started=time.time())
     if driver:
         out_dir.mkdir(parents=True, exist_ok=True)
         T = eq.load_reference(ref_dir / "ref" / "T32")
-        if (ref_dir / "ref" / "S16" / "logits.pt").exists():
-            S16 = torch.load(ref_dir / "ref" / "S16" / "logits.pt", weights_only=True).float()
+        norm_w, lm_w, eps = eq.head_weights(model_path)
+        T["logits"] = eq.head_logits(T["h_final_all"], norm_w, lm_w, eps, torch.float32)
+        res["logits_reconstruction_T32"] = eq.reconstruction_check(T["logits"], T["logits_summary"])
+        sd = ref_dir / "ref" / "S16"
+        if (sd / "h_final_all.pt").exists():  # S16 logits rebuilt in bf16 on this node's CPU (descriptive V1 replication)
+            S16 = eq.head_logits(torch.load(sd / "h_final_all.pt", weights_only=True), norm_w, lm_w, eps, torch.bfloat16)
+            res["logits_reconstruction_S16"] = eq.reconstruction_check(S16, torch.load(sd / "logits_summary.pt", weights_only=True))
+        del lm_w
         if (ref_dir / "ref" / "T32" / "gen.json").exists():
             T_gen = json.loads((ref_dir / "ref" / "T32" / "gen.json").read_text())
     p1_path = ref_dir / "phase1.json"
@@ -152,10 +162,9 @@ def run(model_path, ref_dir, out_dir, variants=DEFAULT, extra=16, deadline=None,
                     cap.enabled = True
             else:
                 lg = eq.run_full(model, ids, mask, peer, cap=cap)
-            kwargs = cap.layer_kwargs if driver else None
             if driver:
                 if not spec["batch1"]:
-                    v["fr"] = eq.compare_records(T, cap.records(), "fr")
+                    v["fr"] = eq.compare_records(T, eq.slice_records(cap.records(), rows), "fr")
                 v["logits_vs_T32"] = eq.logits_metrics(T["logits"], lg, seq)
                 if S16 is not None:
                     v["logits_vs_S16"] = eq.logits_metrics(S16, lg, seq)
@@ -163,7 +172,11 @@ def run(model_path, ref_dir, out_dir, variants=DEFAULT, extra=16, deadline=None,
             if spec["tf"] and not spec["batch1"]:
                 if driver:
                     cap.reset()
-                eq.run_tfl(model, T["h_in"] if driver else None, mask, kwargs, peer, cap)
+                eq.run_full(model, ids_s, mask_s, peer, cap=cap)  # the model's own mask and rotary tables for the subset batch
+                kwargs = cap.layer_kwargs if driver else None
+                if driver:
+                    cap.reset()
+                eq.run_tfl(model, T["h_in"] if driver else None, mask_s, kwargs, peer, cap)
                 if driver:
                     v["tfl"] = eq.compare_records(T, cap.records(), "tfl")
                     cap.reset()

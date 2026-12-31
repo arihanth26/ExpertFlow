@@ -47,18 +47,25 @@ def set_attn(model, attn):
 
 
 def run(model_path, out, ids, mask, prompts, variants=ALL, gen_new=48, experts_impl=None, deadline=None, log=print,
-        rids=None):
+        rids=None, subset=(0, 1)):
+    """``subset``: sequence indices whose per-layer tensors are saved and used for teacher forcing
+    (storage budget); final logits metrics always use every valid position."""
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     variants = [v for v in ALL if v in variants]
     assert "T32" in variants, "T32 (float32 truth) is required"
+    subset = sorted(int(x) for x in subset if int(x) < ids.shape[0])
     sha = eq.inputs_sha(ids, mask, prompts)
-    torch.save(dict(ids=ids, mask=mask, prompts=[list(p) for p in prompts], rids=list(rids or []), sha=sha), out / "inputs.pt")
+    torch.save(dict(ids=ids, mask=mask, prompts=[list(p) for p in prompts], rids=list(rids or []), sha=sha, subset=subset),
+               out / "inputs.pt")
     seq = eq.seq_index(mask)
+    rows = eq.subset_rows(mask, subset)
+    ids_s, mask_s = ids[subset], mask[subset]
     res = dict(inputs=dict(sha=sha, n_valid=int(mask.sum()), batch=list(ids.shape), n_prompts=len(prompts), gen_new=gen_new,
-                           rids=list(rids or [])),
+                           rids=list(rids or []), subset=subset, n_subset=int(rows.sum())),
                env={}, variants={}, timing={}, skipped=[], started=time.time())
     t_all = time.time()
+    norm_w, lm_w, eps = eq.head_weights(model_path)
 
     def save():
         res["elapsed_s"] = time.time() - t_all
@@ -81,30 +88,45 @@ def run(model_path, out, ids, mask, prompts, variants=ALL, gen_new=48, experts_i
         save()
         return r
 
+    def subset_kwargs(model, cap):
+        """Run the subset batch once to obtain the model's own causal mask and rotary tables for it."""
+        cap.reset()
+        eq.run_full(model, ids_s, mask_s, cap=cap)
+        return cap.layer_kwargs
+
+    def teacher_forced(model, cap, ref, kwargs):
+        cap.reset()
+        eq.run_tfl(model, ref["h_in"], mask_s, kwargs, cap=cap)
+        tfl = eq.compare_records(ref, cap.records(), "tfl")
+        cap.reset()
+        eq.run_tfm(model, ref["moe_in"], cap=cap)
+        return tfl, eq.compare_records(ref, cap.records(), "tfm")
+
     # ---------------- float32
     model = step("load_T32", lambda: load_stock(model_path, torch.float32, "sdpa", experts_impl))
     res["env"]["T32"] = eq.env_info(model)
     cap = eq.Capture(model)
-    T = {}
+    T, Ts = {}, {}
+    vt = res["variants"]["T32"] = {}
 
     def fr_t32():
         T["logits"] = eq.run_full(model, ids, mask, cap=cap)
-        T.update(cap.records())
-        T["kwargs"] = cap.layer_kwargs
-        eq.save_reference(out / "ref" / "T32", T, T["logits"])
+        rec = cap.records()
+        summ = eq.logit_summary(T["logits"])
+        vt["saved_bytes"] = eq.save_reference(out / "ref" / "T32", rec, rows, rec["h_out"][-1], summ)
+        Ts.update(eq.slice_records(rec, rows))
+        rebuilt = eq.head_logits(rec["h_out"][-1], norm_w, lm_w, eps, torch.float32)
+        vt["logits_reconstruction_max_abs"] = float((rebuilt - T["logits"]).abs().max())
+        vt["logits_reconstruction_check"] = eq.reconstruction_check(rebuilt, summ)
+        del rebuilt, rec
     step("fr_T32", fr_t32)
-    vt = res["variants"]["T32"] = {}
     top = T["logits"].topk(2, -1).values
     vt["near_ties"] = int(((top[:, 0] - top[:, 1]) < eq.NEAR_TIE).sum())
     vt["top1_logit_range"] = [float(top[:, 0].min()), float(top[:, 0].max())]
 
     def self_tf():
-        cap.reset()
-        eq.run_tfl(model, T["h_in"], mask, T["kwargs"], cap=cap)
-        vt["self_tfl"] = eq.compare_records(T, cap.records(), "tfl")
-        cap.reset()
-        eq.run_tfm(model, T["moe_in"], cap=cap)
-        vt["self_tfm"] = eq.compare_records(T, cap.records(), "tfm")
+        kw = subset_kwargs(model, cap)
+        vt["self_tfl"], vt["self_tfm"] = teacher_forced(model, cap, Ts, kw)
     step("self_check_T32", self_tf)
 
     gens = {}
@@ -123,7 +145,9 @@ def run(model_path, out, ids, mask, prompts, variants=ALL, gen_new=48, experts_i
             res["env"]["T32e_attn"] = set_attn(model, "eager")
             cap.reset()
             lg = eq.run_full(model, ids, mask, cap=cap)
-            res["variants"]["T32e"] = dict(fr=eq.compare_records(T, cap.records(), "fr"), logits=eq.logits_metrics(T["logits"], lg, seq))
+            rec = cap.records()
+            res["variants"]["T32e"] = dict(fr=eq.compare_records(Ts, eq.slice_records(rec, rows), "fr"),
+                                           logits=eq.logits_metrics(T["logits"], lg, seq))
         step("fr_T32e", fr_t32e, need_s=1500, optional=True)
     cap.close()
     del model, cap
@@ -141,20 +165,24 @@ def run(model_path, out, ids, mask, prompts, variants=ALL, gen_new=48, experts_i
             def fr_s16():
                 lg = eq.run_full(model, ids, mask, cap=cap)
                 rec = cap.records()
-                S["kwargs"], S["logits"] = cap.layer_kwargs, lg
-                vs["fr"] = eq.compare_records(T, rec, "fr")
+                S["logits"] = lg
+                vs["fr"] = eq.compare_records(Ts, eq.slice_records(rec, rows), "fr")
                 vs["logits"] = eq.logits_metrics(T["logits"], lg, seq)
-                Path(out / "ref" / "S16").mkdir(parents=True, exist_ok=True)
-                torch.save(lg.to(torch.bfloat16), out / "ref" / "S16" / "logits.pt")
+                d = out / "ref" / "S16"
+                d.mkdir(parents=True, exist_ok=True)
+                hf = rec["h_out"][-1]
+                torch.save(hf, d / "h_final_all.pt")  # bf16 values held exactly in fp32
+                summ = eq.logit_summary(lg)
+                torch.save(summ, d / "logits_summary.pt")
+                rebuilt = eq.head_logits(hf, norm_w, lm_w, eps, torch.bfloat16)
+                vs["logits_reconstruction_max_abs"] = float((rebuilt - lg).abs().max())
+                vs["logits_reconstruction_check"] = eq.reconstruction_check(rebuilt, summ)
+                del rebuilt, rec
             step("fr_S16", fr_s16)
 
             def tf_s16():
-                cap.reset()
-                eq.run_tfl(model, T["h_in"], mask, S["kwargs"], cap=cap)
-                vs["tfl"] = eq.compare_records(T, cap.records(), "tfl")
-                cap.reset()
-                eq.run_tfm(model, T["moe_in"], cap=cap)
-                vs["tfm"] = eq.compare_records(T, cap.records(), "tfm")
+                kw = subset_kwargs(model, cap)
+                vs["tfl"], vs["tfm"] = teacher_forced(model, cap, Ts, kw)
             step("tf_S16", tf_s16, need_s=900, optional=True)
 
             if gen_new > 0 and "T32" in gens:
@@ -170,13 +198,14 @@ def run(model_path, out, ids, mask, prompts, variants=ALL, gen_new=48, experts_i
                     res["env"]["S16e_attn"] = set_attn(model, "eager")
                     cap.reset()
                     lg = eq.run_full(model, ids, mask, cap=cap)
-                    res["variants"]["S16e"] = dict(fr=eq.compare_records(T, cap.records(), "fr"),
+                    res["variants"]["S16e"] = dict(fr=eq.compare_records(Ts, eq.slice_records(cap.records(), rows), "fr"),
                                                    logits=eq.logits_metrics(T["logits"], lg, seq),
                                                    logits_vs_S16=eq.logits_metrics(S["logits"], lg, seq))
                 step("fr_S16e", fr_s16e, need_s=600, optional=True)
             cap.close()
             del model, cap
             gc.collect()
+    res["saved_bytes_total"] = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
     res["finished"] = time.time()
     save()
     return res
@@ -194,6 +223,7 @@ def main(argv=None):
     ap.add_argument("--threads", type=int, default=0)
     ap.add_argument("--experts-impl", default=None, help="stock experts implementation; default: library default (as V1)")
     ap.add_argument("--deadline", type=float, default=None, help="epoch seconds; optional steps are skipped near it")
+    ap.add_argument("--subset", default="0,1", help="sequence indices whose per-layer tensors are saved (predeclared: 0,1)")
     a = ap.parse_args(argv)
     if a.threads:
         torch.set_num_threads(a.threads)
@@ -204,7 +234,8 @@ def main(argv=None):
     log = lambda *m: print(time.strftime("%H:%M:%S"), *m, flush=True)
     log("inputs", tuple(ids.shape), "valid", int(mask.sum()), "prompts", len(prompts), "threads", torch.get_num_threads())
     run(a.model_path, a.out, ids, mask, prompts, variants=a.variants.split(","), gen_new=a.gen_new,
-        experts_impl=a.experts_impl, deadline=a.deadline, log=log, rids=rids)
+        experts_impl=a.experts_impl, deadline=a.deadline, log=log, rids=rids,
+        subset=[int(x) for x in a.subset.split(",")])
     p1 = json.loads((Path(a.out) / "phase1.json").read_text())
     s = p1["variants"].get("S16", {}).get("logits", {})
     log("S16 vs T32:", {k: s.get(k) for k in ("kl_mean", "top1_agree", "flips_nontie", "near_ties")})

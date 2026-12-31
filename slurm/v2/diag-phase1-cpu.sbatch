@@ -3,6 +3,7 @@
 #SBATCH -A coc
 #SBATCH -q coc-ice
 #SBATCH -p ice-cpu
+#SBATCH --constraint=cpu-gnr
 #SBATCH -N 1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=32
@@ -19,7 +20,7 @@
 #          slurm/v2/diag-phase1-cpu.sbatch
 # optional: EF_DATA (default $HOME/scratch/expertflow/data/prepared, the V1 prepared data, read only),
 #           EF_REPO, EF_REVISION (default the V1 Qwen pin).
-# output: $EF2_ROOT/runs/$EF2_RUN/phase1/{phase1.json, inputs.pt, ref/T32/*.pt (about 2.3 GB), ref/S16/logits.pt (0.3 GB)}
+# output: $EF2_ROOT/runs/$EF2_RUN/phase1/{phase1.json, inputs.pt, ref/T32/*.pt (per-layer tensors for sequences 0 and 1 plus all last-layer outputs, about 0.4 to 0.9 GB), ref/S16 (10 MB)}
 set -uo pipefail
 : "${EF2_ROOT:?}" "${EF2_CODE:?}" "${EF2_RUN:?}"
 REPO="${EF_REPO:-Qwen/Qwen3-30B-A3B-Instruct-2507}"

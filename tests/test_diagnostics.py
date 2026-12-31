@@ -136,7 +136,11 @@ def test_phase1_harness_self_check(tiny):
     assert "tfl" in p1["variants"]["S16"] and "tfm" in p1["variants"]["S16"] and "gen" in p1["variants"]["S16"]
     assert (tiny["d"] / "p1" / "ref" / "T32" / "h_in.pt").exists()
     ref = eq.load_reference(tiny["d"] / "p1" / "ref" / "T32")
-    assert ref["h_out"].shape == ref["h_in"].shape
+    n_sub = int(eq.subset_rows(tiny["mask"], (0, 1)).sum())
+    assert ref["h_out"].shape == ref["h_in"].shape and ref["h_in"].shape[1] == n_sub == p1["inputs"]["n_subset"]
+    assert ref["h_final_all"].shape[0] == int(tiny["mask"].sum())
+    assert t["logits_reconstruction_max_abs"] <= 1e-5 and p1["variants"]["S16"]["logits_reconstruction_max_abs"] <= 1e-2
+    assert t["logits_reconstruction_check"]["argmax_mismatch_nontie"] == 0
     assert verdict.harness(p1, None)["H1"]["status"] == "pass"
 
 
@@ -149,6 +153,7 @@ def test_ep_fp32_matches_stock_fp32(tiny, world, port, extra):
     assert not bad, bad[0][2]
     p2 = json.loads((out / "phase2.json").read_text())
     assert p2["inputs"]["sha"] == tiny["p1"]["inputs"]["sha"]
+    assert p2["logits_reconstruction_T32"]["top1_max_abs"] <= 1e-5
     summary = {}
     for name in ("ep-fp32-primary", "ep-fp32-round_robin"):
         v = p2["variants"][name]
@@ -173,7 +178,8 @@ def test_ep_fp32_matches_stock_fp32(tiny, world, port, extra):
     vd = json.loads((out / "verdict.json").read_text())
     for name in ("ep-fp32-primary", "ep-fp32-round_robin"):
         assert vd["D"][name]["status"] == "pass", vd["D"][name]
-    assert vd["H"]["H1"]["status"] == "pass" and vd["H"]["H2"]["status"] == "pass" and vd["H"]["H3"]["status"] == "pass"
+    for h in ("H1", "H2", "H3", "H5"):
+        assert vd["H"][h]["status"] == "pass", (h, vd["H"][h])
     if world == 1:
         assert vd["M1"]["ep-bf16-primary"]["status"] in ("pass", "fail")
         assert "ep-bf16-primary-batch1" in p2["variants"]
@@ -196,12 +202,17 @@ def test_negative_control_detects_and_localizes_a_corrupted_expert(tiny):
     j = list(moe[1].placement.slots[0]).index(3)
     moe[1].w2[j].mul_(1.01)
     T = eq.load_reference(tiny["d"] / "p1" / "ref" / "T32")
+    nw, lw, eps = eq.head_weights(ck)
+    T["logits"] = eq.head_logits(T["h_final_all"], nw, lw, eps, torch.float32)
+    rows = T["rows"]
     peer, cap = eq.Peer(ctx, moe), eq.Capture(model, moe)
     lg = eq.run_full(model, tiny["ids"], tiny["mask"], peer, cap)
-    fr = eq.compare_records(T, cap.records(), "fr")
+    fr = eq.compare_records(T, eq.slice_records(cap.records(), rows), "fr")
+    cap.reset()
+    eq.run_full(model, tiny["ids"][[0, 1]], tiny["mask"][[0, 1]], peer, cap)
     kw = cap.layer_kwargs
     cap.reset()
-    eq.run_tfl(model, T["h_in"], tiny["mask"], kw, peer, cap)
+    eq.run_tfl(model, T["h_in"], tiny["mask"][[0, 1]], kw, peer, cap)
     tfl = eq.compare_records(T, cap.records(), "tfl")
     cap.reset()
     eq.run_tfm(model, T["moe_in"], peer, cap)

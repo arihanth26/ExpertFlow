@@ -533,25 +533,83 @@ def poisson_upper(n, conf=0.975):
 
 
 # ---------------------------------------------------------------------------------------------- storage and environment
-def save_reference(d, rec, logits, logits_dtype=torch.float32):
-    """Save captured fields (h_out as h_final only: h_out[i] == h_in[i+1]) and logits."""
+def subset_rows(mask, seqs):
+    """Valid positions belonging to the given sequence indices (row-major valid order)."""
+    return torch.isin(seq_index(mask), torch.as_tensor(sorted(seqs)))
+
+
+def slice_records(rec, rows):
+    out = {}
+    for f in FIELDS:
+        v = rec.get(f)
+        if v is None:
+            continue
+        out[f] = v[:, rows] if torch.is_tensor(v) else [None if x is None else x[rows] for x in v]
+    return out
+
+
+def logit_summary(logits):
+    top = logits.float().topk(2, -1)
+    return dict(top1=top.values[:, 0].clone(), top2=top.values[:, 1].clone(), argmax=top.indices[:, 0].clone(),
+                lse=torch.logsumexp(logits.double(), -1).float())
+
+
+def head_weights(model_path):
+    """Final RMSNorm weight, lm_head weight and eps, read from the checkpoint (as stored)."""
+    from transformers import AutoConfig
+    from ..model import Checkpoint
+    cfg = AutoConfig.from_pretrained(model_path)
+    ck = Checkpoint(model_path)
+    lm = "lm_head.weight" if ck.has("lm_head.weight") else "model.embed_tokens.weight"
+    return ck.get("model.norm.weight"), ck.get(lm), float(cfg.rms_norm_eps)
+
+
+def head_logits(h, norm_w, lm_w, eps, dtype, chunk=256):
+    """Final logits from the last layer output, exactly as the HF Qwen3/Mixtral head computes them:
+    RMSNorm in fp32, cast to dtype, times weight, then lm_head in dtype."""
+    nw, lw = norm_w.to(dtype), lm_w.to(dtype)
+    out = []
+    for s in range(0, h.shape[0], chunk):
+        xf = h[s:s + chunk].to(dtype).float()
+        xf = xf * torch.rsqrt(xf.pow(2).mean(-1, keepdim=True) + eps)
+        out.append(F.linear(nw * xf.to(dtype), lw).float())
+    return torch.cat(out)
+
+
+def save_reference(d, rec, rows, h_final_all, summary):
+    """Per-layer fields for the subset rows only (storage budget); the last layer output for every valid
+    position (logits are rebuilt from it with ``head_logits``) and a small logit summary for checking."""
     d = Path(d)
     d.mkdir(parents=True, exist_ok=True)
+    sub = slice_records(rec, rows)
     for f in SAVE_FIELDS:
-        torch.save(rec[f], d / f"{f}.pt")
-    torch.save(rec["h_out"][-1], d / "h_final.pt")
-    torch.save(logits.to(logits_dtype), d / "logits.pt")
+        torch.save(sub[f], d / f"{f}.pt")
+    torch.save(h_final_all.float(), d / "h_final_all.pt")
+    torch.save(rows, d / "rows.pt")
+    torch.save(summary, d / "logits_summary.pt")
+    return sum(p.stat().st_size for p in d.glob("*.pt"))
 
 
-def load_reference(d, with_logits=True):
+def load_reference(d):
     d = Path(d)
     rec = {f: torch.load(d / f"{f}.pt", weights_only=True) for f in SAVE_FIELDS}
-    hf = torch.load(d / "h_final.pt", weights_only=True)
+    rows = torch.load(d / "rows.pt", weights_only=True)
+    hf = torch.load(d / "h_final_all.pt", weights_only=True)
     h_in = rec["h_in"]
-    rec["h_out"] = torch.cat([h_in[1:], hf[None]]) if torch.is_tensor(h_in) else list(h_in[1:]) + [hf]
-    if with_logits:
-        rec["logits"] = torch.load(d / "logits.pt", weights_only=True).float()
+    last = hf[rows]
+    rec["h_out"] = torch.cat([h_in[1:], last[None]]) if torch.is_tensor(h_in) else list(h_in[1:]) + [last]
+    rec.update(rows=rows, h_final_all=hf, logits_summary=torch.load(d / "logits_summary.pt", weights_only=True))
     return rec
+
+
+def reconstruction_check(logits, summary):
+    """Rebuilt logits against the saved summary of the original logits."""
+    top = logits.float().topk(2, -1)
+    tie = (summary["top1"] - summary["top2"]) < 1e-4
+    am = top.indices[:, 0] == summary["argmax"]
+    return dict(top1_max_abs=float((top.values[:, 0] - summary["top1"]).abs().max()),
+                lse_max_abs=float((torch.logsumexp(logits.double(), -1).float() - summary["lse"]).abs().max()),
+                argmax_mismatch_nontie=int((~am & ~tie).sum()))
 
 
 def precision_flags():

@@ -24,6 +24,7 @@ KL_FACTOR = 2.0
 LOC_FACTOR = 2.0
 PERSIST = 3
 SELF_REL = 1e-6
+RECON = 1e-4
 TAU_BF16_LOC = 0.05
 L2_FRACTION = 0.25
 
@@ -94,6 +95,13 @@ def harness(p1, p2, tests_passed=None):
     else:
         out["H3"] = _rule(PENDING)
     out["H4"] = _rule(PENDING if tests_passed is None else (PASS if tests_passed else FAIL))
+    a = t32.get("logits_reconstruction_max_abs")
+    b = (p2 or {}).get("logits_reconstruction_T32")
+    if a is None or b is None:
+        out["H5"] = _rule(PENDING, phase1_max_abs=a, phase2=b)
+    else:
+        ok = a <= RECON and b["top1_max_abs"] <= RECON and b["argmax_mismatch_nontie"] == 0
+        out["H5"] = _rule(PASS if ok else FAIL, phase1_max_abs=a, phase2=b)
     out["n_valid"] = dict(phase1=(p1 or {}).get("inputs", {}).get("n_valid"), v1=1014)
     out["status"] = _all(r["status"] for k, r in out.items() if k.startswith("H"))
     return out
@@ -185,7 +193,7 @@ def localize(name, v, p1):
 def evaluate(p1, p2, tests_passed=None):
     p2v = (p2 or {}).get("variants", {})
     res = dict(constants=dict(NEAR_TIE=NEAR_TIE, TAU_R32=TAU_R32, REL32=REL32, W32=W32, BIAS32=BIAS32, KL32=KL32, KL_FACTOR=KL_FACTOR,
-                              LOC_FACTOR=LOC_FACTOR, PERSIST=PERSIST, SELF_REL=SELF_REL))
+                              LOC_FACTOR=LOC_FACTOR, PERSIST=PERSIST, SELF_REL=SELF_REL, RECON=RECON))
     res["H"] = harness(p1, p2, tests_passed)
     res["D"] = {n: defect(v, p1) for n, v in p2v.items() if v["spec"]["dtype"] == "float32"}
     s = (p1 or {}).get("variants", {}).get("S16", {}).get("logits")
@@ -201,7 +209,7 @@ def evaluate(p1, p2, tests_passed=None):
     d_status = _all(res["D"][n]["status"] if n in res["D"] else PENDING for n in d_need)
     mp = res["M1"].get("ep-bf16-primary", _rule(PENDING))
     h = res["H"]
-    h_core = _all(h[k]["status"] for k in ("H1", "H2", "H3"))
+    h_core = _all(h[k]["status"] for k in ("H1", "H2", "H3", "H5"))
     if h_core == FAIL or h["H4"]["status"] == FAIL:
         outcome = "HARNESS-INVALID"
     elif d_status == FAIL:

@@ -26,6 +26,14 @@ The predeclared bound is the exact Poisson 97.5 % upper limit of the noise-floor
 21 > 17.08, so the stock comparison FAILS under the V1 rule. That verdict stands. Nothing in this
 investigation changes a V1 threshold or a V1 code path, and no V1 result is re-labelled.
 
+Amendment A1, written 2026-12-31 16:03 UTC (11:03 US Eastern, 21:33 India Standard Time), still before
+any Phase 1 or Phase 2 job was submitted and before any result existed. Reason: cluster scratch has
+about 7 GB free, so saved references must stay near 1 GB. Changes: (a) per-layer tensors are saved
+and teacher forcing is run for a fixed subset, sequences 0 and 1 of the batch (fixed by index before
+any data was seen); (b) final logits are rebuilt from the saved last-layer output of every valid
+position with the HF head (RMSNorm then lm_head) instead of storing 0.6 GB of logits, guarded by the
+new harness rule H5. No threshold or decision rule changed.
+
 ## 2. Candidate explanations
 
 Implementation defects (would make EP compute a different function):
@@ -75,14 +83,16 @@ Names used below.
 EP runs use the V1 placement (`uniform`, 16 extra slots, 8 ranks) and the V1 driver pattern (rank
 0 holds all tokens, the other ranks take matched empty MoE steps).
 
-Three measurement modes, each compared with T32:
+Three measurement modes, each compared with T32. Per-layer metrics (modes 1 to 3) use the subset
+S = sequences 0 and 1 (amendment A1); final-logit and generation metrics use every position.
 
 1. Free running (FR): one forward over the padded batch; hooks capture, per layer, the layer input
    hidden state `h_in`, attention output, MoE input and output, router logits, top-k ids and
    weights; plus the last layer output and the final logits.
 2. Teacher-forced layer (TFL): decoder layer L of the candidate receives T32's `h_in[L]` (cast to the
-   candidate dtype; pads zero) with the candidate's own causal mask and rotary tables; its output is
-   compared with T32's output of layer L. Errors do not compound across layers.
+   candidate dtype; pads zero) for the subset batch, with the candidate's own causal mask and rotary
+   tables for that batch; its output is compared with T32's output of layer L. Errors do not
+   compound across layers.
 3. Teacher-forced MoE (TFM): the MoE block of layer L receives T32's MoE input for that layer
    (valid rows only). Isolates router, dispatch, expert compute and combine from attention.
 
@@ -101,6 +111,8 @@ Metrics (all at valid positions, computed in float64):
 * divergence growth: FR relative error of each layer's output, layer 0 to 47.
 
 Phase 1 also runs T32's own TFL and TFM against its FR captures (harness self-check, rule H1).
+The S16 logits used for the descriptive V1 replication in Phase 2 are rebuilt in bf16 from S16's
+saved last-layer output; their fidelity is recorded, and they enter no rule.
 
 ## 4. Constants
 
@@ -115,6 +127,7 @@ Phase 1 also runs T32's own TFL and TFM against its FR captures (harness self-ch
 | `KL_FACTOR` | 2.0 | allowed KL ratio of an EP bf16 run to the stock bf16 run |
 | `LOC_FACTOR` | 2.0 | localization factor (rules L1, L2) |
 | `PERSIST` | 3 | consecutive layers required for "meaningful divergence" |
+| `RECON` | 1e-4 | logit reconstruction tolerance (H5, amendment A1) |
 | `U(n)` | exact Poisson 97.5 % upper confidence limit for an observed count n (`U(9) = 17.08`, `U(0) = 3.69`) |
 
 ## 5. Decision procedure (predeclared)
@@ -132,6 +145,10 @@ Rules are evaluated mechanically by `expertflow/diagnostics/verdict.py` from `ph
 * H3. The fp32 GPU runs recorded TF32 disabled for matmul and cuDNN.
 * H4. CPU unit tests (`tests/test_diagnostics.py`) pass, including EP float32 world 1 and world 2
   against stock HF float32 on the tiny model.
+* H5 (amendment A1). Logit reconstruction: in Phase 1, T32 logits rebuilt from the saved last-layer
+  output differ from the model's logits by at most `RECON` = 1e-4 (max abs); in Phase 2, the rebuilt
+  T32 logits match the saved per-position top-1 value to at most `RECON` and have no argmax change
+  at positions whose saved top-2 margin is at least 1e-4.
 * Recorded, not gating: number of valid positions (V1 had 1014).
 
 If H fails, the investigation reports a harness problem and draws no conclusion.
@@ -205,7 +222,8 @@ on float32 logits, where the 0.05 margin is resolvable. The allowance is S16 as 
 
 ## 6. Jobs
 
-* Phase 1, CPU: `slurm/v2/diag-phase1-cpu.sbatch` (ice-cpu, 32 CPUs, 256 GB, 3 h limit).
+* Phase 1, CPU: `slurm/v2/diag-phase1-cpu.sbatch` (ice-cpu, feature cpu-gnr, 32 CPUs, 256 GB, 3 h limit;
+  saves about 0.4 to 0.9 GB).
 * Phase 2, GPU: `slurm/v2/diag-phase2-gpu.sbatch` (8 GPUs or 8 MIG slices, 55 min limit), after Phase 1.
 * Verdict: written by Phase 2 to `verdict.json`; also `python -m expertflow.diagnostics.verdict`.
 
