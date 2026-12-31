@@ -18,3 +18,6 @@ ops/STATUS-JOBS.md
 ops/ledger-v2.jsonl
 site/qa/screenshots/
 site/qa/qa-report.json
+
+# accidental local rsync targets (user@host directories)
+*@*/
