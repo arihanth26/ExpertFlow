@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use ExpertFlow in your research, please cite it as below."
+type: software
+title: "ExpertFlow: An Open-Source Distributed Inference Engine for Mixture-of-Experts Language Models"
+abstract: >-
+  A distributed MoE inference engine supporting topology-aware expert placement, replica-aware token dispatch,
+  adaptive load balancing and reproducible inference benchmarking.
+authors:
+  - name: "The ExpertFlow Authors"
+version: 0.1.0rc1
+date-released: "2027-01-04"
+license: Apache-2.0
+repository-code: "https://github.com/arihanth26/ExpertFlow"
+url: "https://github.com/arihanth26/ExpertFlow"
+keywords:
+  - mixture-of-experts
+  - expert parallelism
+  - inference
+  - load balancing
+  - benchmarking
