@@ -1,0 +1,119 @@
+{
+ "model": {
+  "repo": "Qwen/Qwen3-30B-A3B-Instruct-2507",
+  "revision": "0d7cf23991f4",
+  "experts": 128,
+  "top_k": 8
+ },
+ "world": 8,
+ "extra": 16,
+ "max_batch": 16,
+ "margin_s": 360,
+ "est_factor": 1.5,
+ "blocks": [
+  {
+   "id": "w4-freeze",
+   "type": "freeze",
+   "est_s": 10,
+   "critical": true
+  },
+  {
+   "id": "w5-P-fixed-8",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "test",
+   "seed": 1008,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 168,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-stable-1",
+   "type": "set",
+   "scenario": "stable",
+   "split": "test",
+   "seed": 1001,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 332,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-shift-8",
+   "type": "set",
+   "scenario": "shift",
+   "split": "test",
+   "seed": 1008,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 344,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-shift-9",
+   "type": "set",
+   "scenario": "shift",
+   "split": "test",
+   "seed": 1009,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 344,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-shift-10",
+   "type": "set",
+   "scenario": "shift",
+   "split": "test",
+   "seed": 1010,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 344,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-L-stable-cap125",
+   "type": "set",
+   "scenario": "stable",
+   "split": "test",
+   "seed": 2000,
+   "n": 256,
+   "rate": "cap125",
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 307,
+   "stage": "L",
+   "sealed": true
+  }
+ ],
+ "shard_of": "qwen-d9de90807b800a38.json",
+ "shard": "ef-q-f2-03"
+}
