@@ -2,7 +2,7 @@
 # ExpertFlow inference server image (CUDA runtime, non-root).
 # Build:  docker build -t expertflow:0.1.0rc1 .
 # Run:    docker run --gpus all --init -p 8000:8000 -e EXPERTFLOW_API_KEY=... -v /path/to/models:/models expertflow:0.1.0rc1 \
-#           expertflow serve --host 0.0.0.0 --port 8000 --model /models/<checkpoint>
+#           expertflow serve --host 0.0.0.0 --port 8000 --model /models/<checkpoint>   (or -e EXPERTFLOW_MODEL=...)
 # See docs/container.md. Model weights are never baked into the image.
 
 ARG CUDA_IMAGE=nvidia/cuda:12.8.1-runtime-ubuntu24.04

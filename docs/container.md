@@ -20,6 +20,7 @@ run time.
 | Port | 8000 (exposed) |
 | Default command | `expertflow serve --host 0.0.0.0` |
 | Required environment | `EXPERTFLOW_API_KEY`: the entrypoint refuses to start the server without it |
+| Model selection | `--model <id or path>` on the command line, or `EXPERTFLOW_MODEL` (appended by the entrypoint when no `--model` is given) |
 
 The host needs an NVIDIA driver recent enough for CUDA 12.8 and the NVIDIA Container Toolkit.
 
@@ -47,9 +48,22 @@ Serve a model that you downloaded to `/data/models` on the host:
 export EXPERTFLOW_API_KEY="$(openssl rand -hex 24)"
 docker run --rm --gpus all --init --shm-size=16g -p 8000:8000 \
   -e EXPERTFLOW_API_KEY \
+  -e EXPERTFLOW_MODEL=/models/Qwen3-30B-A3B-Instruct-2507 \
   -v /data/models:/models:ro \
-  expertflow:0.1.0rc1 \
-  expertflow serve --host 0.0.0.0 --port 8000 --model /models/Qwen3-30B-A3B-Instruct-2507
+  expertflow:0.1.0rc1
+```
+
+The default command is `expertflow serve --host 0.0.0.0`; the entrypoint adds `--model "$EXPERTFLOW_MODEL"`. To pass
+other server flags, give the full command instead:
+
+```bash
+docker run ... expertflow:0.1.0rc1 expertflow serve --host 0.0.0.0 --port 8000 --model /models/<checkpoint> --max-queue 32
+```
+
+A CPU-only check of the HTTP layer with the built-in random demo model (its output is meaningless):
+
+```bash
+docker run --rm -p 8000:8000 -e EXPERTFLOW_API_KEY=test -e EXPERTFLOW_MODEL=expertflow/tiny-random-moe expertflow:0.1.0rc1
 ```
 
 Notes:

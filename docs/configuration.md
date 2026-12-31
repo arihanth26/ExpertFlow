@@ -105,7 +105,9 @@ hardware (see the [README](../README.md) and [limitations](limitations.md)), whi
 
 | Variable | Meaning |
 |---|---|
-| `EXPERTFLOW_API_KEY` | API key required by the container entrypoint before it starts `expertflow serve`; see [server.md](server.md) for how the server uses it |
+| `EXPERTFLOW_API_KEY` | bearer token for the HTTP server (preferred over `--api-key`, which is visible in the process list); required for non-loopback binds and by the container entrypoint; see [server.md](server.md) |
+| `EXPERTFLOW_MODEL` | container only: model the entrypoint passes to `expertflow serve` when the command has no `--model` |
+| `EXPERTFLOW_CACHE` | where the built-in demo model `expertflow/tiny-random-moe` is generated (default `$XDG_CACHE_HOME/expertflow` or `~/.cache/expertflow`) |
 
 ## Research pipeline settings
 
