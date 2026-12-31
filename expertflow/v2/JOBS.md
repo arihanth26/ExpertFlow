@@ -86,3 +86,22 @@ for i in 1 2 3 4; do sbatch --dependency=afterok:$A1 ... -t 00:50:00 --export=$C
    for that arm.
 3. `v2a-profile-decode` produced `calib/cost_v2.json` with `measured: true` (B arms with `cost: "calib"`
    fall back to the documented priors otherwise; each arm records the cost it used in `v2_state.cfg`).
+
+## V2-C (prepared, not queued): freeze and held-out evaluation
+
+Pre-registered rule and decision criteria: `expertflow/v2/PREREGISTRATION.md`. Steps (login node, after
+all B-screen blocks and A1's `v2a-equiv` exist; optional B-expand first):
+
+```bash
+PY="PYTHONPATH=$V2/releases/$REL ~/venv-vllm/bin/python"
+$PY -m expertflow.v2.plans_v2c freeze --dev-run $V2/runs/v2-qwen-hx00 --out $V2/runs/v2-qwen-hx00/frozen_v2.draft.json
+$PY -m expertflow.v2.fresh_data --prepared $V2/data/prepared --out $V2/data/v2c --raw $V2/data/raw-v2c   # CPU, downloads ~200 MB
+$PY -m expertflow.v2.plans_v2c finalize --draft $V2/runs/v2-qwen-hx00/frozen_v2.draft.json --fresh $V2/data/v2c \
+    --c-run $V2/runs/v2c-qwen-hx00 --plans $V2/plans/v2c
+```
+
+`$V2/data` is a symlink to V1 data: create `$V2/data` as a real directory holding a `prepared` symlink
+plus the new `v2c` directory instead, so nothing is written into V1's tree. C jobs: run.sbatch with
+`EF_RUN=v2c-qwen-hx00`, `EF_PLAN=v2c/qwen-v2-C-<i>.json`, same GPU type as B; 27 blocks (calib, equiv,
+20 fixed-work sets, 5 open-loop sets), about 4 jobs of 55 to 60 minutes; C-1 first (calibration on the
+held-out calib split), the rest afterok C-1. Analysis: `plans_v2c analyze --c-run $V2/runs/v2c-qwen-hx00`.
