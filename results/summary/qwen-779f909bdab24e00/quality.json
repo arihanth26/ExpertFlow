@@ -1,19 +1,48 @@
 {
  "per_arm": {
   "baseline": {
+   "gsm8k": {
+    "mean": 0.9140096618357488,
+    "n": 1035
+   },
    "hellaswag": {
     "mean": 0.6066363044892648,
     "n": 7685
+   },
+   "wikitext2": {
+    "ppl": 7.623631035679772,
+    "tokens": 298646,
+    "nll": 606625.5147705078
    }
   },
   "candidate": {
+   "gsm8k": {
+    "mean": 0.9169082125603865,
+    "n": 1035
+   },
    "hellaswag": {
     "mean": 0.6061158100195185,
     "n": 7685
+   },
+   "wikitext2": {
+    "ppl": 7.624286993163155,
+    "tokens": 298646,
+    "nll": 606651.2099609375
    }
   }
  },
  "paired": {
+  "gsm8k_em_pp": {
+   "n": 1035,
+   "base": 91.40096618357488,
+   "cand": 91.69082125603865,
+   "diff_pp": 0.2898550724637681,
+   "ci": [
+    -0.5797101449275363,
+    1.1594202898550725
+   ],
+   "discordant": 21
+  },
   "hellaswag_acc_pp": {
    "n": 7685,
    "base": 60.663630448926476,
@@ -35,6 +64,12 @@
     0.16916070266753416
    ],
    "discordant": 65
+  },
+  "wikitext2_ppl_rel": {
+   "base": 7.623631035679772,
+   "cand": 7.624286993163155,
+   "rel": 8.604265871636763e-05,
+   "tokens": 298646
   }
  },
  "margins": {
@@ -44,16 +79,18 @@
   "wikitext2_ppl_rel": 0.01
  },
  "verdict": {
+  "gsm8k_em_pp": "noninferior",
+  "humaneval_pass1": "unavailable: code execution requires an authorized sandbox",
   "hellaswag_acc_pp": "noninferior",
-  "humaneval_pass1": "unavailable: code execution requires an authorized sandbox"
+  "wikitext2_ppl_rel": "noninferior"
  },
  "blocks": [
-  "w5-quality-final-hellaswag"
+  "w5-quality-final-gsm8k",
+  "w5-quality-final-hellaswag",
+  "w5-quality-final-wikitext2"
  ],
  "missing_tasks": [
-  "mmlu",
-  "gsm8k",
-  "wikitext2"
+  "mmlu"
  ],
  "complete": false
 }

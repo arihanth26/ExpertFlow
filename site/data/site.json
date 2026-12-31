@@ -1534,9 +1534,9 @@
     "top_k": 8
    },
    "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition MIG 2g.48gb",
-   "blocks": 72,
-   "blocks_ok": 72,
-   "n_set_rows": 337,
+   "blocks": 89,
+   "blocks_ok": 89,
+   "n_set_rows": 367,
    "stages": [
     "A",
     "D",
@@ -1552,21 +1552,21 @@
    "world": 8,
    "sealed": {
     "status": "pending",
-    "reason": "The gate input was flagged invalid and is being corrected; no sealed decision is shown.",
+    "reason": "The gate output has no decision yet.",
     "progress": {
-     "sets_summarized": 18,
-     "quality_blocks": 1,
+     "sets_summarized": 33,
+     "quality_blocks": 3,
      "blocks_planned": 38,
      "quality_complete": false,
      "quality_missing": [
-      "mmlu",
-      "gsm8k",
-      "wikitext2"
+      "mmlu"
      ]
     },
     "quality_partial": {
+     "gsm8k_em_pp": "noninferior",
+     "humaneval_pass1": "unavailable: code execution requires an authorized sandbox",
      "hellaswag_acc_pp": "noninferior",
-     "humaneval_pass1": "unavailable: code execution requires an authorized sandbox"
+     "wikitext2_ppl_rel": "noninferior"
     }
    },
    "development": {
@@ -8184,42 +8184,42 @@
      "label": "Output tokens per second",
      "scope": "sealed",
      "status": "pending",
-     "reason": "The gate input was flagged invalid and is being corrected; no sealed decision is shown."
+     "reason": "The gate output has no decision yet."
     },
     {
      "key": "e2e_p99",
      "label": "P99 request time",
      "scope": "sealed",
      "status": "pending",
-     "reason": "The gate input was flagged invalid and is being corrected; no sealed decision is shown."
+     "reason": "The gate output has no decision yet."
     },
     {
      "key": "imbalance_mean",
      "label": "Busiest-GPU imbalance",
      "scope": "sealed",
      "status": "pending",
-     "reason": "The gate input was flagged invalid and is being corrected; no sealed decision is shown."
+     "reason": "The gate output has no decision yet."
     },
     {
      "key": "dispatch_bytes",
      "label": "Bytes sent between GPUs",
      "scope": "sealed",
      "status": "pending",
-     "reason": "The gate input was flagged invalid and is being corrected; no sealed decision is shown."
+     "reason": "The gate output has no decision yet."
     },
     {
      "key": "quality",
      "label": "Quality change",
      "scope": "sealed",
      "status": "pending",
-     "reason": "The gate input was flagged invalid and is being corrected; no sealed decision is shown."
+     "reason": "The gate output has no decision yet."
     },
     {
      "key": "cost",
      "label": "Dollars per million output tokens",
      "scope": "sealed",
      "status": "pending",
-     "reason": "The gate input was flagged invalid and is being corrected; no sealed decision is shown."
+     "reason": "The gate output has no decision yet."
     }
    ]
   }
@@ -8369,13 +8369,13 @@
   },
   {
    "file": "qwen-779f909bdab24e00-sets.csv",
-   "bytes": 257822,
-   "sha256": "b6f0529e2d9babbfea2a2e6a56db1f84283f8b7ddc6715ab6a6f2bc57bdeeae3"
+   "bytes": 280371,
+   "sha256": "0e386e03fe76b723f1c420ee5085ef51f49828b63b795f49bcb8faba144c67b3"
   },
   {
    "file": "qwen-779f909bdab24e00-metrics.csv",
-   "bytes": 553360,
-   "sha256": "9c77eb7c14c8634bb744009d0509eb240ab11b7ba64de495d0f105f9ccc36061"
+   "bytes": 601700,
+   "sha256": "d1084f33a76422c110956c1dbc83a114a17aface134ea8653f540a4216d7a350"
   },
   {
    "file": "qwen-779f909bdab24e00-frozen.json",
@@ -8429,7 +8429,6 @@
   "ctl-smoothed": "Controller (smoothed)"
  },
  "data_issues": [
-  "qwen-779f909bdab24e00: The gate input was flagged invalid and is being corrected; no sealed decision is shown.",
   "qwen-779f909bdab24e00: correctness against the stock model not verified (exceeds noise floor: ep_primary_vs_stock_hf).",
   "Demo recording: the first engine step of each run carries a stale step label (the previous run's counter); the replay assigns steps by recorded order instead."
  ],

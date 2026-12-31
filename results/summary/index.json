@@ -12,12 +12,13 @@
   },
   "correct": true,
   "quality_ok": false,
-  "gate": null
+  "gate": null,
+  "gate_status": null
  },
  "qwen-779f909bdab24e00": {
-  "blocks": 72,
-  "ok": 72,
-  "sets": 64,
+  "blocks": 89,
+  "ok": 89,
+  "sets": 79,
   "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition MIG 2g.48gb",
   "model": {
    "repo": "Qwen/Qwen3-30B-A3B-Instruct-2507",
@@ -27,6 +28,7 @@
   },
   "correct": false,
   "quality_ok": false,
-  "gate": null
+  "gate": null,
+  "gate_status": "pending"
  }
 }

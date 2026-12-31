@@ -1,14 +1,69 @@
 {
- "stdout": "",
- "stderr": "Traceback (most recent call last):\n  File \"/Users/ari/Downloads/ExpertFlow/product/lab/gate.py\", line 41, in <module>\n    with open(sys.argv[1]) as f: print(json.dumps(gate(list(csv.DictReader(f))),indent=2))\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/ari/Downloads/ExpertFlow/product/lab/gate.py\", line 13, in gate\n    raise ValueError('Flags must be 0 or 1')\nValueError: Flags must be 0 or 1\n",
- "returncode": 1,
- "n_pairs": 6,
- "dropped_for_balance": 9,
- "classes": {
+ "primary_comparison": "all sealed pairs, classes fixed/stable/shift, 10 each",
+ "counts": {
   "fixed": 10,
-  "shift": 3,
-  "stable": 2
+  "stable": 10,
+  "shift": 10
  },
- "correct": false,
- "quality_ok": false
+ "expected_per_class": 10,
+ "excluded": [],
+ "correctness": {
+  "correct": false,
+  "reason": "exceeds noise floor: ep_primary_vs_stock_hf",
+  "floor": {
+   "flips": 9,
+   "kl_mean": 0.0033543503377586603,
+   "n": 1014
+  },
+  "checks": {
+   "ep_primary_vs_stock_hf": {
+    "flips": 21,
+    "flip_bound": 17.08,
+    "kl_mean": 0.0031333924271166325,
+    "kl_bound": 0.006708700675517321,
+    "ok": false
+   },
+   "hash_vs_ep_primary": {
+    "flips": 10,
+    "flip_bound": 17.08,
+    "kl_mean": 0.002048281254246831,
+    "kl_bound": 0.006708700675517321,
+    "ok": true
+   },
+   "round_robin_vs_ep_primary": {
+    "flips": 6,
+    "flip_bound": 17.08,
+    "kl_mean": 0.002442328492179513,
+    "kl_bound": 0.006708700675517321,
+    "ok": true
+   },
+   "local_vs_ep_primary": {
+    "flips": 6,
+    "flip_bound": 17.08,
+    "kl_mean": 0.002443063072860241,
+    "kl_bound": 0.006708700675517321,
+    "ok": true
+   },
+   "waterfill_vs_ep_primary": {
+    "flips": 7,
+    "flip_bound": 17.08,
+    "kl_mean": 0.002429646672680974,
+    "kl_bound": 0.006708700675517321,
+    "ok": true
+   },
+   "greedy_vs_ep_primary": {
+    "flips": 9,
+    "flip_bound": 17.08,
+    "kl_mean": 0.0023735465947538614,
+    "kl_bound": 0.006708700675517321,
+    "ok": true
+   }
+  }
+ },
+ "quality_complete": false,
+ "quality_missing": [
+  "mmlu"
+ ],
+ "status": "pending",
+ "reason": "final quality benchmarks incomplete: mmlu"
 }
