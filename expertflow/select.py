@@ -217,9 +217,14 @@ def freeze(run_dir, plan, b):
     viable = bool(labels)
     if not viable:
         # diagnostic: strongest development challenger, clearly labeled; selected policy stays static
+        # only arms whose configuration differs from the baseline: an identical challenger makes the sealed
+        # comparison an A/A test (this happened once: D32-primary vs uniform-primary; see docs/FAILURES.md)
         best = None
         for budget, v in dsel.items():
             for a, c in v["comparisons"].items():
+                da = arms_by_name[a]
+                if all(da.get(k) == baseline.get(k) for k in ("policy", "info", "rounds")):
+                    continue
                 if best is None or c["time_gain"][0] > best[1]:
                     best = (a, c["time_gain"][0])
         if best:

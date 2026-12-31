@@ -101,7 +101,7 @@ def mmlu(engine, tok, data_dir, split, limit=None, shots=5):
     groups = batched(seqs)
     batches = [_pad([seqs[i] for i in g]) for g in groups]
     res = {}
-    for (gi, ((ids, mask), logits)) in zip(range(len(groups)), lockstep_forward(engine, batches)):
+    for gi, ((ids, mask), logits) in enumerate(lockstep_forward(engine, batches)):  # enumerate drains: idle steps continue for other ranks
         last = logits[:, -1, letter_ids].float()
         pred = last.argmax(-1).tolist()
         for j, i in enumerate(groups[gi]):
@@ -127,7 +127,7 @@ def hellaswag(engine, tok, data_dir, split, limit=None):
     batches = [_pad([seqs[i] for i in g]) for g in groups]
     ll = np.zeros((len(mine), 4))
     lln = np.zeros((len(mine), 4))
-    for gi, ((ids, mask), logits) in zip(range(len(groups)), lockstep_forward(engine, batches)):
+    for gi, ((ids, mask), logits) in enumerate(lockstep_forward(engine, batches)):  # enumerate drains: idle steps continue for other ranks
         for j, i in enumerate(groups[gi]):
             qi, e, n, nchar = meta[i]
             lp = F.log_softmax(logits[j, -(n + 1):-1].float(), -1)

@@ -217,7 +217,7 @@ def active_jobs():
 
 
 def submit_one(name, plan_file, run, gres, partitions, constraint, time_limit, mem, cpus, dependency=None, pin_peers="",
-               dry=False, repo=None, revision=None, rel=None):
+               dry=False, repo=None, revision=None, rel=None, signal_s=None):
     c = remote_cfg()
     prior = [rec for rec in ledger() if rec.get("action") == "submit" and rec.get("name") == name
              and rec.get("plan") == plan_file and not rec.get("superseded")]
@@ -240,6 +240,8 @@ def submit_one(name, plan_file, run, gres, partitions, constraint, time_limit, m
         args.append(f"--exclude={c['exclude']}")
     if dependency:
         args.append(f"--dependency={dependency}")
+    if signal_s:  # short shards: warn the runner signal_s before the end instead of the script's 900 s
+        args.append(f"--signal=B:USR1@{int(signal_s)}")
     args.append(f"{root}/slurm/run.sbatch")
     test = ssh(["sbatch", "--test-only"] + args[2:], check=False)
     est = (test.stderr + test.stdout).strip()
