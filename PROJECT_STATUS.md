@@ -1,21 +1,21 @@
 # ExpertFlow project status
 
-Updated 2026-12-31 10:50 US Eastern (21:20 India). Release target: v0.1.0 by 2027-01-04 23:59 India (13:29 Eastern).
+Updated 2026-12-31 11:40 US Eastern (22:10 India). Release target: v0.1.0 by 2027-01-04 23:59 India (13:29 Eastern).
 
 ## Areas
 
-| Area | Owner (branch) | State |
+| Area | Branch | State |
 |---|---|---|
-| A. V1 sealed campaign | coordinator (expertflow-v3) | Mixtral complete. Qwen final wave: 24 of 38 blocks done, f2-05 running, f2-06..08 waiting for Blackwell slices. |
-| B. V2 GPU work (profiling, policies, kernels) | v2-dispatch | Instrumentation, policies, Triton kernels and job specs in progress (no GPU jobs yet). |
-| C. Correctness (Qwen stock comparison: 21 flips vs bound 17.08) | v2-diag | Layer-wise diagnostics and predeclared decision rules in progress; CPU fp32 reference job next. |
-| D. Public Python API, runtime, public CLI, examples | v2-sdk | In progress. |
-| E. OpenAI-compatible server (subset), metrics, benchmark CLI | v2-server | In progress. |
-| F. Kernels and runtime | v2-dispatch, v2-sdk | In progress. |
-| G. Website | site | In progress (Pages build prepared locally; deployment not authorized). |
-| H. CI/CD | v2-oss (site workflows on site) | In progress. |
-| I. Docs, licensing, packaging, audit | v2-oss | In progress. |
-| J. Observability and benchmarking | v2-server | In progress. |
+| A. V1 sealed campaign | expertflow-v3 | Mixtral complete. Qwen final: 36 of 38 blocks, last job f2-08 running since 11:27 Eastern. |
+| B. V2 dispatch, kernels, profiling | v2-dispatch (merged) | Implemented, CPU tested; 17 GPU jobs queued (A0, A1, A2, 14 x B). |
+| C. Correctness diagnostics | v2-diag (merged) | Implemented, rules predeclared; Phase 1 (CPU) and Phase 2 (GPU) queued. |
+| D. Public API, runtime, CLI, examples | v2-sdk (merged) | Implemented, CPU tested; GPU path not yet run. |
+| E. Server (OpenAI API subset) | v2-server (merged) | Implemented, tested with the fake engine and the real Engine on the tiny model. |
+| G. Website | site (merged) | Built; 91 browser checks passed; waits for corrected V1 summaries; deployment not authorized. |
+| H, I. CI, packaging, docs, OSS files | v2-oss (merged) | Done; wheel and sdist build and install in a fresh environment. |
+| J. Benchmarking and metrics | v2-server (merged) | Implemented; GPU serving benchmark script not yet run. |
+
+Integration branch v2 (worktree wt-int): 239 passed, 10 skipped on PACE CPU; packaging 5 passed; ruff clean.
 
 Reporting fix (gate pending/incomplete status, flag sanitization, no silent pair dropping) is committed with 18 regression
 tests (abfbbf9); 32 tests pass on PACE CPU. Corrected summaries are regenerated after the V1 final wave ends.
