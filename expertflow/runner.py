@@ -80,6 +80,9 @@ class Runner:
                 self.pci_bus_id = f"{pr.pci_domain_id:08X}:{pr.pci_bus_id:02X}:{pr.pci_device_id:02X}.0"
             except Exception:  # noqa: older torch without PCI fields
                 self.pci_bus_id = None
+            if os.environ.get("CUDA_VISIBLE_DEVICES", "").startswith("MIG-"):
+                # MIG slices of one physical GPU share a PCI bus id; NCCL needs this to accept them as separate ranks
+                os.environ.setdefault("NCCL_MULTI_RANK_GPU_ENABLE", "1")
             dist.init_process_group("nccl", device_id=self.device, timeout=timedelta(minutes=int(os.environ.get("EF_NCCL_TIMEOUT_MIN", "20"))))
         else:  # local CPU smoke tests
             self.device = torch.device("cpu")
