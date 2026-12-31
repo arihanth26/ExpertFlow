@@ -99,7 +99,7 @@ def verify_freeze(runner, b):
     if sha != b.get("frozen_sha256"):
         raise RuntimeError("frozen_v2.json does not match the block's frozen_sha256")
     fz = json.loads(f.read_text())
-    d = Path(runner.data_dir).resolve().parent / "v2c"
+    d = Path(runner.data_dir).parent / "v2c"  # no resolve(): prepared may be a symlink into V1 data
     man = d / "manifest.json"
     if not man.exists() or hashlib.sha256(man.read_bytes()).hexdigest() != fz.get("fresh_manifest_sha256"):
         raise RuntimeError("held-out pool manifest missing or different from the one recorded at freeze")
