@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import csv
 import json
+import math
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -150,23 +152,90 @@ def merge_quality(parts):
     return out
 
 
+SEALED_CLASSES = ("fixed", "stable", "shift")
+SEALED_SETS_PER_CLASS = 10   # predeclared: 10 independent sealed sets per class (plans.qwen_plan seeds_test)
+GATE_COLS = "pair_id,workload,baseline_time,candidate_time,baseline_p95,candidate_p95,baseline_p99,candidate_p99,correct,quality_ok,memory_ok,samples_ok".split(",")
+
+
+def finite_pos(x) -> bool:
+    """True only for a real, finite, strictly positive number (rejects None, bool, NaN, inf, 0, strings)."""
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) and x > 0
+
+
+def flag(x) -> int:
+    """Explicit 0/1 flag. Python's `and` returns its last operand, so flags are always built through bool()."""
+    return 1 if bool(x) else 0
+
+
 def pairs_for_gate(blocks, quality_ok, correct):
-    rows = []
-    for bid, d in blocks.items():
-        if not bid.startswith("w5-P-") or d["status"] != "ok":
+    """Return (rows, excluded). Each excluded sealed pair carries a reason, so no observation disappears silently."""
+    rows, excluded = [], []
+    for bid, d in sorted(blocks.items()):
+        if not bid.startswith("w5-P-"):
             continue
-        a = d["result"]["arms"]
-        if "baseline" not in a or "candidate" not in a or d["result"].get("incomplete"):
+        if d.get("status") != "ok":
+            excluded.append(dict(pair_id=bid, reason=f"block status {d.get('status')}"))
+            continue
+        a = d["result"].get("arms", {})
+        if "baseline" not in a or "candidate" not in a:
+            excluded.append(dict(pair_id=bid, reason="baseline or candidate arm missing"))
+            continue
+        if d["result"].get("incomplete"):
+            excluded.append(dict(pair_id=bid, reason="serving run incomplete (stopped early)"))
             continue
         b, c = a["baseline"], a["candidate"]
         sc = d["block"]["scenario"]
-        tb, tc = (b["elapsed_s"], c["elapsed_s"]) if sc == "fixed" else (b["e2e"]["mean"], c["e2e"]["mean"])
-        mem_ok = int(max(b["peak_mem_bytes"], c["peak_mem_bytes"]) > 0 and not b.get("truncated") and not c.get("truncated"))
-        n_ok = int(min(b["itl"]["count"], c["itl"]["count"]) >= MIN_TAIL_EVENTS and b["itl"]["p99"] and c["itl"]["p99"])
-        rows.append(dict(pair_id=bid, workload=sc, baseline_time=tb, candidate_time=tc, baseline_p95=b["itl"]["p95"], candidate_p95=c["itl"]["p95"],
-                         baseline_p99=b["itl"]["p99"], candidate_p99=c["itl"]["p99"], correct=int(correct), quality_ok=int(quality_ok),
-                         memory_ok=mem_ok, samples_ok=n_ok))
-    return rows
+        tb, tc = (b.get("elapsed_s"), c.get("elapsed_s")) if sc == "fixed" else (b.get("e2e", {}).get("mean"), c.get("e2e", {}).get("mean"))
+        bi, ci = b.get("itl") or {}, c.get("itl") or {}
+        vals = dict(baseline_time=tb, candidate_time=tc, baseline_p95=bi.get("p95"), candidate_p95=ci.get("p95"),
+                    baseline_p99=bi.get("p99"), candidate_p99=ci.get("p99"))
+        bad = [k for k, v in vals.items() if not finite_pos(v)]
+        if bad:
+            excluded.append(dict(pair_id=bid, reason="missing or invalid timing: " + ",".join(bad)))
+            continue
+        mem_ok = flag(max(b.get("peak_mem_bytes") or 0, c.get("peak_mem_bytes") or 0) > 0 and not b.get("truncated") and not c.get("truncated"))
+        counts = [bi.get("count"), ci.get("count")]
+        n_ok = flag(all(isinstance(n, int) and not isinstance(n, bool) for n in counts) and min(counts) >= MIN_TAIL_EVENTS)
+        rows.append(dict(pair_id=bid, workload=sc, **vals, correct=flag(correct), quality_ok=flag(quality_ok), memory_ok=mem_ok, samples_ok=n_ok))
+    return rows, excluded
+
+
+def gate_decision(rows, excluded, quality, correct_verdict, run_gate):
+    """Primary predeclared gate on all sealed pairs, or an explicit pending/incomplete status.
+
+    run_gate(rows) -> dict runs lab/gate.py on a CSV of rows. Never truncates the primary comparison; a balanced
+    subset (secondary analysis) is reported separately when classes are unequal."""
+    by = {c: [r for r in rows if r["workload"] == c] for c in SEALED_CLASSES}
+    counts = {c: len(v) for c, v in by.items()}
+    out = dict(primary_comparison="all sealed pairs, classes " + "/".join(SEALED_CLASSES) + f", {SEALED_SETS_PER_CLASS} each",
+               counts=counts, expected_per_class=SEALED_SETS_PER_CLASS, excluded=excluded,
+               correctness=correct_verdict, quality_complete=bool(quality and quality.get("complete")),
+               quality_missing=(quality or {}).get("missing_tasks", ["all"]) if not (quality and quality.get("complete")) else [])
+    bad_flags = [r["pair_id"] for r in rows for k in GATE_COLS[-4:] if r[k] not in (0, 1)]
+    if bad_flags:
+        out.update(status="error", reason="invalid flags in " + ",".join(sorted(set(bad_flags))))
+        return out
+    missing = {c: SEALED_SETS_PER_CLASS - n for c, n in counts.items() if n < SEALED_SETS_PER_CLASS}
+    if missing or excluded:
+        out.update(status="incomplete" if excluded else "pending",
+                   reason=("sealed pairs missing: " + ", ".join(f"{c} {SEALED_SETS_PER_CLASS - m}/{SEALED_SETS_PER_CLASS}" for c, m in missing.items())
+                           if missing else "") + (f"; {len(excluded)} pairs excluded" if excluded else ""))
+        k = min(counts.values()) if counts else 0
+        if k >= 1 and len(set(counts.values())) > 1:
+            out["secondary_balanced_subset"] = dict(note="secondary analysis only: every class truncated to the smallest count, ordered by seed",
+                                                    per_class=k, dropped=[r["pair_id"] for c, v in by.items() for r in v[k:]])
+        return out
+    if not out["quality_complete"]:
+        out.update(status="pending", reason="final quality benchmarks incomplete: " + ",".join(out["quality_missing"]))
+        return out
+    res = run_gate([r for c in SEALED_CLASSES for r in by[c]])
+    out.update(status="complete" if "result" in res else "error", **res)
+    return out
+
+
+def _sanitize(text: str) -> str:
+    """Strip absolute paths from tool output before it is written to public summaries."""
+    return re.sub(r"(/[^\s\"']+)+/(lab|expertflow)/", r"\2/", text or "")
 
 
 def write_csv(path, rows, cols=None):
@@ -201,11 +270,13 @@ def summarize_all(raw_root, out_root):
                   "run_id,pair_id,scope,model_revision,baseline,policy,workload,phase,offered_load,metric,unit,count,mean,p50,p90,p95,p99,value,ci_low,ci_high,status,reason,evidence_path".split(","))
         eq = blocks.get("w1-equivalence") or blocks.get("x1-equivalence")
         correct = False
+        eq_verdict = dict(correct=False, reason="equivalence block missing")
         if eq and eq["status"] == "ok":
             ag = eq["result"]["agreement"]
             gen = eq["result"]["generation"]
             verdict = equivalence_verdict(ag, eq["block"].get("stock_reference", True))
             correct = verdict["correct"]
+            eq_verdict = verdict
             (od / "equivalence.json").write_text(json.dumps(dict(eq["result"], verdict=verdict), indent=1))
         qf = merge_quality([b for k, b in sorted(blocks.items()) if k.startswith("w5-quality-final")])
         quality_ok = False
@@ -221,25 +292,21 @@ def summarize_all(raw_root, out_root):
             (od / "calibration.json").write_text(json.dumps({k: v for k, v in cal["result"].items()}, indent=1, default=str))
         if fz:
             (od / "frozen.json").write_text(json.dumps(fz, indent=1))
-        pairs = pairs_for_gate(blocks, quality_ok, correct)
-        cols = "pair_id,workload,baseline_time,candidate_time,baseline_p95,candidate_p95,baseline_p99,candidate_p99,correct,quality_ok,memory_ok,samples_ok".split(",")
+        pairs, excluded = pairs_for_gate(blocks, quality_ok, correct)
         gate = None
-        if pairs:
-            # balanced strata required by the gate: truncate every class to the smallest complete count (ordered by seed)
-            by = {}
-            for p in sorted(pairs, key=lambda r: (r["workload"], int(r["pair_id"].rsplit("-", 1)[1]))):
-                by.setdefault(p["workload"], []).append(p)
-            k = min(map(len, by.values()))
-            bal = [p for v in by.values() for p in v[:k]]
-            write_csv(od / "pairs.csv", bal, cols)
-            gate_py = Path(__file__).resolve().parent.parent / "lab" / "gate.py"
-            r = subprocess.run([sys.executable, str(gate_py), str(od / "pairs.csv")], capture_output=True, text=True)
-            gate = dict(stdout=r.stdout, stderr=r.stderr[-1000:], returncode=r.returncode, n_pairs=len(bal), dropped_for_balance=len(pairs) - len(bal),
-                        classes={c: len(v) for c, v in by.items()}, correct=correct, quality_ok=quality_ok)
-            try:
-                gate["result"] = json.loads(r.stdout)
-            except Exception:
-                pass
+        if pairs or excluded:
+            def run_gate(rows_):
+                write_csv(od / "pairs.csv", rows_, GATE_COLS)
+                gate_py = Path(__file__).resolve().parent.parent / "lab" / "gate.py"
+                r = subprocess.run([sys.executable, str(gate_py), str(od / "pairs.csv")], capture_output=True, text=True)
+                res = dict(returncode=r.returncode, stderr=_sanitize(r.stderr)[-1000:])
+                try:
+                    res["result"] = json.loads(r.stdout)
+                except Exception:
+                    pass
+                return res
+            write_csv(od / "pairs.csv", pairs, GATE_COLS)   # all valid sealed pairs, whatever the gate status
+            gate = gate_decision(pairs, excluded, qf, eq_verdict, run_gate)
             (od / "gate.json").write_text(json.dumps(gate, indent=1))
         ctl = []
         for bid, d in blocks.items():
@@ -253,7 +320,7 @@ def summarize_all(raw_root, out_root):
         if ctl:
             write_csv(od / "controller.csv", ctl)
         summary[name] = dict(blocks=len(blocks), ok=sum(d["status"] == "ok" for d in blocks.values()), sets=len({r["set"] for r in rows}),
-                             gpu=gpu, model=model, correct=correct, quality_ok=quality_ok, gate=(gate or {}).get("result"))
+                             gpu=gpu, model=model, correct=correct, quality_ok=quality_ok, gate=(gate or {}).get("result"), gate_status=(gate or {}).get("status"))
     (out_root / "index.json").write_text(json.dumps(summary, indent=1, default=str))
     print(json.dumps(summary, indent=1, default=str))
     return summary
