@@ -43,6 +43,7 @@ class GenerationConfig:
     top_k: int = 0                    # 0 disables top-k filtering
     stop: Sequence[str] = ()
     seed: Optional[int] = None
+    ignore_eos: bool = False          # keep generating past end-of-sequence tokens (benchmarks with fixed lengths)
 
     def validate(self) -> None:
         if self.max_new_tokens < 1:
@@ -107,6 +108,10 @@ class Response:
 
 @dataclass
 class TokenEvent:
+    """One streamed event. Token events have ``token_id >= 0``; the last token event of a request that ends with
+    "stop" or "length" has ``finished=True``. When a request ends without a token to attach the end to (cancelled,
+    error), the stream ends with a non-token event: ``token_id == -1``, ``text == ""``, ``finished=True`` and
+    ``finish_reason`` set."""
     request_id: str
     token_id: int
     text: str                    # incremental decoded text for this token (may be empty for partial characters)
@@ -129,6 +134,9 @@ class EngineStats:
     placement: str = SAFE_DEFAULT_PLACEMENT
     moe_imbalance_mean: Optional[float] = None   # max/mean rank load per layer step, when measured
     gpu_memory_bytes: Optional[int] = None
+    dispatch_bytes: Optional[int] = None         # token activation bytes sent to other ranks (all ranks summed)
+    combine_bytes: Optional[int] = None          # expert output bytes returned to other ranks (all ranks summed)
+    remote_fraction: Optional[float] = None      # share of (token, expert) assignments computed on another rank
 
 
 class EngineProtocol(Protocol):
