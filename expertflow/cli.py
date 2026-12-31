@@ -219,9 +219,12 @@ def active_jobs():
 def submit_one(name, plan_file, run, gres, partitions, constraint, time_limit, mem, cpus, dependency=None, pin_peers="",
                dry=False, repo=None, revision=None, rel=None):
     c = remote_cfg()
-    for rec in ledger():
-        if rec.get("action") == "submit" and rec.get("name") == name and rec.get("plan") == plan_file and not rec.get("superseded"):
-            st = active_jobs().get(rec["job_id"])
+    prior = [rec for rec in ledger() if rec.get("action") == "submit" and rec.get("name") == name
+             and rec.get("plan") == plan_file and not rec.get("superseded")]
+    act = active_jobs() if prior else {}
+    for rec in prior:
+        if True:
+            st = act.get(rec["job_id"])
             if st:
                 print(f"{name}: already queued or running as {rec['job_id']} ({st['state']}); not resubmitting")
                 return rec["job_id"]
@@ -233,6 +236,8 @@ def submit_one(name, plan_file, run, gres, partitions, constraint, time_limit, m
             f"--chdir={root}/runs", f"--export={env}"]
     if constraint:
         args.append(f"--constraint={constraint}")
+    if c.get("exclude"):  # nodes with observed hardware faults (ops/remote.json)
+        args.append(f"--exclude={c['exclude']}")
     if dependency:
         args.append(f"--dependency={dependency}")
     args.append(f"{root}/slurm/run.sbatch")
