@@ -27,7 +27,7 @@ DEADLINE=$(date -d "$END" +%s)
 { echo "{\"job\": \"$SLURM_JOB_ID\", \"node\": \"$(hostname)\", \"partition\": \"$SLURM_JOB_PARTITION\", \"gpu\": \"$GPUNAME\", \"ngpu\": $NGPU, \"feature\": \"$FEATURE\", \"end\": \"$END\", \"deadline\": $DEADLINE, \"start\": \"$(date -Is)\"}"; } > "$RUN/alloc-$SLURM_JOB_ID.json"
 scontrol show job "$SLURM_JOB_ID" > "$RUN/logs/scontrol-$SLURM_JOB_ID.txt"
 nvidia-smi topo -m > "$RUN/logs/topo-$SLURM_JOB_ID.txt" 2>&1
-nvidia-smi -q -i "${CUDA_VISIBLE_DEVICES:-0}" > "$RUN/logs/nvsmi-$SLURM_JOB_ID.txt" 2>&1
+{ nvidia-smi -L; nvidia-smi --query-gpu=index,name,pci.bus_id,memory.total,mig.mode.current --format=csv; nvidia-smi -q; } > "$RUN/logs/nvsmi-$SLURM_JOB_ID.txt" 2>&1
 # Pin pending peer jobs (continuations) to this GPU type so comparisons stay on identical hardware.
 PEERS="${EF_PIN_PEERS:-}$( [ -f "$RUN/pin_peers" ] && tr -d ' \n' < "$RUN/pin_peers")"
 if [ -n "$PEERS" ] && [ -n "$FEATURE" ]; then
@@ -51,7 +51,7 @@ echo "staged in $(( $(date +%s) - T0 )) s -> $MODEL"
 export PYTHONPATH="$LOCAL/code" PYTHONUNBUFFERED=1 HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false OMP_NUM_THREADS=4 \
        NCCL_DEBUG=WARN TORCH_NCCL_ASYNC_ERROR_HANDLING=1
 srun --ntasks="$NGPU" --ntasks-per-node="$NGPU" --cpus-per-task=$(( SLURM_CPUS_ON_NODE / NGPU )) --kill-on-bad-exit=1 \
-  bash -c 'export RANK=$SLURM_PROCID LOCAL_RANK=$SLURM_LOCALID WORLD_SIZE=$SLURM_NTASKS MASTER_ADDR=$(hostname) MASTER_PORT=$(( 20000 + SLURM_JOB_ID % 20000 )); exec "$0" -m expertflow.runner "$@"' \
+  bash -c 'IFS=, read -ra D <<< "${CUDA_VISIBLE_DEVICES:-}"; if [[ "${D[0]:-}" == MIG-* ]]; then export CUDA_VISIBLE_DEVICES="${D[$SLURM_LOCALID]}" LOCAL_RANK=0; else export LOCAL_RANK=$SLURM_LOCALID; fi; export RANK=$SLURM_PROCID WORLD_SIZE=$SLURM_NTASKS MASTER_ADDR=$(hostname) MASTER_PORT=$(( 20000 + SLURM_JOB_ID % 20000 )); exec "$0" -m expertflow.runner "$@"' \
   "$PY" --plan "$EF_ROOT/plans/$EF_PLAN" --run-dir "$RUN" --model-path "$MODEL" --data-dir "$EF_ROOT/data/prepared" --deadline "$DEADLINE" &
 STEP_PID=$!
 wait $STEP_PID; RC=$?

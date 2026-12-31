@@ -10,18 +10,23 @@ import time
 
 
 class PowerSampler:
-    def __init__(self, device_index: int, hz: float = 20.0):
+    def __init__(self, device_index: int, hz: float = 20.0, pci_bus_id: str | None = None, mig: bool = False):
         self.ok = False
         self.samples = []
         self.hz = hz
         if device_index < 0:
             self.err = "no GPU (CPU run)"
             return
+        if mig:
+            self.err = "MIG slice: board power is shared with other slices and jobs, so energy is not attributable to this run"
+            return
         try:
             import pynvml
             pynvml.nvmlInit()
             self.nv = pynvml
-            self.h = pynvml.nvmlDeviceGetHandleByIndex(device_index)
+            # NVML indices ignore CUDA_VISIBLE_DEVICES; on a shared node only the PCI bus id identifies our GPU
+            self.h = (pynvml.nvmlDeviceGetHandleByPciBusId(pci_bus_id) if pci_bus_id
+                      else pynvml.nvmlDeviceGetHandleByIndex(device_index))
             self.ok = True
         except Exception as e:  # noqa
             self.err = str(e)

@@ -74,6 +74,12 @@ class Runner:
         if torch.cuda.is_available():
             torch.cuda.set_device(self.local)
             self.device = torch.device("cuda", self.local)
+            self.mig = os.environ.get("CUDA_VISIBLE_DEVICES", "").startswith("MIG-")
+            try:
+                pr = torch.cuda.get_device_properties(self.device)
+                self.pci_bus_id = f"{pr.pci_domain_id:08X}:{pr.pci_bus_id:02X}:{pr.pci_device_id:02X}.0"
+            except Exception:  # noqa: older torch without PCI fields
+                self.pci_bus_id = None
             dist.init_process_group("nccl", device_id=self.device, timeout=timedelta(minutes=int(os.environ.get("EF_NCCL_TIMEOUT_MIN", "20"))))
         else:  # local CPU smoke tests
             self.device = torch.device("cpu")
@@ -211,7 +217,7 @@ class Runner:
             self.engine.run(wreq)
             self.engine.controller = ctrl
         self.ctx.profile = profile
-        ps = PowerSampler(self.local).start() if self.device.type == "cuda" else PowerSampler(-1)
+        ps = PowerSampler(self.local, pci_bus_id=self.pci_bus_id, mig=self.mig).start() if self.device.type == "cuda" else PowerSampler(-1)
         dl = time.monotonic() + max(self.remaining_s() - self.plan.get("margin_s", 600), 30)
         r = self.engine.run(reqs, deadline=dl, record_routes=record_routes, stop_fn=lambda: STOP["flag"])
         r["energy"] = ps.stop()
@@ -300,11 +306,20 @@ class Runner:
             try:
                 t = time.time()
                 dt = torch.bfloat16 if self.device.type == "cuda" else torch.float32
-                hf = AutoModelForCausalLM.from_pretrained(self.model_path, dtype=dt, device_map={"": self.device})
+                sdev = self.device
+                if self.device.type == "cuda":
+                    # the unmodified model must fit one device; a MIG slice may be too small, so fall back to a
+                    # bf16 reference on this rank's CPU (same dtype, independent kernels), recorded below
+                    need = sum(f.stat().st_size for f in Path(self.model_path).glob("*.safetensors")) * 1.10
+                    if torch.cuda.mem_get_info(self.device)[0] < need:
+                        sdev = torch.device("cpu")
+                        torch.set_num_threads(max(1, len(os.sched_getaffinity(0))))
+                out["stock_device"] = str(sdev)
+                hf = AutoModelForCausalLM.from_pretrained(self.model_path, dtype=dt, device_map={"": sdev})
                 with torch.no_grad():
-                    pos = (mask.cumsum(1) - 1).clamp(min=0).to(self.device)
-                    ref = hf(input_ids=ids.to(self.device), attention_mask=mask.to(self.device), position_ids=pos).logits
-                ref = ref[mask.bool().to(self.device)].to("cpu", torch.bfloat16)
+                    pos = (mask.cumsum(1) - 1).clamp(min=0).to(sdev)
+                    ref = hf(input_ids=ids.to(sdev), attention_mask=mask.to(sdev), position_ids=pos).logits
+                ref = ref[mask.bool().to(sdev)].to("cpu", torch.bfloat16)
                 del hf
                 if self.device.type == "cuda":
                     torch.cuda.empty_cache()
