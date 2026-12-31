@@ -8,7 +8,7 @@ from __future__ import annotations
 
 try:
     from ._version import __version__  # written by the packaging workstream
-except Exception:  # noqa: missing or broken version file
+except Exception:  # missing or broken version file
     __version__ = "0.1.0.dev0"
 
 from .api_types import (SAFE_DEFAULT_DISPATCH, SAFE_DEFAULT_PLACEMENT, ConfigError, EngineClosedError, EngineConfig,

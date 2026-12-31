@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Any, Optional
 
 import torch
 
@@ -54,7 +54,10 @@ class LocalBatch:
         self.dtype = next(model.parameters()).dtype
         self.pending: list = []
         self.active: list = []
-        self.cache = self.mask = self.pos = self.next = None
+        self.cache: Any = None
+        self.mask: Any = None
+        self.pos: Any = None
+        self.next: Any = None
         self.phase_ms: dict = {}     # accumulated per-phase MoE timings when ctx.profile is on
         self.forward_ms = {"prefill": 0.0, "decode": 0.0, "idle": 0.0}
         self.forward_count = {"prefill": 0, "decode": 0, "idle": 0}

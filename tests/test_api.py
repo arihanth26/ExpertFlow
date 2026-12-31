@@ -16,7 +16,7 @@ from sdk_helpers import DEMO, PROMPTS, demo_path, hf_reference, run_dist, use_ca
 
 import expertflow  # noqa: E402
 from expertflow import (ConfigError, Engine, EngineClosedError, EngineConfig, ExperimentalFeatureWarning,  # noqa: E402
-                        ExpertFlowError, GenerationConfig, MoEConfig, UnsupportedHardwareError, UnsupportedModelError)
+                        GenerationConfig, UnsupportedHardwareError, UnsupportedModelError)
 
 
 @pytest.fixture(scope="module")

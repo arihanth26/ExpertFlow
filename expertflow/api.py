@@ -32,7 +32,7 @@ import uuid
 import warnings
 from datetime import timedelta
 from pathlib import Path
-from typing import Iterator, Optional, Sequence
+from typing import Any, Iterator, Optional, Sequence, cast
 
 import torch
 
@@ -59,7 +59,7 @@ def _known_dispatch() -> tuple:
     try:
         from . import dispatch as _d
         extra = tuple(getattr(_d, "POLICIES", ()))
-    except Exception:  # noqa: optional hook provided by the dispatch module
+    except Exception:  # optional hook provided by the dispatch module
         pass
     return tuple(dict.fromkeys(DISPATCH_POLICIES + extra))
 
@@ -129,9 +129,9 @@ def resolve_model_path(model: str, revision: Optional[str] = None, trust_remote_
         raise ConfigError(f"cannot load the config of {model!r} (revision {revision}): {e}") from e
     _check_model_type(cfg, model)
     from huggingface_hub import snapshot_download
-    path = snapshot_download(model, revision=revision,
-                             allow_patterns=["*.json", "*.safetensors", "tokenizer*", "*.model", "*.txt", "*.jinja"])
-    return Path(path), cfg, revision
+    local = snapshot_download(model, revision=revision,
+                              allow_patterns=["*.json", "*.safetensors", "tokenizer*", "*.model", "*.txt", "*.jinja"])
+    return Path(local), cfg, revision
 
 
 def _check_model_type(cfg, name: str) -> None:
@@ -186,10 +186,10 @@ class Engine:
         self.config = config
         self._closed = False
         self._owns_pg = False
-        self._frontend = None
+        self._frontend: Any = None
         self._worker_thread = None
         self._worker_error: Optional[BaseException] = None
-        self._ctrl = None
+        self._ctrl: Any = None
         self._lock = threading.Lock()
 
         # launcher and hardware --------------------------------------------------------------------
@@ -239,7 +239,6 @@ class Engine:
         # model -----------------------------------------------------------------------------------
         from . import demo_model
         from . import model as mdl
-        from . import placement as pl
         from .ep import EPContext
         self.is_demo = demo_model.is_demo(config.model)
         if self.is_demo and self.rank == 0:
@@ -292,7 +291,7 @@ class Engine:
             def _work():
                 try:
                     worker_loop(self._batch, self.rank, R, self._ctrl, self.device)
-                except BaseException as e:  # noqa: surfaced by close()
+                except BaseException as e:  # surfaced by close()
                     self._worker_error = e
                     log.exception("worker loop failed on rank %d", self.rank)
             self._worker_thread = threading.Thread(target=_work, name=f"expertflow-worker-{self.rank}", daemon=True)
@@ -315,11 +314,13 @@ class Engine:
         expert_load: per-MoE-layer expert load, array-like [layers, experts] ([layers, steps, experts] for "peak")
             or a path to a .npy file.
         """
-        cfg = EngineConfig(model=model, revision=revision, dtype=dtype, device=device, max_batch_size=max_batch_size,
+        cfg = EngineConfig(model=model, revision=revision, dtype=cast(Any, dtype), device=cast(Any, device),
+                           max_batch_size=max_batch_size,
                            max_seq_len=max_seq_len,
                            parallel=ParallelConfig(expert_parallel=expert_parallel, world_size=world_size, backend=backend),
-                           moe=MoEConfig(dispatch=dispatch, placement=placement, extra_slots=extra_slots,
-                                         dispatch_info=dispatch_info, dispatch_rounds=dispatch_rounds),
+                           moe=MoEConfig(dispatch=cast(Any, dispatch), placement=cast(Any, placement),
+                                         extra_slots=extra_slots, dispatch_info=cast(Any, dispatch_info),
+                                         dispatch_rounds=dispatch_rounds),
                            trust_remote_code=trust_remote_code)
         return cls(cfg, expert_load=expert_load)
 
@@ -336,7 +337,7 @@ class Engine:
             backend = self.config.parallel.backend or ("nccl" if self.device.type == "cuda" else "gloo")
             if self.hardware.mig:
                 os.environ.setdefault("NCCL_MULTI_RANK_GPU_ENABLE", "1")
-            kw = dict(backend=backend, rank=env.rank, world_size=env.world_size,
+            kw: dict[str, Any] = dict(backend=backend, rank=env.rank, world_size=env.world_size,
                       timeout=timedelta(minutes=int(os.environ.get("EF_NCCL_TIMEOUT_MIN", "30"))))
             if backend == "nccl":
                 kw["device_id"] = self.device
@@ -562,7 +563,7 @@ class Engine:
             msg = f"dispatch={pol!r} is experimental; the safe default is {SAFE_DEFAULT_DISPATCH!r}"
             warnings.warn(msg, ExperimentalFeatureWarning, stacklevel=2)
             log.warning(msg)
-        kw = dict(policy=pol)
+        kw: dict[str, Any] = dict(policy=pol)
         if info is not None:
             kw["info"] = info
         if rounds is not None:
@@ -607,7 +608,7 @@ class Engine:
                 dist.destroy_process_group(self._ctrl)
                 if self._owns_pg:
                     dist.destroy_process_group()
-            except Exception:  # noqa: best effort at shutdown
+            except Exception:  # best effort at shutdown
                 log.warning("process group teardown failed", exc_info=True)
         if self._worker_error is not None:
             raise ExpertFlowError(f"worker loop failed on rank {self.rank}: {self._worker_error!r}")

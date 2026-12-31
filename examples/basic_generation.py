@@ -1,6 +1,6 @@
 """Basic generation with the ExpertFlow Python API.
 
-Prerequisites: `pip install expertflow` (or `pip install -e .` from a checkout).
+Prerequisites: ExpertFlow installed from source (`pip install -e .` in a checkout).
 Resources: with the default model (expertflow/tiny-random-moe, a random untrained demo model generated locally)
 this runs on a laptop CPU in seconds and downloads nothing; its output text is meaningless.
 To use a real model, set EXPERTFLOW_MODEL, for example Qwen/Qwen3-30B-A3B-Instruct-2507, which needs about

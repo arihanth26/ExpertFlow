@@ -7,6 +7,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import typing
 from dataclasses import asdict, dataclass, field
 from typing import Optional
 
@@ -77,7 +78,7 @@ def _mig_from_smi() -> list:
         return []
     try:
         out = subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True, timeout=15).stdout
-    except Exception:  # noqa: nvidia-smi missing or hung
+    except Exception:  # nvidia-smi missing or hung
         return []
     return [l.strip() for l in out.splitlines() if l.strip().startswith("MIG")]
 
@@ -93,8 +94,9 @@ def detect_hardware(probe_peer: bool = False) -> HardwareInfo:
         p = torch.cuda.get_device_properties(i)
         bus = None
         try:
-            bus = f"{p.pci_domain_id:08X}:{p.pci_bus_id:02X}:{p.pci_device_id:02X}.0"
-        except Exception:  # noqa: older torch without PCI fields
+            q: typing.Any = p
+            bus = f"{q.pci_domain_id:08X}:{q.pci_bus_id:02X}:{q.pci_device_id:02X}.0"
+        except Exception:  # older torch without PCI fields
             pass
         info.gpus.append(GPUInfo(i, p.name, int(p.total_memory), (p.major, p.minor), bus))
     info.mig_devices = _mig_from_env() or _mig_from_smi()
@@ -102,7 +104,7 @@ def detect_hardware(probe_peer: bool = False) -> HardwareInfo:
     try:
         v = torch.cuda.nccl.version()
         info.nccl_version = ".".join(map(str, v)) if isinstance(v, tuple) else str(v)
-    except Exception:  # noqa: torch built without NCCL
+    except Exception:  # torch built without NCCL
         info.nccl_version = None
     try:
         info.bf16_supported = bool(torch.cuda.is_bf16_supported())

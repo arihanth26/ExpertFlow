@@ -19,7 +19,7 @@ import queue
 import threading
 import time
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Any, Optional, cast
 
 import torch
 
@@ -76,7 +76,8 @@ def worker_loop(batch: LocalBatch, rank: int, world: int, ctrl_group, device=Non
             log.debug("rank %d: shutdown", rank)
             return
         out = step_local(batch, cmd, rank, world, ctrl_group)
-        dist.gather_object(out, None, dst=0, group=ctrl_group)
+        nothing: Optional[list[Any]] = None
+        dist.gather_object(out, nothing, dst=0, group=ctrl_group)
 
 
 # ---------------------------------------------------------------------------------------------- rank 0
@@ -103,7 +104,7 @@ class RequestState:
 
     def response(self) -> Response:
         return Response(request_id=self.rid, text="".join(self.parts), token_ids=list(self.tokens),
-                        finish_reason=self.finish_reason or "error", usage=Usage(self.prompt_len, len(self.tokens)),
+                        finish_reason=cast(Any, self.finish_reason or "error"), usage=Usage(self.prompt_len, len(self.tokens)),
                         ttft_s=None if self.t_first is None else self.t_first - self.t_submit,
                         latency_s=None if self.t_done is None else self.t_done - self.t_submit)
 
@@ -254,7 +255,7 @@ class Frontend:
                 if sum(self.per_rank) or admit:
                     self.busy_s += time.monotonic() - t
                 self._handle(outs)
-        except BaseException as e:  # noqa: report to every waiting caller, then stop
+        except BaseException as e:  # report to every waiting caller, then stop
             log.exception("scheduler failed")
             with self.lock:
                 self.error = e
@@ -264,7 +265,7 @@ class Frontend:
                 try:
                     import torch.distributed as dist
                     dist.broadcast_object_list([dict(op="shutdown")], src=0, group=self.ctrl)
-                except Exception:  # noqa: workers may already be gone
+                except Exception:  # workers may already be gone
                     log.warning("could not send shutdown to workers")
 
     def _apply_cancels(self, cancels) -> set:
@@ -298,7 +299,7 @@ class Frontend:
         import torch.distributed as dist
         dist.broadcast_object_list([cmd], src=0, group=self.ctrl)
         mine = step_local(self.batch, cmd, 0, self.world, self.ctrl)
-        outs = [None] * self.world
+        outs: list[Any] = [None] * self.world
         dist.gather_object(mine, outs, dst=0, group=self.ctrl)
         return outs
 

@@ -96,7 +96,7 @@ def cmd_version(a) -> int:
     for mod in ("torch", "transformers"):
         try:
             info[mod] = __import__(mod).__version__
-        except Exception:  # noqa
+        except Exception:
             info[mod] = "not installed"
     info["python"] = sys.version.split()[0]
     if a.json:
@@ -109,18 +109,18 @@ def cmd_version(a) -> int:
 def cmd_doctor(a) -> int:
     import platform
     from .runtime.hardware import detect_hardware, dist_env, recommendations
-    rep = {"expertflow": _version(), "python": sys.version.split()[0], "platform": platform.platform()}
+    rep: dict = {"expertflow": _version(), "python": sys.version.split()[0], "platform": platform.platform()}
     try:
         import torch
         rep["torch"] = torch.__version__
-    except Exception as e:  # noqa
+    except Exception as e:
         rep["torch"] = f"not importable: {e}"
         _out(rep, a.json)
         return 1
     try:
         import transformers
         rep["transformers"] = transformers.__version__
-    except Exception:  # noqa
+    except Exception:
         rep["transformers"] = "not installed (required)"
     hw = detect_hardware(probe_peer=True)
     env = dist_env()
@@ -134,7 +134,7 @@ def cmd_doctor(a) -> int:
         import torch.distributed as dist
         rep["gloo"] = bool(dist.is_available() and dist.is_gloo_available())
         rep["nccl_backend"] = bool(dist.is_available() and dist.is_nccl_available())
-    except Exception:  # noqa
+    except Exception:
         pass
     rep["recommendations"] = recommendations(hw, env)
     if a.json:
@@ -261,7 +261,7 @@ def cmd_inspect(a) -> int:
         try:
             m = estimate_memory(cfg, w, 0, "bfloat16")
             mem[f"world_{w}"] = f"{m['per_rank_bytes'] / 2**30:.2f} GiB per rank ({m['slots_per_rank']} expert slots per layer)"
-        except Exception:  # noqa
+        except Exception:
             continue
     d["weights_bf16_per_rank"] = mem
     m1 = estimate_memory(cfg, 1, 0, "bfloat16")
