@@ -77,10 +77,33 @@ def build_reqs(runner, b):
         cap = json.loads((runner.calib_dir / "capacity.json").read_text())["req_s"]
         rate = cap * float(rate.replace("cap", "")) / 100
     split = b.get("split", "development")
-    reqs = W2.build(b["scenario"], split, b["seed"], b["n"], runner.world, runner.tok, runner.data_dir, rate_per_s=rate,
+    data_dir, fresh = runner.data_dir, False
+    if split in W2.FRESH_SPLITS:
+        data_dir, fresh = verify_freeze(runner, b), True
+    reqs = W2.build(b["scenario"], split, b["seed"], b["n"], runner.world, runner.tok, data_dir, rate_per_s=rate,
                     out_len=tuple(b.get("out_len", (64, 192))), dwell=b.get("dwell", 32),
-                    max_prompt_tokens=b.get("max_prompt_tokens", 512), min_prompt_tokens=b.get("min_prompt_tokens", 0))
+                    max_prompt_tokens=b.get("max_prompt_tokens", 512), min_prompt_tokens=b.get("min_prompt_tokens", 0),
+                    fresh_ok=fresh)
     return reqs, rate
+
+
+def verify_freeze(runner, b):
+    """V2-C blocks may read the held-out pool only when <run>/frozen_v2.json exists, its sha256 equals the
+    block's ``frozen_sha256``, and the pool's manifest matches the sha256 recorded at freeze time.
+    Returns the held-out data directory (sibling 'v2c' of the prepared data directory)."""
+    import hashlib
+    f = Path(runner.run_dir) / "frozen_v2.json"
+    if not f.exists():
+        raise RuntimeError("V2-C block without frozen_v2.json in the run directory")
+    sha = hashlib.sha256(f.read_bytes()).hexdigest()
+    if sha != b.get("frozen_sha256"):
+        raise RuntimeError("frozen_v2.json does not match the block's frozen_sha256")
+    fz = json.loads(f.read_text())
+    d = Path(runner.data_dir).resolve().parent / "v2c"
+    man = d / "manifest.json"
+    if not man.exists() or hashlib.sha256(man.read_bytes()).hexdigest() != fz.get("fresh_manifest_sha256"):
+        raise RuntimeError("held-out pool manifest missing or different from the one recorded at freeze")
+    return d
 
 
 class _Batch:
@@ -106,8 +129,8 @@ def block_v2_calib(runner, b):
     """Calibration split only. Writes <run>/calib/counts.npy and capacity.json (V1 file formats), so
     'prefix' placements and 'capN' rates work in V2 plans. Does not touch V1 run directories."""
     from ..runner import atomic_write
-    reqs, _ = build_reqs(runner, dict(scenario=b.get("scenario", "natural"), split="calibration", seed=b.get("seed", 1),
-                                      n=b.get("n", 128), out_len=b.get("out_len", (64, 192))))
+    reqs, _ = build_reqs(runner, dict(b, scenario=b.get("scenario", "natural"), split=b.get("split", "calibration"),
+                                      seed=b.get("seed", 1), n=b.get("n", 128), out_len=b.get("out_len", (64, 192))))
     runner.apply_arm(dict(placement="uniform", extra=b.get("extra", runner.extra), policy="primary"))
     for m in runner.moe.values():
         m.count_acc = torch.zeros(runner.E, dtype=torch.long, device=runner.device)
@@ -134,7 +157,7 @@ def block_v2_calib(runner, b):
 
 def block_v2_equivalence(runner, b):
     n, L = b.get("n_seqs", 8), b.get("seq_len", 256)
-    reqs, _ = build_reqs(runner, dict(scenario="natural", split=b.get("split", "development"), seed=b.get("seed", 17), n=n,
+    reqs, _ = build_reqs(runner, dict(b, scenario="natural", split=b.get("split", "development"), seed=b.get("seed", 17), n=n,
                                       out_len=(8, 8), max_prompt_tokens=L))
     seqs = [r.prompt_ids[:L] for r in reqs]
     ids, mask = Q._pad(seqs)

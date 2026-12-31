@@ -35,6 +35,7 @@ MIXES = {
 SCENARIOS = tuple(MIXES) + ("burst", "shift", "drift", "rank-split", "rank-hot")
 SYNTHETIC = ("rank-split", "rank-hot")
 ALLOWED_SPLITS = ("calibration", "development")
+FRESH_SPLITS = ("v2c-calib", "v2c-eval")  # V2-C held-out pool (data/v2c), only after the freeze
 
 
 def _seed(*parts):
@@ -65,10 +66,14 @@ def class_sequence(scenario, n, world, rng, dwell=32):
 
 
 def build(scenario, split, seed, n, world, tokenizer, data_dir, rate_per_s=None, out_len=(64, 192), dwell=32,
-          max_prompt_tokens=512, min_prompt_tokens=0, chat=True):
-    """n requests (request i on rank i mod world); open-loop Poisson arrivals at rate_per_s, or all at t=0."""
-    if split not in ALLOWED_SPLITS:
-        raise ValueError(f"V2 workloads use only {ALLOWED_SPLITS}; '{split}' is not allowed")
+          max_prompt_tokens=512, min_prompt_tokens=0, chat=True, fresh_ok=False):
+    """n requests (request i on rank i mod world); open-loop Poisson arrivals at rate_per_s, or all at t=0.
+
+    fresh_ok: required for the V2-C held-out splits; profile_run sets it only after verifying the freeze."""
+    if split in FRESH_SPLITS and not fresh_ok:
+        raise ValueError("the V2-C held-out pool requires a verified freeze (frozen_v2.json)")
+    if split not in ALLOWED_SPLITS + FRESH_SPLITS:
+        raise ValueError(f"V2 workloads use only {ALLOWED_SPLITS} (and {FRESH_SPLITS} after the freeze); '{split}' is not allowed")
     if scenario not in SCENARIOS:
         raise ValueError(scenario)
     rng = np.random.default_rng(_seed("v2", scenario, split, seed))
