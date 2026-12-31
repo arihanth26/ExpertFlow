@@ -21,10 +21,14 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PATH=/opt/venv/bin:$PATH \
     HF_HOME=/models/.cache/huggingface
 
+# Distribution packages follow the pinned base image; versions are not pinned individually.
+# hadolint ignore=DL3008
 RUN apt-get update \
     && apt-get install -y --no-install-recommends python3 python3-venv ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
+# pip and PyTorch versions are chosen by build arguments (TORCH_SPEC, TORCH_INDEX_URL) to match the CUDA base.
+# hadolint ignore=DL3013
 RUN python3 -m venv "$VIRTUAL_ENV" \
     && pip install --upgrade pip \
     && pip install "$TORCH_SPEC" --index-url "$TORCH_INDEX_URL"
@@ -32,6 +36,7 @@ RUN python3 -m venv "$VIRTUAL_ENV" \
 WORKDIR /opt/expertflow
 COPY pyproject.toml MANIFEST.in README.md LICENSE NOTICE ./
 COPY expertflow ./expertflow
+# hadolint ignore=DL3013
 RUN pip install ".[server]" && rm -rf /opt/expertflow/build
 
 COPY docker/entrypoint.sh /usr/local/bin/expertflow-entrypoint
@@ -40,7 +45,7 @@ RUN chmod 0755 /usr/local/bin/expertflow-entrypoint \
     && mkdir -p /models \
     && chown expertflow:expertflow /models
 
-USER expertflow
+USER 10001:10001
 WORKDIR /home/expertflow
 EXPOSE 8000
 
