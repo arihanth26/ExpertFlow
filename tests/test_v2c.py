@@ -41,7 +41,7 @@ def test_freeze_rule_and_finalize(tmp_path):
 
 
 def test_worst_case_bound_and_costs_resolved(tmp_path):
-    pick, rows = C.select({"v2-remap-ema": [0.90, 1.05], "v2-primary": [0.99, 1.0]})
+    pick, _ = C.select({"v2-remap-ema": [0.90, 1.05], "v2-primary": [0.99, 1.0]})
     assert pick["arm"] == "v2-primary" and pick["met_worst_bound"]
     pick, _ = C.select({"v2-remap-ema": [0.90, 1.05]})
     assert pick["arm"] == "v2-remap-ema" and not pick["met_worst_bound"]
