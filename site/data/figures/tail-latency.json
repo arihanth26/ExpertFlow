@@ -1,0 +1,204 @@
+{
+ "id": "tail-latency",
+ "title": "Tail latency change against hash dispatch at matched load (Qwen, 16 extra slots, development)",
+ "units": "percent change of per-set percentile; 9 sets for tails; paired bootstrap 95% interval",
+ "source": "frozen.json stages.D['16'].comparisons[*].{itl,e2e,ttft}_p9x_degradation",
+ "data": [
+  {
+   "policy": "primary",
+   "metric": "itl_p95_degradation",
+   "value": -3.4954,
+   "ci_lo": -4.0587,
+   "ci_hi": -2.8596
+  },
+  {
+   "policy": "local",
+   "metric": "itl_p95_degradation",
+   "value": 9.001,
+   "ci_lo": 7.745,
+   "ci_hi": 10.9149
+  },
+  {
+   "policy": "round_robin",
+   "metric": "itl_p95_degradation",
+   "value": 5.1773,
+   "ci_lo": 4.3878,
+   "ci_hi": 5.9762
+  },
+  {
+   "policy": "greedy",
+   "metric": "itl_p95_degradation",
+   "value": 92.4358,
+   "ci_lo": 90.715,
+   "ci_hi": 95.3979
+  },
+  {
+   "policy": "waterfill-global",
+   "metric": "itl_p95_degradation",
+   "value": 110.9439,
+   "ci_lo": 108.7579,
+   "ci_hi": 113.4621
+  },
+  {
+   "policy": "waterfill-local",
+   "metric": "itl_p95_degradation",
+   "value": 120.6878,
+   "ci_lo": 112.6902,
+   "ci_hi": 131.3364
+  },
+  {
+   "policy": "waterfill-stale",
+   "metric": "itl_p95_degradation",
+   "value": 133.7192,
+   "ci_lo": 127.453,
+   "ci_hi": 144.2392
+  },
+  {
+   "policy": "primary",
+   "metric": "itl_p99_degradation",
+   "value": -12.7112,
+   "ci_lo": -30.0002,
+   "ci_hi": -1.4549
+  },
+  {
+   "policy": "local",
+   "metric": "itl_p99_degradation",
+   "value": -4.7064,
+   "ci_lo": -23.429,
+   "ci_hi": 7.3787
+  },
+  {
+   "policy": "round_robin",
+   "metric": "itl_p99_degradation",
+   "value": -9.9306,
+   "ci_lo": -28.0674,
+   "ci_hi": 1.8399
+  },
+  {
+   "policy": "greedy",
+   "metric": "itl_p99_degradation",
+   "value": 71.9554,
+   "ci_lo": -21.5481,
+   "ci_hi": 192.9212
+  },
+  {
+   "policy": "waterfill-global",
+   "metric": "itl_p99_degradation",
+   "value": 70.97,
+   "ci_lo": 29.1607,
+   "ci_hi": 115.4329
+  },
+  {
+   "policy": "waterfill-local",
+   "metric": "itl_p99_degradation",
+   "value": 48.6143,
+   "ci_lo": 15.1994,
+   "ci_hi": 80.5855
+  },
+  {
+   "policy": "waterfill-stale",
+   "metric": "itl_p99_degradation",
+   "value": 62.9609,
+   "ci_lo": 23.2896,
+   "ci_hi": 97.0822
+  },
+  {
+   "policy": "primary",
+   "metric": "e2e_p95_degradation",
+   "value": -5.2929,
+   "ci_lo": -9.1305,
+   "ci_hi": -3.0105
+  },
+  {
+   "policy": "local",
+   "metric": "e2e_p95_degradation",
+   "value": 6.8002,
+   "ci_lo": 2.1298,
+   "ci_hi": 9.8636
+  },
+  {
+   "policy": "round_robin",
+   "metric": "e2e_p95_degradation",
+   "value": 3.655,
+   "ci_lo": -0.9144,
+   "ci_hi": 6.4578
+  },
+  {
+   "policy": "greedy",
+   "metric": "e2e_p95_degradation",
+   "value": 95.3549,
+   "ci_lo": 94.9582,
+   "ci_hi": 95.5658
+  },
+  {
+   "policy": "waterfill-global",
+   "metric": "e2e_p95_degradation",
+   "value": 123.1306,
+   "ci_lo": 111.0643,
+   "ci_hi": 135.8305
+  },
+  {
+   "policy": "waterfill-local",
+   "metric": "e2e_p95_degradation",
+   "value": 118.0072,
+   "ci_lo": 107.0169,
+   "ci_hi": 128.91
+  },
+  {
+   "policy": "waterfill-stale",
+   "metric": "e2e_p95_degradation",
+   "value": 142.3835,
+   "ci_lo": 129.2706,
+   "ci_hi": 155.3463
+  },
+  {
+   "policy": "primary",
+   "metric": "ttft_p95_degradation",
+   "value": -5.3106,
+   "ci_lo": -10.7678,
+   "ci_hi": -1.9906
+  },
+  {
+   "policy": "local",
+   "metric": "ttft_p95_degradation",
+   "value": 6.0299,
+   "ci_lo": -0.0418,
+   "ci_hi": 9.9269
+  },
+  {
+   "policy": "round_robin",
+   "metric": "ttft_p95_degradation",
+   "value": 3.8058,
+   "ci_lo": -2.5183,
+   "ci_hi": 7.5526
+  },
+  {
+   "policy": "greedy",
+   "metric": "ttft_p95_degradation",
+   "value": 116.2069,
+   "ci_lo": 112.6641,
+   "ci_hi": 118.8394
+  },
+  {
+   "policy": "waterfill-global",
+   "metric": "ttft_p95_degradation",
+   "value": 136.586,
+   "ci_lo": 115.6163,
+   "ci_hi": 160.1555
+  },
+  {
+   "policy": "waterfill-local",
+   "metric": "ttft_p95_degradation",
+   "value": 126.6747,
+   "ci_lo": 109.9742,
+   "ci_hi": 143.5084
+  },
+  {
+   "policy": "waterfill-stale",
+   "metric": "ttft_p95_degradation",
+   "value": 158.1926,
+   "ci_lo": 135.0527,
+   "ci_hi": 180.4433
+  }
+ ]
+}

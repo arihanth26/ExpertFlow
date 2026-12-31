@@ -1,0 +1,15 @@
+{
+  "name": "expertflow-site",
+  "private": true,
+  "version": "1.0.0",
+  "description": "ExpertFlow static website: QA tooling (the site itself has no runtime dependencies beyond vendored KaTeX)",
+  "type": "module",
+  "scripts": {
+    "serve": "node qa/serve.mjs",
+    "qa": "node qa/qa.mjs"
+  },
+  "devDependencies": {
+    "katex": "0.16.22",
+    "playwright": "1.49.1"
+  }
+}

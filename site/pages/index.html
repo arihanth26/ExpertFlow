@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<title>ExpertFlow: why does one busy GPU make everyone wait?</title>
+<meta name="description" content="ExpertFlow studies whether identical copies of busy model parts on quieter GPUs make mixture-of-experts serving faster, with honest measured results.">
+<!--#include head-->
+<script type="module" src="assets/js/home.js"></script>
+</head>
+<body>
+<!--#include header-->
+<main id="main">
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <p class="eyebrow">Mixture-of-experts serving on several GPUs</p>
+        <h1>Why does one busy GPU make everyone wait?</h1>
+        <p class="intro">When several people ask an AI model questions at once, some parts of the model get much busier than others. One GPU can end up with a long line of work while others wait. ExpertFlow checks whether a quieter GPU already has a copy of the same part. If it does, that GPU can help.</p>
+        <p class="oneline">If the rush lasts, ExpertFlow also checks whether making another copy would save more time than it costs.</p>
+        <div class="btn-row">
+          <a class="btn btn-primary" href="inside.html">Watch requests arrive</a>
+          <a class="btn btn-ghost" href="results.html">See the results</a>
+        </div>
+      </div>
+      <div class="demo-card" id="hero-demo" aria-labelledby="hero-demo-title">
+        <div class="demo-head">
+          <h2 id="hero-demo-title">The same work, before and after</h2>
+          <span class="badge badge-measured">Recorded on 8 GPU slices</span>
+        </div>
+        <p class="small muted" id="hero-note" style="margin:0 0 10px">Loading the recorded step.</p>
+        <div class="demo-cols">
+          <div class="demo-arm" id="hero-base">
+            <h3>Before: hash dispatch{{i:Hash dispatch|The usual way (as in vLLM): each token's copy is picked by a fixed hash, without looking at how busy each GPU is.}}</h3>
+            <div class="gpu-cols" role="img" aria-label="Work per GPU with hash dispatch"></div>
+            <div class="gpu-labels" aria-hidden="true"></div>
+          </div>
+          <div class="demo-arm" id="hero-rep">
+            <h3>After: ExpertFlow water-fill{{i:Water-fill|ExpertFlow's per-token choice: send work to the least busy GPU that holds a copy, decided on the GPU every layer.}}</h3>
+            <div class="gpu-cols" role="img" aria-label="Work per GPU with water-fill dispatch"></div>
+            <div class="gpu-labels" aria-hidden="true"></div>
+          </div>
+        </div>
+        <div class="timebar" aria-label="Measured step time on one shared scale">
+          <div class="small" style="font-weight:650;margin-bottom:4px">Measured time for this whole step (shared scale)</div>
+          <div id="hero-time"></div>
+        </div>
+        <div class="legend-inline" id="hero-legend"></div>
+        <p class="demo-caption" id="hero-caption"></p>
+        <div class="demo-foot">
+          <button type="button" class="btn btn-ghost" id="hero-pause" aria-pressed="false">Pause animation</button>
+          <a class="btn btn-ghost" id="hero-open" href="inside.html">Open this moment in Inside ExpertFlow</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <h2>Three steps</h2>
+      <div class="grid-3 steps3">
+        <div class="card">
+          <h3><span class="stepnum">1</span> Find the busy GPU</h3>
+          <svg viewBox="0 0 260 110" role="img" aria-label="Four GPUs, one with a much taller stack of work">
+            <g fill="#257de0"><rect x="20" y="70" width="40" height="30" rx="3"/><rect x="80" y="20" width="40" height="80" rx="3" fill="#b42d2e"/><rect x="140" y="62" width="40" height="38" rx="3"/><rect x="200" y="75" width="40" height="25" rx="3"/></g>
+            <line x1="10" y1="100.5" x2="250" y2="100.5" stroke="#c9c9c4"/>
+            <text x="100" y="14" text-anchor="middle" font-size="11" fill="#191919" font-weight="700">everyone waits for this one</text>
+          </svg>
+          <p>Each layer of the model sends every word piece to a few {{t:experts|One part of the model that processes a piece of text.}}. The GPU with the most work finishes last, and the others sit idle until it is done.</p>
+        </div>
+        <div class="card">
+          <h3><span class="stepnum">2</span> Use an identical copy</h3>
+          <svg viewBox="0 0 260 110" role="img" aria-label="Work moves from the busy GPU to a quieter GPU holding a copy of the same expert">
+            <g fill="#257de0"><rect x="20" y="70" width="40" height="30" rx="3"/><rect x="80" y="50" width="40" height="50" rx="3"/><rect x="140" y="52" width="40" height="48" rx="3"/><rect x="200" y="75" width="40" height="25" rx="3"/></g>
+            <rect x="140" y="52" width="40" height="14" rx="3" fill="#f47230"/>
+            <path d="M118 40 C 130 20, 150 20, 160 46" fill="none" stroke="#191919" stroke-width="1.5" marker-end="url(#ah)"/>
+            <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#191919"/></marker></defs>
+            <line x1="10" y1="100.5" x2="250" y2="100.5" stroke="#c9c9c4"/>
+            <text x="160" y="14" text-anchor="middle" font-size="11" fill="#191919" font-weight="700">same expert, other GPU</text>
+          </svg>
+          <p>A few spare slots hold {{t:replicas|An identical copy of the same expert on a different GPU.}} of busy experts. For every token, a dispatch rule picks which copy does the work. The answer should not change, only who computes it.</p>
+        </div>
+        <div class="card">
+          <h3><span class="stepnum">3</span> Move weights only if it pays</h3>
+          <svg viewBox="0 0 260 110" role="img" aria-label="A payback curve that starts below zero and must climb above zero before a move is worth it">
+            <line x1="20" y1="55.5" x2="250" y2="55.5" stroke="#6b6b6b" stroke-dasharray="6 4"/>
+            <path d="M20 92 L120 90 C 170 88, 200 70, 240 20" fill="none" stroke="#257de0" stroke-width="2.5"/>
+            <text x="246" y="50" text-anchor="end" font-size="11" fill="#555">break-even</text>
+            <text x="24" y="104" font-size="11" fill="#555">copy cost first</text>
+          </svg>
+          <p>Copying an expert's weights stalls the GPUs for a moment. A slower controller moves a copy only when the predicted time saved repays that stall before the busy pattern changes: the {{t:break-even|The point when time saved has covered the cost of moving the weights.}} point.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <h2>What we found so far</h2>
+      <p class="muted small"><span class="badge badge-dev">Development result</span> Qwen3-30B-A3B, bf16, 8 MIG slices of NVIDIA RTX PRO 6000 Blackwell (no direct GPU-to-GPU links), measured end-to-end serving. Not the sealed final evaluation, which is still running.</p>
+      <div class="grid-3">
+        <div class="card finding">
+          <div class="big">{{v:wf_ratio}} times as long</div>
+          <div>GPU water-fill dispatch took {{v:wf_ratio}} times as long as hash dispatch for the same fixed work.</div>
+          <div class="ctx">Baseline: hash dispatch, 16 copy slots. Time saved {{v:wf_gain}}% (95% interval {{v:wf_ci}}). {{v:wf_n}} matched sets.</div>
+        </div>
+        <div class="card finding">
+          <div class="big">{{v:wf_imb}}% more even</div>
+          <div>The same policy did spread the work: the busiest GPU's load relative to the average GPU fell by {{v:wf_imb}}%. That was not enough to pay for the extra decision time.</div>
+          <div class="ctx">Measure: busiest-GPU load over mean load, against hash (95% interval {{v:wf_imb_ci}}%). Same sets.</div>
+        </div>
+        <div class="card finding">
+          <div class="big">Moves did not pay</div>
+          <div>Placement controllers ran within 2% of static placements ({{v:pl_worst}}% to {{v:pl_best}}% time saved). One measured move costs about {{v:q_move_ms}} ms; at the predicted saving it would need {{v:q_H}} steps to pay back.</div>
+          <div class="ctx">Baseline: prefix-fit static placement. {{v:pl_n}} matched sets per variant. Payback is derived from calibration measurements.</div>
+        </div>
+      </div>
+      <p style="margin-top:18px"><a href="results.html">All results, with uncertainty and the measures still pending</a></p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="limit prose">
+        <h2 style="font-size:1.25rem">The honest limitation</h2>
+        <p>These GPUs are half-card slices that cannot talk to each other directly, so one MoE layer takes a few milliseconds and choosing a copy for every token costs more than the waiting it saves. The simple policy that ignores the copies was the fastest here. Faster links or bigger batches may change that balance; this setup does not show it.</p>
+        <p style="margin:0"><a href="design.html">System Design</a> · <a href="results.html">Results</a> · <a href="https://github.com/arihanth26/ExpertFlow">Source code</a></p>
+      </div>
+    </div>
+  </section>
+</main>
+<!--#include footer-->
+</body>
+</html>

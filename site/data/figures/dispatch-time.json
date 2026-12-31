@@ -1,0 +1,134 @@
+{
+ "id": "dispatch-time",
+ "title": "Dispatch policies against hash dispatch (Qwen, development)",
+ "units": "percent of hash fixed-work time; 3 matched sets per comparison; paired bootstrap 95% interval",
+ "source": "results/summary/<run>/frozen.json stages.D[budget].comparisons[*].time_gain",
+ "data": [
+  {
+   "budget": 16,
+   "policy": "primary",
+   "time_gain_pct": 3.3865,
+   "ci_lo": 2.5985,
+   "ci_hi": 4.0978,
+   "n_sets": 3,
+   "qualifies": true
+  },
+  {
+   "budget": 16,
+   "policy": "local",
+   "time_gain_pct": -7.0079,
+   "ci_lo": -7.8823,
+   "ci_hi": -6.2318,
+   "n_sets": 3,
+   "qualifies": false
+  },
+  {
+   "budget": 16,
+   "policy": "round_robin",
+   "time_gain_pct": -5.5372,
+   "ci_lo": -6.1486,
+   "ci_hi": -5.0566,
+   "n_sets": 3,
+   "qualifies": false
+  },
+  {
+   "budget": 16,
+   "policy": "greedy",
+   "time_gain_pct": -94.3331,
+   "ci_lo": -94.9598,
+   "ci_hi": -93.1009,
+   "n_sets": 3,
+   "qualifies": false
+  },
+  {
+   "budget": 16,
+   "policy": "waterfill-global",
+   "time_gain_pct": -106.7217,
+   "ci_lo": -107.2957,
+   "ci_hi": -106.3817,
+   "n_sets": 3,
+   "qualifies": false
+  },
+  {
+   "budget": 16,
+   "policy": "waterfill-local",
+   "time_gain_pct": -103.4004,
+   "ci_lo": -104.5896,
+   "ci_hi": -102.4328,
+   "n_sets": 3,
+   "qualifies": false
+  },
+  {
+   "budget": 16,
+   "policy": "waterfill-stale",
+   "time_gain_pct": -123.3515,
+   "ci_lo": -124.5056,
+   "ci_hi": -121.809,
+   "n_sets": 3,
+   "qualifies": false
+  },
+  {
+   "budget": 32,
+   "policy": "primary",
+   "time_gain_pct": 6.6662,
+   "ci_lo": 2.0723,
+   "ci_hi": 9.4844,
+   "n_sets": 3,
+   "qualifies": false
+  },
+  {
+   "budget": 32,
+   "policy": "local",
+   "time_gain_pct": -6.0162,
+   "ci_lo": -11.7132,
+   "ci_hi": 0.1012,
+   "n_sets": 3,
+   "qualifies": false
+  },
+  {
+   "budget": 32,
+   "policy": "round_robin",
+   "time_gain_pct": -5.371,
+   "ci_lo": -17.0953,
+   "ci_hi": 2.3403,
+   "n_sets": 3,
+   "qualifies": false
+  },
+  {
+   "budget": 32,
+   "policy": "greedy",
+   "time_gain_pct": -108.1547,
+   "ci_lo": -109.8744,
+   "ci_hi": -105.1726,
+   "n_sets": 3,
+   "qualifies": false
+  },
+  {
+   "budget": 32,
+   "policy": "waterfill-global",
+   "time_gain_pct": -104.3254,
+   "ci_lo": -111.1923,
+   "ci_hi": -100.5727,
+   "n_sets": 3,
+   "qualifies": false
+  },
+  {
+   "budget": 32,
+   "policy": "waterfill-local",
+   "time_gain_pct": -95.8592,
+   "ci_lo": -101.4761,
+   "ci_hi": -87.9752,
+   "n_sets": 3,
+   "qualifies": false
+  },
+  {
+   "budget": 32,
+   "policy": "waterfill-stale",
+   "time_gain_pct": -104.7223,
+   "ci_lo": -111.4129,
+   "ci_hi": -100.03,
+   "n_sets": 3,
+   "qualifies": false
+  }
+ ]
+}
