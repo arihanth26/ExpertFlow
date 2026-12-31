@@ -633,3 +633,10 @@ def test_official_openai_client():
             openai.OpenAI(base_url=url + "/v1", api_key="wrong", max_retries=0).models.list()
         with pytest.raises(openai.NotFoundError):
             cl.completions.create(model="gpt-4o", prompt="x")
+
+
+def test_body_size_limit():
+    with client(max_body_bytes=200) as c:
+        r = c.post("/v1/completions", json=comp(prompt="x " * 200))
+        assert r.status_code == 413 and r.json()["error"]["code"] == "body_too_large"
+        assert c.post("/v1/completions", json=comp()).status_code == 200

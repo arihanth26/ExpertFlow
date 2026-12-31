@@ -83,7 +83,8 @@ def build_parser() -> argparse.ArgumentParser:
     h.add_argument("--timeout", type=float, default=600.0)
     h.add_argument("--no-usage", action="store_true", help="do not request stream_options.include_usage")
     h.add_argument("--nvml-devices", default=None,
-                   help="NVML indices to sample on this host (server on the same machine), e.g. 0,1")
+                   help="sample GPUs on this host (server on the same machine): 'cuda' = the CUDA devices visible "
+                        "to this process, matched by UUID, or explicit NVML indices such as 0,1")
     _add_common(h)
     return p
 
@@ -232,8 +233,12 @@ def run_http(a, argv) -> dict:
         if a.warmup:
             H.run(a.url, a.model, _warm_items(a), a.endpoint, 1, key, a.timeout, a.temperature, a.top_p, None,
                   not a.no_usage)
-        idx = [int(x) for x in a.nvml_devices.split(",")] if a.nvml_devices else None
-        sampler = GpuSampler(idx).start() if idx is not None else None
+        if not a.nvml_devices:
+            sampler = None
+        elif a.nvml_devices == "cuda":
+            sampler = GpuSampler(None).start()       # this process's CUDA devices, matched by UUID
+        else:
+            sampler = GpuSampler([int(x) for x in a.nvml_devices.split(",")]).start()
         records, elapsed, flags = H.run(a.url, a.model, items, a.endpoint, a.concurrency, key, a.timeout,
                                         a.temperature, a.top_p, a.seed, not a.no_usage)
         unavailable = {"state": "unavailable", "reason": "not sampled (pass --nvml-devices on the server host)"}

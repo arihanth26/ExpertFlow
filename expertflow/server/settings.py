@@ -31,6 +31,7 @@ class ServerSettings:
     drain_timeout_s: float = 30.0            # graceful shutdown: wait this long for in-flight requests
     default_max_tokens: int = 256            # when the request omits max_tokens
     max_prompts_per_request: int = 64        # list prompts in /v1/completions
+    max_body_bytes: int = 8 * 1024 * 1024    # larger request bodies get 413
     retry_after_s: int = 1                   # Retry-After value on 429
     metrics_require_auth: bool = True        # /metrics behind the bearer token when api_key is set
     close_engine_on_shutdown: bool = True

@@ -219,7 +219,18 @@ def create_app(engine: EngineOrFactory, settings: Optional[ServerSettings] = Non
             raise E.model_not_found(name)
 
     async def _body(request: Request) -> Any:
-        raw = await request.body()
+        limit = settings.max_body_bytes
+        cl = request.headers.get("content-length")
+        if cl and cl.isdigit() and int(cl) > limit:
+            raise E.APIError(413, f"request body exceeds {limit} bytes", "invalid_request_error", None,
+                             "body_too_large")
+        buf = bytearray()
+        async for part in request.stream():
+            buf += part
+            if len(buf) > limit:
+                raise E.APIError(413, f"request body exceeds {limit} bytes", "invalid_request_error", None,
+                                 "body_too_large")
+        raw = bytes(buf)
         try:
             return json.loads(raw)
         except (ValueError, UnicodeDecodeError):
