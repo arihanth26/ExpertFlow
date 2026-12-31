@@ -1,7 +1,7 @@
 """ef: ExpertFlow command line. Run `python -m expertflow.cli <command> --help`.
 
 Remote commands use SSH settings from ops/remote.json (kept out of Git):
-  {"host": "login-ice.pace.gatech.edu", "user": "<you>", "root": "scratch/expertflow", "account": "coc", "qos": "coc-ice"}
+  {"host": "<login host>", "user": "<you>", "root": "scratch/expertflow", "account": "<account>", "qos": "<qos>"}
 Every remote command is logged to ops/commands.log; submissions are recorded in ops/ledger.jsonl.
 Arguments are passed as argv lists (no shell string building from user data).
 """
