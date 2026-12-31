@@ -1,12 +1,12 @@
 # ExpertFlow project status
 
-Updated 2026-12-31 11:40 US Eastern (22:10 India). Release target: v0.1.0 by 2027-01-04 23:59 India (13:29 Eastern).
+Updated 2026-12-31 12:20 US Eastern (22:50 India).
 
 ## Areas
 
 | Area | Branch | State |
 |---|---|---|
-| A. V1 sealed campaign | expertflow-v3 | Mixtral complete. Qwen final: 36 of 38 blocks, last job f2-08 running since 11:27 Eastern. |
+| A. V1 sealed campaign | expertflow-v3 | Complete. Mixtral 13/13; Qwen 38/38; sealed gate `reject_invalid` because the equivalence check failed; challenger about 8 percent slower descriptively. |
 | B. V2 dispatch, kernels, profiling | v2-dispatch (merged) | Implemented, CPU tested; 17 GPU jobs queued (A0, A1, A2, 14 x B). |
 | C. Correctness diagnostics | v2-diag (merged) | Implemented, rules predeclared; Phase 1 (CPU) and Phase 2 (GPU) queued. |
 | D. Public API, runtime, CLI, examples | v2-sdk (merged) | Implemented, CPU tested; GPU path not yet run. |

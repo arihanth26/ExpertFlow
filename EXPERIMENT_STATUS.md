@@ -1,22 +1,22 @@
 # Experiment status
 
-Updated 2026-12-31 11:20 US Eastern (21:50 India).
+Updated 2026-12-31 12:20 US Eastern (22:50 India).
 
 ## V1 (frozen; nothing here may be changed)
 
 | Run | Model | Blocks | State |
 |---|---|---|---|
 | mixtral-554eff0839c67293 | Mixtral-8x7B-Instruct-v0.1 | 13/13 | Complete |
-| qwen-779f909bdab24e00 | Qwen3-30B-A3B-Instruct-2507 | equivalence, calibration, development, freeze done; final 24/38 | Sealed evaluation running |
+| qwen-779f909bdab24e00 | Qwen3-30B-A3B-Instruct-2507 | all blocks; final 38/38 | Complete: gate `reject_invalid` (equivalence check failed) |
 
 | Job | Name | GPUs | Limit | State |
 |---|---|---|---|---|
 | 8144286 | ef-q-f2-05 | 8 MIG slices | 50 min | Completed 10:45 Eastern (21:15 India), 20 min |
 | 8144288 | ef-q-f2-06 | 8 MIG slices | 50 min | Completed 11:06 Eastern (21:36 India), 21 min |
-| 8144290 | ef-q-f2-07 | 8 MIG slices | 50 min | Running since 11:06 Eastern (21:36 India) |
-| 8144293 | ef-q-f2-08 | 8 MIG slices | 50 min | Pending (Resources) |
+| 8144290 | ef-q-f2-07 | 8 MIG slices | 50 min | Completed 11:27 Eastern (21:57 India), 21 min |
+| 8144293 | ef-q-f2-08 | 8 MIG slices | 50 min | Completed 11:49 Eastern (22:19 India), 22 min |
 
-Qwen final blocks: 31 of 38 done at 11:12 Eastern.
+Qwen final blocks: 38 of 38 done at 11:49 Eastern. V1 is complete; no V1 jobs remain.
 
 Start times for pending jobs depend on Blackwell slices being freed; the scheduler gives no estimate.
 
