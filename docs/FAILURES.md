@@ -39,3 +39,11 @@ Every defect that affected a run, a result file or a published artifact, with it
 - 16-hour jobs exceeded the QOS cap of 960 GPU-minutes per job and could never start; replanned as short shards.
 - run.sbatch counted every GPU on a shared node; MIG slices needed one UUID per rank and the NCCL multi-rank flag.
 - One Blackwell card had an uncorrectable ECC error; its node is excluded.
+
+## Data preparation
+
+- HellaSwag record ids were built from the upstream `ind` field, which is not unique: the final split holds 8035 rows
+  but 7685 distinct ids. The scorer collects results in a mapping keyed by id, so each duplicated id is scored once.
+  V1 HellaSwag final results therefore cover 7685 items rather than 8035. Both arms of every comparison see the same
+  7685 ids, so the paired comparison is unaffected; the absolute accuracy is over that subset. The V1 prepared data is
+  frozen and is not regenerated. From V2 on, ids include the row index and preparation fails on any duplicate id.

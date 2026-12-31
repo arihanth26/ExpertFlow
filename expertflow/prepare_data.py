@@ -83,14 +83,20 @@ def main(root="."):
     q["mmlu_fewshot"] = [dict(subject=r["subject"], question=r["question"], choices=r["choices"], answer=int(r["answer"])) for r in rows["mmlu_dev"]]
     q["gsm8k"] = [dict(rid=f"gsm8k-test-{i}", question=r["question"], answer=r["answer"]) for i, r in enumerate(rows["gsm8k_test"])]
     q["gsm8k_fewshot"] = [dict(question=r["question"], answer=r["answer"]) for r in rows["gsm8k_train"][:8]]
-    q["hellaswag"] = [dict(rid=f"hs-{r['ind']}", ctx=r["ctx"], endings=r["endings"], label=int(r["label"]), activity=r["activity_label"])
-                      for r in rows["hellaswag_val"]]
+    # The upstream "ind" field is not unique within the validation split (10042 rows, 9609 distinct ind),
+    # so the row index is part of the id. V1 data used hs-<ind> and scored 7685 of 8035 final rows; see docs/FAILURES.md.
+    q["hellaswag"] = [dict(rid=f"hs-{r['ind']}-{i}", ctx=r["ctx"], endings=r["endings"], label=int(r["label"]), activity=r["activity_label"])
+                      for i, r in enumerate(rows["hellaswag_val"])]
     q["wikitext2"] = [dict(text="".join(r["text"] for r in rows["wikitext2_test"]))]
     q["humaneval"] = [dict(rid=r["task_id"], prompt=r["prompt"]) for r in rows["humaneval"]]
     for name, recs in q.items():
         for r in recs:
             if "rid" in r:
                 r["split"] = quality_split(r["rid"])
+    for fn_, recs_ in {"prompts": prompts, **q}.items():
+        ids_ = [r["rid"] for r in recs_ if "rid" in r]
+        if len(ids_) != len(set(ids_)):
+            raise SystemExit(f"duplicate record ids in {fn_}: {len(ids_) - len(set(ids_))} duplicates")
     files = {"prompts.jsonl": prompts, **{f"quality_{k}.jsonl": v for k, v in q.items()}}
     for fn, recs in files.items():
         p = out / fn
