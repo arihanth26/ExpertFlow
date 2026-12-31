@@ -1,0 +1,32 @@
+{
+ "mixtral-554eff0839c67293": {
+  "blocks": 13,
+  "ok": 13,
+  "sets": 10,
+  "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition MIG 2g.48gb",
+  "model": {
+   "repo": "mistralai/Mixtral-8x7B-Instruct-v0.1",
+   "revision": "602298b38fe3",
+   "experts": 8,
+   "top_k": 2
+  },
+  "correct": true,
+  "quality_ok": false,
+  "gate": null
+ },
+ "qwen-779f909bdab24e00": {
+  "blocks": 72,
+  "ok": 72,
+  "sets": 64,
+  "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition MIG 2g.48gb",
+  "model": {
+   "repo": "Qwen/Qwen3-30B-A3B-Instruct-2507",
+   "revision": "0d7cf23991f4",
+   "experts": 128,
+   "top_k": 8
+  },
+  "correct": false,
+  "quality_ok": false,
+  "gate": null
+ }
+}

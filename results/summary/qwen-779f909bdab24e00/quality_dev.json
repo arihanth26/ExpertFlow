@@ -1,0 +1,107 @@
+{
+ "per_arm": {
+  "q-base": {
+   "mmlu": {
+    "mean": 0.835,
+    "n": 400
+   },
+   "hellaswag": {
+    "mean": 0.4975,
+    "n": 400
+   },
+   "wikitext2": {
+    "ppl": 7.657659656098405,
+    "tokens": 49104,
+    "nll": 99961.32751464844
+   },
+   "gsm8k": {
+    "mean": 0.9166666666666666,
+    "n": 96
+   }
+  },
+  "q-sel": {
+   "mmlu": {
+    "mean": 0.8325,
+    "n": 400
+   },
+   "hellaswag": {
+    "mean": 0.4975,
+    "n": 400
+   },
+   "wikitext2": {
+    "ppl": 7.656104619470708,
+    "tokens": 49104,
+    "nll": 99951.35498046875
+   },
+   "gsm8k": {
+    "mean": 0.9270833333333334,
+    "n": 96
+   }
+  }
+ },
+ "paired": {
+  "mmlu_acc_pp": {
+   "n": 400,
+   "base": 83.5,
+   "cand": 83.25,
+   "diff_pp": -0.25,
+   "ci": [
+    -0.75,
+    0.0
+   ],
+   "discordant": 1
+  },
+  "hellaswag_acc_pp": {
+   "n": 400,
+   "base": 49.75,
+   "cand": 49.75,
+   "diff_pp": 0.0,
+   "ci": [
+    -0.75,
+    0.75
+   ],
+   "discordant": 2
+  },
+  "hellaswag_accnorm_pp": {
+   "n": 400,
+   "base": 67.25,
+   "cand": 66.25,
+   "diff_pp": -1.0,
+   "ci": [
+    -2.0,
+    -0.25
+   ],
+   "discordant": 4
+  },
+  "gsm8k_em_pp": {
+   "n": 96,
+   "base": 91.66666666666666,
+   "cand": 92.70833333333334,
+   "diff_pp": 1.0416666666666667,
+   "ci": [
+    0.0,
+    3.125
+   ],
+   "discordant": 1
+  },
+  "wikitext2_ppl_rel": {
+   "base": 7.657659656098405,
+   "cand": 7.656104619470708,
+   "rel": -0.00020306943603309868,
+   "tokens": 49104
+  }
+ },
+ "margins": {
+  "mmlu_acc_pp": -1.0,
+  "hellaswag_acc_pp": -1.0,
+  "gsm8k_em_pp": -2.0,
+  "wikitext2_ppl_rel": 0.01
+ },
+ "verdict": {
+  "mmlu_acc_pp": "noninferior",
+  "hellaswag_acc_pp": "noninferior",
+  "gsm8k_em_pp": "noninferior",
+  "wikitext2_ppl_rel": "noninferior",
+  "humaneval_pass1": "unavailable: code execution requires an authorized sandbox"
+ }
+}

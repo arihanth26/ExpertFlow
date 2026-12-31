@@ -62,7 +62,7 @@ def set_rows(blocks, scope):
                              energy_j=_g(s, "energy", "joules"), j_per_tok=_g(s, "energy", "j_per_out_tok"), gpu_hours=s["gpu_hours"],
                              gpu_h_per_m_out=s["gpu_h_per_m_out"], moves=_g(s, "controller", "moves"), migr_bytes=_g(s, "controller", "bytes"),
                              plan_ms_mean=_g(s, "controller", "plan_ms", "mean"), workload_hash=d["result"]["workload_hash"],
-                             rate_req_s=d["result"].get("rate_req_s"), gpu=d.get("gpu"), host=d.get("host"), code_hash=d.get("code_hash"),
+                             rate_req_s=d["result"].get("rate_req_s"), gpu=d.get("gpu"), host=anon_host(d.get("host")), code_hash=d.get("code_hash"),
                              evidence=f"blocks/{bid}.json"))
     return rows
 
@@ -81,6 +81,12 @@ def metric_rows(rows, model_rev, baseline_of):
                             status="measured" if val is not None else "unavailable", reason="" if val is not None else "not captured",
                             evidence_path=r["evidence"]))
     return out
+
+
+def anon_host(h):
+    """Stable anonymous node label: keeps same-node grouping, drops cluster host names from public tables."""
+    import hashlib
+    return None if not h else "node-" + hashlib.sha256(h.encode()).hexdigest()[:6]
 
 
 def poisson_upper(k: int, conf: float = 0.95) -> float:

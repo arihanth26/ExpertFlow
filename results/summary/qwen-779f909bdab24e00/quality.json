@@ -1,0 +1,59 @@
+{
+ "per_arm": {
+  "baseline": {
+   "hellaswag": {
+    "mean": 0.6066363044892648,
+    "n": 7685
+   }
+  },
+  "candidate": {
+   "hellaswag": {
+    "mean": 0.6061158100195185,
+    "n": 7685
+   }
+  }
+ },
+ "paired": {
+  "hellaswag_acc_pp": {
+   "n": 7685,
+   "base": 60.663630448926476,
+   "cand": 60.611581001951855,
+   "diff_pp": -0.05204944697462589,
+   "ci": [
+    -0.247234873129473,
+    0.14313597918022122
+   ],
+   "discordant": 60
+  },
+  "hellaswag_accnorm_pp": {
+   "n": 7685,
+   "base": 80.87182823682498,
+   "cand": 80.83279115159402,
+   "diff_pp": -0.03903708523096942,
+   "ci": [
+    -0.247234873129473,
+    0.16916070266753416
+   ],
+   "discordant": 65
+  }
+ },
+ "margins": {
+  "mmlu_acc_pp": -1.0,
+  "hellaswag_acc_pp": -1.0,
+  "gsm8k_em_pp": -2.0,
+  "wikitext2_ppl_rel": 0.01
+ },
+ "verdict": {
+  "hellaswag_acc_pp": "noninferior",
+  "humaneval_pass1": "unavailable: code execution requires an authorized sandbox"
+ },
+ "blocks": [
+  "w5-quality-final-hellaswag"
+ ],
+ "missing_tasks": [
+  "mmlu",
+  "gsm8k",
+  "wikitext2"
+ ],
+ "complete": false
+}

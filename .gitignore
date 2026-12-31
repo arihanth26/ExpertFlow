@@ -12,3 +12,6 @@ site/node_modules/
 site/dist/
 .pytest_cache/
 .hypothesis/
+ops/ledger.jsonl
+ops/campaign.json
+ops/STATUS-JOBS.md

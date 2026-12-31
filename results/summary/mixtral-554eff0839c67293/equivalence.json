@@ -1,0 +1,133 @@
+{
+ "n_seqs": 4,
+ "seq_len": 256,
+ "agreement": {
+  "noise_floor_primary_batch1_vs_batched": {
+   "n": 380,
+   "kl_mean": 0.031173119321465492,
+   "kl_max": 6.397639274597168,
+   "cos_min": 0.6656705737113953,
+   "cos_mean": 0.9957484006881714,
+   "max_abs": 19.625,
+   "top1_agree": 0.9684210419654846,
+   "top1_disagree_nontie": 9,
+   "near_ties": 5
+  },
+  "hash_vs_ep_primary": {
+   "n": 380,
+   "kl_mean": 0.03307678550481796,
+   "kl_max": 8.12316608428955,
+   "cos_min": 0.8402445316314697,
+   "cos_mean": 0.9967508316040039,
+   "max_abs": 14.59375,
+   "top1_agree": 0.9789473414421082,
+   "top1_disagree_nontie": 7,
+   "near_ties": 5
+  },
+  "round_robin_vs_ep_primary": {
+   "n": 380,
+   "kl_mean": 0.009912184439599514,
+   "kl_max": 0.49121540784835815,
+   "cos_min": 0.932740330696106,
+   "cos_mean": 0.9972582459449768,
+   "max_abs": 12.25,
+   "top1_agree": 0.9815789461135864,
+   "top1_disagree_nontie": 5,
+   "near_ties": 5
+  },
+  "waterfill_vs_ep_primary": {
+   "n": 380,
+   "kl_mean": 0.007122236769646406,
+   "kl_max": 0.23162314295768738,
+   "cos_min": 0.9342132210731506,
+   "cos_mean": 0.9976306557655334,
+   "max_abs": 23.015625,
+   "top1_agree": 0.9868420958518982,
+   "top1_disagree_nontie": 4,
+   "near_ties": 5
+  },
+  "greedy_vs_ep_primary": {
+   "n": 380,
+   "kl_mean": 0.010819374583661556,
+   "kl_max": 0.552028238773346,
+   "cos_min": 0.8991652131080627,
+   "cos_mean": 0.9979604482650757,
+   "max_abs": 9.125,
+   "top1_agree": 0.9868420958518982,
+   "top1_disagree_nontie": 4,
+   "near_ties": 5
+  }
+ },
+ "generation": {
+  "primary": {
+   "exact_sequences": 8,
+   "n": 8,
+   "token_agreement": 1.0
+  },
+  "hash": {
+   "exact_sequences": 6,
+   "n": 8,
+   "token_agreement": 0.927734375
+  },
+  "round_robin": {
+   "exact_sequences": 5,
+   "n": 8,
+   "token_agreement": 0.734375
+  },
+  "waterfill": {
+   "exact_sequences": 5,
+   "n": 8,
+   "token_agreement": 0.728515625
+  },
+  "greedy": {
+   "exact_sequences": 7,
+   "n": 8,
+   "token_agreement": 0.90625
+  }
+ },
+ "demo_text": {
+  "R1": "The sky appears blue because of a process called Rayleigh scattering. As sunlight reaches Earth's atmosphere, it is made up of different colors, which are represented in the light spectrum as ROYGBIV (Red, Orange, Yellow, Green, Blue, Indigo, Violet). Each of these colors has",
+  "R2": "Sure, here is a simple Python function that removes duplicate names from a list using a set:\n\n```python\ndef remove_duplicate_names(names):\n    return list(set(names))\n```\n\nThis function works by converting the input list of names into a set",
+  "R3": "To find the average speed of the train, we can use the formula:\n\nAverage Speed = Total Distance / Total Time\n\nWe are given that the train travels 120 km in two hours. So,\n\nAverage Speed = 120 km / 2 hours\n                ",
+  "R4": "\"See you tomorrow\" translates to \"Nos vemos ma\u00f1ana\" in Spanish. This is a common phrase used when saying goodbye to someone and you plan to meet again the next day.Brian contextual translation: If you were speaking to a group of people, you might say \"H"
+ },
+ "verdict": {
+  "correct": true,
+  "reason": "within noise floor",
+  "floor": {
+   "flips": 9,
+   "kl_mean": 0.031173119321465492,
+   "n": 380
+  },
+  "checks": {
+   "hash_vs_ep_primary": {
+    "flips": 7,
+    "flip_bound": 17.08,
+    "kl_mean": 0.03307678550481796,
+    "kl_bound": 0.062346238642930984,
+    "ok": true
+   },
+   "round_robin_vs_ep_primary": {
+    "flips": 5,
+    "flip_bound": 17.08,
+    "kl_mean": 0.009912184439599514,
+    "kl_bound": 0.062346238642930984,
+    "ok": true
+   },
+   "waterfill_vs_ep_primary": {
+    "flips": 4,
+    "flip_bound": 17.08,
+    "kl_mean": 0.007122236769646406,
+    "kl_bound": 0.062346238642930984,
+    "ok": true
+   },
+   "greedy_vs_ep_primary": {
+    "flips": 4,
+    "flip_bound": 17.08,
+    "kl_mean": 0.010819374583661556,
+    "kl_bound": 0.062346238642930984,
+    "ok": true
+   }
+  }
+ }
+}

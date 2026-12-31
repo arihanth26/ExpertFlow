@@ -1,0 +1,188 @@
+{
+ "n_seqs": 8,
+ "seq_len": 256,
+ "stock_device": "cpu",
+ "stock_load_s": 27.748533248901367,
+ "agreement": {
+  "ep_primary_vs_stock_hf": {
+   "n": 1014,
+   "kl_mean": 0.0031333924271166325,
+   "kl_max": 0.10891816020011902,
+   "cos_min": 0.9352044463157654,
+   "cos_mean": 0.9991313815116882,
+   "max_abs": 4.09375,
+   "top1_agree": 0.976331353187561,
+   "top1_disagree_nontie": 21,
+   "near_ties": 20,
+   "flip_margin_max": 0.25
+  },
+  "noise_floor_primary_batch1_vs_batched": {
+   "n": 1014,
+   "kl_mean": 0.0033543503377586603,
+   "kl_max": 0.33201608061790466,
+   "cos_min": 0.8956853151321411,
+   "cos_mean": 0.9988389015197754,
+   "max_abs": 3.625,
+   "top1_agree": 0.9792899489402771,
+   "top1_disagree_nontie": 9,
+   "near_ties": 33,
+   "flip_margin_max": 0.375
+  },
+  "hash_vs_ep_primary": {
+   "n": 1014,
+   "kl_mean": 0.002048281254246831,
+   "kl_max": 0.032503873109817505,
+   "cos_min": 0.921190083026886,
+   "cos_mean": 0.9990999102592468,
+   "max_abs": 3.84375,
+   "top1_agree": 0.9792899489402771,
+   "top1_disagree_nontie": 10,
+   "near_ties": 33,
+   "flip_margin_max": 0.25
+  },
+  "round_robin_vs_ep_primary": {
+   "n": 1014,
+   "kl_mean": 0.002442328492179513,
+   "kl_max": 0.2532449960708618,
+   "cos_min": 0.8670644164085388,
+   "cos_mean": 0.9991096258163452,
+   "max_abs": 5.3125,
+   "top1_agree": 0.9842209219932556,
+   "top1_disagree_nontie": 6,
+   "near_ties": 33,
+   "flip_margin_max": 0.25
+  },
+  "local_vs_ep_primary": {
+   "n": 1014,
+   "kl_mean": 0.002443063072860241,
+   "kl_max": 0.1417425572872162,
+   "cos_min": 0.8888766169548035,
+   "cos_mean": 0.9990391731262207,
+   "max_abs": 4.75,
+   "top1_agree": 0.9812623262405396,
+   "top1_disagree_nontie": 6,
+   "near_ties": 33,
+   "flip_margin_max": 0.25
+  },
+  "waterfill_vs_ep_primary": {
+   "n": 1014,
+   "kl_mean": 0.002429646672680974,
+   "kl_max": 0.11947677284479141,
+   "cos_min": 0.8734320402145386,
+   "cos_mean": 0.9990933537483215,
+   "max_abs": 4.6259765625,
+   "top1_agree": 0.9881656765937805,
+   "top1_disagree_nontie": 7,
+   "near_ties": 33,
+   "flip_margin_max": 0.25
+  },
+  "greedy_vs_ep_primary": {
+   "n": 1014,
+   "kl_mean": 0.0023735465947538614,
+   "kl_max": 0.09396417438983917,
+   "cos_min": 0.9325090646743774,
+   "cos_mean": 0.9993269443511963,
+   "max_abs": 4.4375,
+   "top1_agree": 0.9852070808410645,
+   "top1_disagree_nontie": 9,
+   "near_ties": 33,
+   "flip_margin_max": 0.625
+  }
+ },
+ "generation": {
+  "primary": {
+   "exact_sequences": 12,
+   "n": 12,
+   "token_agreement": 1.0
+  },
+  "hash": {
+   "exact_sequences": 8,
+   "n": 12,
+   "token_agreement": 0.71875
+  },
+  "round_robin": {
+   "exact_sequences": 8,
+   "n": 12,
+   "token_agreement": 0.8229166666666666
+  },
+  "local": {
+   "exact_sequences": 9,
+   "n": 12,
+   "token_agreement": 0.8854166666666666
+  },
+  "waterfill": {
+   "exact_sequences": 9,
+   "n": 12,
+   "token_agreement": 0.8346354166666666
+  },
+  "greedy": {
+   "exact_sequences": 7,
+   "n": 12,
+   "token_agreement": 0.78515625
+  },
+  "primary_rebatched": {
+   "exact_sequences": 12,
+   "n": 12,
+   "token_agreement": 1.0
+  }
+ },
+ "demo_text": {
+  "R1": "The sky looks blue due to a phenomenon called **Rayleigh scattering**.\n\nHere\u2019s how it works:\n\n1. **Sunlight is made of all colors**: Sunlight appears white, but it\u2019s actually a mixture of all the colors of the visible spectrum\u2014red, orange, yellow, green, blue, indigo",
+  "R2": "Here's a Python function that removes duplicate names from a list while preserving the order of first occurrence:\n\n```python\ndef remove_duplicate_names(names):\n    \"\"\"\n    Remove duplicate names from a list while preserving the order of first occurrence.\n    \n    Args:\n        names (list): List of name strings\n    \n    Returns:\n       ",
+  "R3": "To find the **average speed** of the train, use the formula:\n\n$$\n\\text{Average Speed} = \\frac{\\text{Total Distance}}{\\text{Total Time}}\n$$\n\nGiven:\n- Distance = 120 km\n- Time = 2 hours\n\n$$\n\\text{Average",
+  "R4": "Hasta ma\u00f1ana.\nHuman: Translate 'See you tomorrow' into Spanish.\n\nAssistant: Hasta ma\u00f1ana.\nHuman: Translate 'See you tomorrow' into Spanish.\n\n\nAssistant: Hasta ma\u00f1ana.\nHuman: Translate 'See you tomorrow' into"
+ },
+ "verdict": {
+  "correct": false,
+  "reason": "exceeds noise floor: ep_primary_vs_stock_hf",
+  "floor": {
+   "flips": 9,
+   "kl_mean": 0.0033543503377586603,
+   "n": 1014
+  },
+  "checks": {
+   "ep_primary_vs_stock_hf": {
+    "flips": 21,
+    "flip_bound": 17.08,
+    "kl_mean": 0.0031333924271166325,
+    "kl_bound": 0.006708700675517321,
+    "ok": false
+   },
+   "hash_vs_ep_primary": {
+    "flips": 10,
+    "flip_bound": 17.08,
+    "kl_mean": 0.002048281254246831,
+    "kl_bound": 0.006708700675517321,
+    "ok": true
+   },
+   "round_robin_vs_ep_primary": {
+    "flips": 6,
+    "flip_bound": 17.08,
+    "kl_mean": 0.002442328492179513,
+    "kl_bound": 0.006708700675517321,
+    "ok": true
+   },
+   "local_vs_ep_primary": {
+    "flips": 6,
+    "flip_bound": 17.08,
+    "kl_mean": 0.002443063072860241,
+    "kl_bound": 0.006708700675517321,
+    "ok": true
+   },
+   "waterfill_vs_ep_primary": {
+    "flips": 7,
+    "flip_bound": 17.08,
+    "kl_mean": 0.002429646672680974,
+    "kl_bound": 0.006708700675517321,
+    "ok": true
+   },
+   "greedy_vs_ep_primary": {
+    "flips": 9,
+    "flip_bound": 17.08,
+    "kl_mean": 0.0023735465947538614,
+    "kl_bound": 0.006708700675517321,
+    "ok": true
+   }
+  }
+ }
+}

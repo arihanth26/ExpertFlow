@@ -1,0 +1,14 @@
+{
+ "stdout": "",
+ "stderr": "Traceback (most recent call last):\n  File \"/Users/ari/Downloads/ExpertFlow/product/lab/gate.py\", line 41, in <module>\n    with open(sys.argv[1]) as f: print(json.dumps(gate(list(csv.DictReader(f))),indent=2))\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/ari/Downloads/ExpertFlow/product/lab/gate.py\", line 13, in gate\n    raise ValueError('Flags must be 0 or 1')\nValueError: Flags must be 0 or 1\n",
+ "returncode": 1,
+ "n_pairs": 6,
+ "dropped_for_balance": 9,
+ "classes": {
+  "fixed": 10,
+  "shift": 3,
+  "stable": 2
+ },
+ "correct": false,
+ "quality_ok": false
+}

@@ -1,6 +1,6 @@
 # ExpertFlow project status
 
-Updated 2026-12-31 01:30 US Eastern (12:00 India).
+Updated 2026-12-31 10:30 US Eastern (21:00 India).
 
 ## Where things stand
 
@@ -8,8 +8,8 @@ Updated 2026-12-31 01:30 US Eastern (12:00 India).
 |---|---|
 | Engine, dispatch, placement, controller, runner, CLI | Built. Local unit, distributed (gloo) and model-equivalence tests pass. |
 | Full pipeline smoke on the cluster software stack | Passed on PACE ice-cpu (job 8135465, torch 2.14, 2 ranks, every block type). |
-| GPU experiments | Running. Qwen equivalence and Mixtral equivalence started; everything else is queued with dependencies. |
-| Results, gate, freeze | Not yet: no GPU block has finished. |
+| GPU experiments | Qwen equivalence, calibration and development complete; Mixtral complete; Qwen sealed evaluation in progress. |
+| Results, gate, freeze | Freeze done: nothing qualified, policy static; diagnostic challenger round robin. Interim summaries in results/summary. |
 | Site, README, docs | Not started beyond the plan. |
 
 ## Hardware actually used
