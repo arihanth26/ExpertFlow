@@ -39,6 +39,7 @@ copy their code.
 | nvidia-ml-py (extras `bench`, `gpu`) | GPU power and memory telemetry | BSD-3-Clause |
 | Triton (extra `gpu`) | GPU kernels | MIT |
 | pyarrow, matplotlib (extras `research`, `dev`) | dataset preparation, figures | Apache-2.0, matplotlib license (PSF-based) |
+| vLLM (optional, not declared) | if importable, its EPLB policy is used for the `eplb` placement comparison; otherwise an own reimplementation runs | Apache-2.0 |
 
 License names are given for convenience; the license shipped with each package is authoritative.
 
