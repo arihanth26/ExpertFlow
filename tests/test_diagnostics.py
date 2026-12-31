@@ -40,7 +40,6 @@ def test_tensor_metrics_known():
 
 
 def test_router_metrics_known():
-    E = 6
     r_logits = torch.tensor([[5.0, 4.0, 1.0, 0.0, 0.0, 0.0], [0.0, 0.0, 3.0, 2.0, 1.9995, 0.0]])
     r_ids = torch.tensor([[0, 1], [2, 3]])
     r_w = torch.tensor([[0.7, 0.3], [0.6, 0.4]])
