@@ -165,8 +165,9 @@ for scheduler limits and MIG setup.
 
 ## Website
 
-The project website is built from the committed result summaries and deployed to GitHub Pages by
-`.github/workflows/pages.yml` on pushes to `main`. To build and check it locally (no GPU, no model):
+The project website is built from the committed result summaries. `.github/workflows/pages.yml` deploys it to
+GitHub Pages when run manually from the Actions tab (it is not yet published). To build and check it locally
+(no GPU, no model):
 
 ```bash
 pip install -e ".[dev]" matplotlib

@@ -2,9 +2,8 @@ name: Deploy website
 
 # Builds site/dist from the committed result summaries and publishes it to GitHub Pages.
 # Pages must be set to "GitHub Actions" as its source in the repository settings.
+# Manual only until publication of the website is approved: run it from the Actions tab.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
