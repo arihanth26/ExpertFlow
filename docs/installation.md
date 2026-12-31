@@ -49,7 +49,9 @@ Check the installation:
 
 ```bash
 expertflow version
-ef --help
+ef --help                  # research campaign CLI
+expertflow-server --help   # same as `expertflow serve` (server extra)
+expertflow-bench --help    # same as `expertflow benchmark`
 python -c "import expertflow.api_types as t; print(t.SAFE_DEFAULT_DISPATCH)"
 ```
 
@@ -57,8 +59,8 @@ python -c "import expertflow.api_types as t; print(t.SAFE_DEFAULT_DISPATCH)"
 
 | Extra | Contents | Use it for |
 |---|---|---|
-| `server` | fastapi, uvicorn, sse-starlette, prometheus_client | `expertflow serve` ([server docs](server.md)) |
-| `bench` | prometheus_client, nvidia-ml-py | benchmarks with GPU telemetry ([benchmarking](benchmarking.md)) |
+| `server` | fastapi, uvicorn, pydantic, prometheus_client, httpx | `expertflow serve` ([server docs](server.md)) |
+| `bench` | httpx, prometheus_client, nvidia-ml-py | benchmarks, including the HTTP load mode and GPU telemetry ([benchmarking](benchmarking.md)) |
 | `gpu` | nvidia-ml-py, triton | GPU kernels and NVML power and memory sampling |
 | `research` | pyarrow, matplotlib | `ef prepare` (parquet datasets) and figures |
 | `dev` | pytest, hypothesis, ruff, mypy, build, httpx, openai, pyarrow, matplotlib | development and CI |

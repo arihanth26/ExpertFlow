@@ -34,7 +34,8 @@ copy their code.
 | NumPy (`numpy`) | reference implementations, statistics | BSD-3-Clause |
 | safetensors | lazy checkpoint reading | Apache-2.0 |
 | huggingface_hub | pinned model and dataset downloads | Apache-2.0 |
-| FastAPI, Uvicorn, sse-starlette (extra `server`) | HTTP server | MIT, BSD-3-Clause, BSD-3-Clause |
+| FastAPI, Uvicorn, Pydantic (extra `server`) | HTTP server | MIT, BSD-3-Clause, MIT |
+| HTTPX (extras `server`, `bench`, `dev`) | HTTP client for benchmarks and tests | BSD-3-Clause |
 | prometheus_client (extras `server`, `bench`) | metrics endpoint | Apache-2.0 |
 | nvidia-ml-py (extras `bench`, `gpu`) | GPU power and memory telemetry | BSD-3-Clause |
 | Triton (extra `gpu`) | GPU kernels | MIT |

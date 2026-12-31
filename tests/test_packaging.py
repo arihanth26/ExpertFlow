@@ -80,7 +80,9 @@ def test_wheel_contents(dist):
     assert "Requires-Python: >=3.10" in meta
     assert "License-Expression: Apache-2.0" in meta
     eps = zipfile.ZipFile(whl).read(f"expertflow-{_version()}.dist-info/entry_points.txt").decode()
-    assert "expertflow = expertflow.public_cli:main" in eps and "ef = expertflow.cli:main" in eps
+    for ep in ("expertflow = expertflow.public_cli:main", "ef = expertflow.cli:main",
+               "expertflow-server = expertflow.server.serve:main", "expertflow-bench = expertflow.bench.cli:main"):
+        assert ep in eps, ep
 
 
 def test_sdist_contents(dist):
