@@ -24,9 +24,12 @@ Legend: `[x]` done and verified, `[ ]` open, `[~]` partly done (see note).
 
 ## 3. Code and tests
 
-- [ ] All workstream branches merged into the release branch without conflicts
-- [ ] `ruff check .` passes
-- [ ] `mypy` passes on `expertflow/api_types.py` and the public modules
+- [~] All workstream branches merged into the release branch without conflicts (a trial octopus merge of
+      expertflow-v3, v2-sdk, v2-server, v2-diag, v2-dispatch and v2-oss on 2026-12-31 had no conflicts; 151 CPU tests passed)
+- [~] `ruff check .` passes (passes on v2-oss; the trial merge had 7 unused-import or unused-variable errors in new
+      modules: api.py, diagnostics/phase1.py, v2/core.py, tests/test_api.py, tests/test_diagnostics.py)
+- [~] `mypy` passes on `expertflow/api_types.py` (yes) and the public modules (no: 35 Optional-narrowing errors in
+      api.py and server/ in the trial merge; the CI step is advisory until fixed)
 - [ ] `python -m pytest -m "not gpu"` passes on Python 3.10, 3.11 and 3.12 (CI)
 - [ ] `tests/test_dist.py` (gloo, 1, 2, 4 ranks) passes
 - [ ] GPU tests pass on the tested hardware, or are reported as not run
@@ -35,7 +38,7 @@ Legend: `[x]` done and verified, `[ ]` open, `[~]` partly done (see note).
 ## 4. Packaging
 
 - [ ] Version in `expertflow/_version.py` set to `0.1.0` (currently `0.1.0rc1`)
-- [ ] `python -m build` produces a wheel and sdist; `tests/test_packaging.py` passes
+- [x] `python -m build` produces a wheel and sdist; `tests/test_packaging.py` passes (PACE CPU, Python 3.11)
 - [ ] Fresh virtual environment: `pip install dist/*.whl`, `expertflow version`, `ef --help`
 - [ ] Clean clone install: `pip install -e ".[dev]"` and the CPU quick start in `README.md` work as written
 - [ ] Container recipe builds on a machine with Docker (not verified by the release engineer, who had no Docker host)
