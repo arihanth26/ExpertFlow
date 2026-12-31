@@ -74,7 +74,7 @@ class Runner:
         if torch.cuda.is_available():
             torch.cuda.set_device(self.local)
             self.device = torch.device("cuda", self.local)
-            dist.init_process_group("nccl", device_id=self.device, timeout=timedelta(minutes=45))
+            dist.init_process_group("nccl", device_id=self.device, timeout=timedelta(minutes=int(os.environ.get("EF_NCCL_TIMEOUT_MIN", "20"))))
         else:  # local CPU smoke tests
             self.device = torch.device("cpu")
             dist.init_process_group("gloo", timeout=timedelta(minutes=10))
@@ -692,6 +692,8 @@ def main():
     ap.add_argument("--data-dir", required=True)
     ap.add_argument("--deadline", type=float, required=True, help="epoch seconds when the allocation ends")
     a = ap.parse_args()
+    import faulthandler
+    faulthandler.register(signal.SIGUSR2, file=open(Path(a.run_dir) / f"stacks-{os.environ.get('RANK', '0')}.txt", "a"), all_threads=True)
     signal.signal(signal.SIGUSR1, _on_usr1)
     signal.signal(signal.SIGTERM, _on_usr1)
     plan = json.loads(Path(a.plan).read_text())

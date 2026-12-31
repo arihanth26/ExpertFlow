@@ -24,6 +24,9 @@ import torch.nn.functional as F
 from .dispatch import TorchDispatcher
 from .placement import Placement, slot_moves
 
+import os
+DEBUG_SYNC = os.environ.get("EF_DEBUG_SYNC") == "1"
+
 PHASES = ("router", "info", "decide", "pack", "a2a_counts", "a2a_dispatch", "compute", "a2a_combine", "combine")
 
 
@@ -142,6 +145,14 @@ class EPMoE(nn.Module):
         topw, topi = self.route(x)
         tm.mark("router")
         ids = topi.reshape(-1)
+        if DEBUG_SYNC and R > 1:
+            self._calls = getattr(self, "_calls", 0) + 1
+            chk = torch.tensor([self.layer, ctx.step, self._calls], device=x.device, dtype=torch.long)
+            lo, hi = chk.clone(), chk.clone()
+            dist.all_reduce(lo, op=dist.ReduceOp.MIN, group=ctx.group)
+            dist.all_reduce(hi, op=dist.ReduceOp.MAX, group=ctx.group)
+            if not torch.equal(lo, hi):
+                raise RuntimeError(f"collective misalignment rank={ctx.rank} layer/step/calls={chk.tolist()} min={lo.tolist()} max={hi.tolist()}")
         if self.count_acc is not None:
             self.count_acc += torch.bincount(ids, minlength=self.E)
         C = None

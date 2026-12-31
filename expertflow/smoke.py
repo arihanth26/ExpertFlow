@@ -80,7 +80,7 @@ def run(root="smoke", world=2, data_dir="data/prepared"):
     cmd = [sys.executable, "-m", "torch.distributed.run", f"--nproc_per_node={world}", "--master_port=29601", "-m", "expertflow.runner",
            "--plan", str(run_dir / "plan.json"), "--run-dir", str(run_dir), "--model-path", str(ck), "--data-dir", str(Path(data_dir).resolve()),
            "--deadline", str(time.time() + 3600)]
-    env = dict(os.environ, OMP_NUM_THREADS="1")
+    env = dict(os.environ, OMP_NUM_THREADS="1", EF_DEBUG_SYNC=os.environ.get("EF_DEBUG_SYNC", "1"))
     r = subprocess.run(cmd, env=env)
     prog = json.loads((run_dir / "progress.json").read_text())
     failed = [p.name for p in (run_dir / "blocks").glob("*.failed.*")]

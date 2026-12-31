@@ -40,6 +40,28 @@
    "est_s": 600
   },
   {
+   "id": "w2-demo",
+   "type": "demo",
+   "out_len": 40,
+   "est_s": 600,
+   "arms": [
+    {
+     "name": "demo-baseline",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "hash"
+    },
+    {
+     "name": "demo-replica",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    }
+   ]
+  },
+  {
    "id": "w3-D-16-fixed-1",
    "type": "set",
    "scenario": "fixed",
