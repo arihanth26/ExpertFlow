@@ -1,0 +1,39 @@
+{
+ "model": {
+  "repo": "Qwen/Qwen3-30B-A3B-Instruct-2507",
+  "revision": "0d7cf23991f4",
+  "experts": 128,
+  "top_k": 8
+ },
+ "world": 8,
+ "extra": 16,
+ "max_batch": 16,
+ "margin_s": 900,
+ "est_factor": 1.5,
+ "blocks": [
+  {
+   "id": "w2-demo",
+   "type": "demo",
+   "out_len": 40,
+   "est_s": 600,
+   "arms": [
+    {
+     "name": "demo-baseline",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "hash"
+    },
+    {
+     "name": "demo-replica",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    }
+   ]
+  }
+ ],
+ "shard_of": "qwen-d9de90807b800a38.json",
+ "shard": "ef-q-d1-01"
+}

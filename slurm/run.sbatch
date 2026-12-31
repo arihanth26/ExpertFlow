@@ -16,7 +16,10 @@ echo "== start $(date -Is) job=$SLURM_JOB_ID node=$(hostname) partition=$SLURM_J
 PY="$HOME/venv-vllm/bin/python"
 LOCAL="${TMPDIR:-/scratch/$SLURM_JOB_ID}/ef"
 mkdir -p "$LOCAL"
-NGPU=$(nvidia-smi -L | wc -l)
+# GPUs allocated to this job (nvidia-smi lists every GPU on a shared node, so it cannot be used to count)
+NGPU="${SLURM_GPUS_ON_NODE:-$(echo "${CUDA_VISIBLE_DEVICES:-}" | tr ',' '\n' | grep -c .)}"
+[ "$NGPU" -ge 1 ] 2>/dev/null || { echo "cannot determine allocated GPUs"; exit 4; }
+echo "allocated GPUs: $NGPU (CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES:-unset})"
 GPUNAME=$(nvidia-smi --query-gpu=name --format=csv,noheader | head -1)
 FEATURE=$(scontrol show node "$(hostname -s)" 2>/dev/null | grep -o 'AvailableFeatures=[^ ]*' | tr ',' '\n' | grep -E '^(H100|H200|RTX-Pro-Blackwell|A100-80GB|L40S)$' | head -1)
 END=$(squeue -h -j "$SLURM_JOB_ID" -o %e)
@@ -24,7 +27,7 @@ DEADLINE=$(date -d "$END" +%s)
 { echo "{\"job\": \"$SLURM_JOB_ID\", \"node\": \"$(hostname)\", \"partition\": \"$SLURM_JOB_PARTITION\", \"gpu\": \"$GPUNAME\", \"ngpu\": $NGPU, \"feature\": \"$FEATURE\", \"end\": \"$END\", \"deadline\": $DEADLINE, \"start\": \"$(date -Is)\"}"; } > "$RUN/alloc-$SLURM_JOB_ID.json"
 scontrol show job "$SLURM_JOB_ID" > "$RUN/logs/scontrol-$SLURM_JOB_ID.txt"
 nvidia-smi topo -m > "$RUN/logs/topo-$SLURM_JOB_ID.txt" 2>&1
-nvidia-smi -q > "$RUN/logs/nvsmi-$SLURM_JOB_ID.txt" 2>&1
+nvidia-smi -q -i "${CUDA_VISIBLE_DEVICES:-0}" > "$RUN/logs/nvsmi-$SLURM_JOB_ID.txt" 2>&1
 # Pin pending peer jobs (continuations) to this GPU type so comparisons stay on identical hardware.
 PEERS="${EF_PIN_PEERS:-}$( [ -f "$RUN/pin_peers" ] && tr -d ' \n' < "$RUN/pin_peers")"
 if [ -n "$PEERS" ] && [ -n "$FEATURE" ]; then

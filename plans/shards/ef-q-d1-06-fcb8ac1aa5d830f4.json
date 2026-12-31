@@ -1,0 +1,240 @@
+{
+ "model": {
+  "repo": "Qwen/Qwen3-30B-A3B-Instruct-2507",
+  "revision": "0d7cf23991f4",
+  "experts": 128,
+  "top_k": 8
+ },
+ "world": 8,
+ "extra": 16,
+ "max_batch": 16,
+ "margin_s": 900,
+ "est_factor": 1.5,
+ "blocks": [
+  {
+   "id": "w3-D-32-stable-1",
+   "type": "set",
+   "scenario": "stable",
+   "split": "development",
+   "seed": 1,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "D32-hash",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "hash"
+    },
+    {
+     "name": "D32-primary",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "primary"
+    },
+    {
+     "name": "D32-round_robin",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "round_robin"
+    },
+    {
+     "name": "D32-local",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "local"
+    },
+    {
+     "name": "D32-waterfill-global",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "D32-waterfill-local",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "local",
+     "rounds": 8
+    },
+    {
+     "name": "D32-waterfill-stale",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "stale",
+     "rounds": 8
+    }
+   ],
+   "est_s": 1110,
+   "budget": 32,
+   "stage": "D"
+  },
+  {
+   "id": "w3-D-32-stable-2",
+   "type": "set",
+   "scenario": "stable",
+   "split": "development",
+   "seed": 2,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "D32-hash",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "hash"
+    },
+    {
+     "name": "D32-primary",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "primary"
+    },
+    {
+     "name": "D32-round_robin",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "round_robin"
+    },
+    {
+     "name": "D32-local",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "local"
+    },
+    {
+     "name": "D32-waterfill-global",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "D32-waterfill-local",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "local",
+     "rounds": 8
+    },
+    {
+     "name": "D32-waterfill-stale",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "stale",
+     "rounds": 8
+    }
+   ],
+   "est_s": 1110,
+   "budget": 32,
+   "stage": "D"
+  },
+  {
+   "id": "w3-D-32-stable-3",
+   "type": "set",
+   "scenario": "stable",
+   "split": "development",
+   "seed": 3,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "D32-hash",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "hash"
+    },
+    {
+     "name": "D32-primary",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "primary"
+    },
+    {
+     "name": "D32-round_robin",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "round_robin"
+    },
+    {
+     "name": "D32-local",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "local"
+    },
+    {
+     "name": "D32-waterfill-global",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "D32-waterfill-local",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "local",
+     "rounds": 8
+    },
+    {
+     "name": "D32-waterfill-stale",
+     "placement": "prefix",
+     "extra": 32,
+     "policy": "waterfill",
+     "info": "stale",
+     "rounds": 8
+    }
+   ],
+   "est_s": 1110,
+   "budget": 32,
+   "stage": "D"
+  },
+  {
+   "id": "w3-R-16-fixed-3",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "development",
+   "seed": 3,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    {
+     "name": "R-4",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 4
+    },
+    {
+     "name": "R-8",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "R-16",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 16
+    }
+   ],
+   "est_s": 510,
+   "stage": "R"
+  }
+ ],
+ "shard_of": "qwen-d9de90807b800a38.json",
+ "shard": "ef-q-d1-06"
+}

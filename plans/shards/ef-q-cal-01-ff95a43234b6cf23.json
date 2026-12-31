@@ -1,0 +1,36 @@
+{
+ "model": {
+  "repo": "Qwen/Qwen3-30B-A3B-Instruct-2507",
+  "revision": "0d7cf23991f4",
+  "experts": 128,
+  "top_k": 8
+ },
+ "world": 8,
+ "extra": 16,
+ "max_batch": 16,
+ "margin_s": 900,
+ "est_factor": 1.5,
+ "blocks": [
+  {
+   "id": "w2-calibrate",
+   "type": "calibrate",
+   "scenarios": [
+    "fixed",
+    "shift"
+   ],
+   "n": 256,
+   "n_trace": 128,
+   "est_s": 2400,
+   "critical": true
+  },
+  {
+   "id": "w2-calib-load",
+   "type": "calib_load",
+   "n": 256,
+   "rate": "cap50",
+   "est_s": 600
+  }
+ ],
+ "shard_of": "qwen-d9de90807b800a38.json",
+ "shard": "ef-q-cal-01"
+}

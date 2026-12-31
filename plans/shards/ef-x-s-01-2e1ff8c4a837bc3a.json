@@ -1,0 +1,155 @@
+{
+ "model": {
+  "repo": "mistralai/Mixtral-8x7B-Instruct-v0.1",
+  "revision": "602298b38fe3",
+  "experts": 8,
+  "top_k": 2
+ },
+ "world": 4,
+ "extra": 4,
+ "max_batch": 16,
+ "margin_s": 900,
+ "est_factor": 1.5,
+ "blocks": [
+  {
+   "id": "x3-S-fixed-1",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "test",
+   "seed": 3001,
+   "n": 128,
+   "rate": null,
+   "arms": [
+    {
+     "name": "X-noreplica",
+     "placement": "uniform",
+     "extra": 0,
+     "policy": "primary"
+    },
+    {
+     "name": "X-baseline",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "hash"
+    },
+    {
+     "name": "X-dispatch",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "X-joint",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8,
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 1020,
+   "stage": "X"
+  },
+  {
+   "id": "x3-S-fixed-2",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "test",
+   "seed": 3002,
+   "n": 128,
+   "rate": null,
+   "arms": [
+    {
+     "name": "X-noreplica",
+     "placement": "uniform",
+     "extra": 0,
+     "policy": "primary"
+    },
+    {
+     "name": "X-baseline",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "hash"
+    },
+    {
+     "name": "X-dispatch",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "X-joint",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8,
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 1020,
+   "stage": "X"
+  },
+  {
+   "id": "x3-S-fixed-3",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "test",
+   "seed": 3003,
+   "n": 128,
+   "rate": null,
+   "arms": [
+    {
+     "name": "X-noreplica",
+     "placement": "uniform",
+     "extra": 0,
+     "policy": "primary"
+    },
+    {
+     "name": "X-baseline",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "hash"
+    },
+    {
+     "name": "X-dispatch",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "X-joint",
+     "placement": "prefix",
+     "extra": 4,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8,
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 1020,
+   "stage": "X"
+  }
+ ],
+ "shard_of": "mixtral-c23bf8225df36b14.json",
+ "shard": "ef-x-s-01"
+}

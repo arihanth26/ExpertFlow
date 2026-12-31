@@ -1,0 +1,97 @@
+{
+ "model": {
+  "repo": "Qwen/Qwen3-30B-A3B-Instruct-2507",
+  "revision": "0d7cf23991f4",
+  "experts": 128,
+  "top_k": 8
+ },
+ "world": 8,
+ "extra": 16,
+ "max_batch": 16,
+ "margin_s": 900,
+ "est_factor": 1.5,
+ "blocks": [
+  {
+   "id": "w4-freeze",
+   "type": "freeze",
+   "est_s": 60,
+   "critical": true
+  },
+  {
+   "id": "w5-P-fixed-1",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "test",
+   "seed": 1001,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-fixed-2",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "test",
+   "seed": 1002,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-quality-final-mmlu",
+   "type": "quality",
+   "split": "final",
+   "tasks": {
+    "mmlu": null
+   },
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 2400
+  },
+  {
+   "id": "w5-quality-final-wikitext2",
+   "type": "quality",
+   "split": "final",
+   "tasks": {
+    "wikitext2": null
+   },
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 600
+  },
+  {
+   "id": "w5-L-stable-cap25",
+   "type": "set",
+   "scenario": "stable",
+   "split": "test",
+   "seed": 2000,
+   "n": 256,
+   "rate": "cap25",
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "L",
+   "sealed": true
+  }
+ ],
+ "shard_of": "qwen-d9de90807b800a38.json",
+ "shard": "ef-q-f-01"
+}

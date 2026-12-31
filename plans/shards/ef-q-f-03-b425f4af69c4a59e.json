@@ -1,0 +1,100 @@
+{
+ "model": {
+  "repo": "Qwen/Qwen3-30B-A3B-Instruct-2507",
+  "revision": "0d7cf23991f4",
+  "experts": 128,
+  "top_k": 8
+ },
+ "world": 8,
+ "extra": 16,
+ "max_batch": 16,
+ "margin_s": 900,
+ "est_factor": 1.5,
+ "blocks": [
+  {
+   "id": "w4-freeze",
+   "type": "freeze",
+   "est_s": 60,
+   "critical": true
+  },
+  {
+   "id": "w5-P-fixed-5",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "test",
+   "seed": 1005,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-fixed-6",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "test",
+   "seed": 1006,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-fixed-7",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "test",
+   "seed": 1007,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-P-fixed-8",
+   "type": "set",
+   "scenario": "fixed",
+   "split": "test",
+   "seed": 1008,
+   "n": 256,
+   "rate": null,
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 360,
+   "stage": "P",
+   "sealed": true
+  },
+  {
+   "id": "w5-quality-final-gsm8k",
+   "type": "quality",
+   "split": "final",
+   "tasks": {
+    "gsm8k": null
+   },
+   "arms": [
+    "frozen:baseline",
+    "frozen:candidate"
+   ],
+   "est_s": 1800
+  }
+ ],
+ "shard_of": "qwen-d9de90807b800a38.json",
+ "shard": "ef-q-f-03"
+}

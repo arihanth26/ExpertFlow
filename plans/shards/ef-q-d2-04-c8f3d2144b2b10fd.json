@@ -1,0 +1,265 @@
+{
+ "model": {
+  "repo": "Qwen/Qwen3-30B-A3B-Instruct-2507",
+  "revision": "0d7cf23991f4",
+  "experts": 128,
+  "top_k": 8
+ },
+ "world": 8,
+ "extra": 16,
+ "max_batch": 16,
+ "margin_s": 900,
+ "est_factor": 1.5,
+ "blocks": [
+  {
+   "id": "w3-selectD",
+   "type": "select_d",
+   "est_s": 30
+  },
+  {
+   "id": "w3-M-burst-2",
+   "type": "set",
+   "scenario": "burst",
+   "split": "development",
+   "seed": 2,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "M-uniform",
+     "placement": "uniform",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-prefix",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-eplb",
+     "placement": "eplb",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-peak",
+     "placement": "peak",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-ctl-conservative",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-speed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "speed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-smoothed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "smoothed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-conservative-shadow",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "shadow",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 1260,
+   "stage": "M"
+  },
+  {
+   "id": "w3-M-burst-3",
+   "type": "set",
+   "scenario": "burst",
+   "split": "development",
+   "seed": 3,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "M-uniform",
+     "placement": "uniform",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-prefix",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-eplb",
+     "placement": "eplb",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-peak",
+     "placement": "peak",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-ctl-conservative",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-speed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "speed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-smoothed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "smoothed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-conservative-shadow",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "shadow",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 1260,
+   "stage": "M"
+  },
+  {
+   "id": "w3-M-reversal-1",
+   "type": "set",
+   "scenario": "reversal",
+   "split": "development",
+   "seed": 1,
+   "n": 256,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "M-uniform",
+     "placement": "uniform",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-prefix",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-eplb",
+     "placement": "eplb",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-peak",
+     "placement": "peak",
+     "extra": "@D",
+     "policy": "@D"
+    },
+    {
+     "name": "M-ctl-conservative",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-speed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "speed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-smoothed",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "smoothed",
+      "mode": "active",
+      "H": "auto"
+     }
+    },
+    {
+     "name": "M-ctl-conservative-shadow",
+     "placement": "prefix",
+     "extra": "@D",
+     "policy": "@D",
+     "controller": {
+      "preset": "conservative",
+      "mode": "shadow",
+      "H": "auto"
+     }
+    }
+   ],
+   "est_s": 1260,
+   "stage": "M"
+  }
+ ],
+ "shard_of": "qwen-d9de90807b800a38.json",
+ "shard": "ef-q-d2-04"
+}
