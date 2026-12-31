@@ -60,10 +60,12 @@
    }
   }
  },
- "quality_complete": false,
- "quality_missing": [
-  "mmlu"
- ],
- "status": "pending",
- "reason": "final quality benchmarks incomplete: mmlu"
+ "quality_complete": true,
+ "quality_missing": [],
+ "status": "complete",
+ "returncode": 0,
+ "stderr": "",
+ "result": {
+  "decision": "reject_invalid"
+ }
 }

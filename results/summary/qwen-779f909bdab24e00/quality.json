@@ -9,6 +9,10 @@
     "mean": 0.6066363044892648,
     "n": 7685
    },
+   "mmlu": {
+    "mean": 0.818861875500935,
+    "n": 11229
+   },
    "wikitext2": {
     "ppl": 7.623631035679772,
     "tokens": 298646,
@@ -23,6 +27,10 @@
    "hellaswag": {
     "mean": 0.6061158100195185,
     "n": 7685
+   },
+   "mmlu": {
+    "mean": 0.8205539228782617,
+    "n": 11229
    },
    "wikitext2": {
     "ppl": 7.624286993163155,
@@ -65,6 +73,17 @@
    ],
    "discordant": 65
   },
+  "mmlu_acc_pp": {
+   "n": 11229,
+   "base": 81.88618755009351,
+   "cand": 82.05539228782617,
+   "diff_pp": 0.1692047377326565,
+   "ci": [
+    -0.01781102502449016,
+    0.3651260130020483
+   ],
+   "discordant": 117
+  },
   "wikitext2_ppl_rel": {
    "base": 7.623631035679772,
    "cand": 7.624286993163155,
@@ -82,15 +101,15 @@
   "gsm8k_em_pp": "noninferior",
   "humaneval_pass1": "unavailable: code execution requires an authorized sandbox",
   "hellaswag_acc_pp": "noninferior",
+  "mmlu_acc_pp": "noninferior",
   "wikitext2_ppl_rel": "noninferior"
  },
  "blocks": [
   "w5-quality-final-gsm8k",
   "w5-quality-final-hellaswag",
+  "w5-quality-final-mmlu",
   "w5-quality-final-wikitext2"
  ],
- "missing_tasks": [
-  "mmlu"
- ],
- "complete": false
+ "missing_tasks": [],
+ "complete": true
 }

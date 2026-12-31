@@ -1534,9 +1534,9 @@
     "top_k": 8
    },
    "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition MIG 2g.48gb",
-   "blocks": 89,
-   "blocks_ok": 89,
-   "n_set_rows": 367,
+   "blocks": 91,
+   "blocks_ok": 91,
+   "n_set_rows": 369,
    "stages": [
     "A",
     "D",
@@ -1548,24 +1548,22 @@
     "Z"
    ],
    "correct": false,
-   "quality_ok": false,
+   "quality_ok": true,
    "world": 8,
    "sealed": {
-    "status": "pending",
-    "reason": "The gate output has no decision yet.",
+    "status": "ok",
     "progress": {
-     "sets_summarized": 33,
-     "quality_blocks": 3,
+     "sets_summarized": 34,
+     "quality_blocks": 4,
      "blocks_planned": 38,
-     "quality_complete": false,
-     "quality_missing": [
-      "mmlu"
-     ]
+     "quality_complete": true,
+     "quality_missing": []
     },
     "quality_partial": {
      "gsm8k_em_pp": "noninferior",
      "humaneval_pass1": "unavailable: code execution requires an authorized sandbox",
      "hellaswag_acc_pp": "noninferior",
+     "mmlu_acc_pp": "noninferior",
      "wikitext2_ppl_rel": "noninferior"
     }
    },
@@ -8178,50 +8176,7 @@
      "note": "Allocated slice-hours over successful output tokens."
     }
    ],
-   "headline_sealed": [
-    {
-     "key": "out_tok_s",
-     "label": "Output tokens per second",
-     "scope": "sealed",
-     "status": "pending",
-     "reason": "The gate output has no decision yet."
-    },
-    {
-     "key": "e2e_p99",
-     "label": "P99 request time",
-     "scope": "sealed",
-     "status": "pending",
-     "reason": "The gate output has no decision yet."
-    },
-    {
-     "key": "imbalance_mean",
-     "label": "Busiest-GPU imbalance",
-     "scope": "sealed",
-     "status": "pending",
-     "reason": "The gate output has no decision yet."
-    },
-    {
-     "key": "dispatch_bytes",
-     "label": "Bytes sent between GPUs",
-     "scope": "sealed",
-     "status": "pending",
-     "reason": "The gate output has no decision yet."
-    },
-    {
-     "key": "quality",
-     "label": "Quality change",
-     "scope": "sealed",
-     "status": "pending",
-     "reason": "The gate output has no decision yet."
-    },
-    {
-     "key": "cost",
-     "label": "Dollars per million output tokens",
-     "scope": "sealed",
-     "status": "pending",
-     "reason": "The gate output has no decision yet."
-    }
-   ]
+   "headline_sealed": null
   }
  },
  "replay": {
@@ -8369,13 +8324,13 @@
   },
   {
    "file": "qwen-779f909bdab24e00-sets.csv",
-   "bytes": 280371,
-   "sha256": "0e386e03fe76b723f1c420ee5085ef51f49828b63b795f49bcb8faba144c67b3"
+   "bytes": 281897,
+   "sha256": "bfbdcdec5d95ff695ce4643bffd634574da85b2bf7087c31136709d6937121fd"
   },
   {
    "file": "qwen-779f909bdab24e00-metrics.csv",
-   "bytes": 601700,
-   "sha256": "d1084f33a76422c110956c1dbc83a114a17aface134ea8653f540a4216d7a350"
+   "bytes": 605088,
+   "sha256": "645e3c2a234cc031421c86a6d3cc224efcd5e7d48b60aec4717cb584b738c7e7"
   },
   {
    "file": "qwen-779f909bdab24e00-frozen.json",
