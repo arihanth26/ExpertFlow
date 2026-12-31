@@ -1,0 +1,179 @@
+[
+ {
+  "plan": "qwen-v2-A1.json",
+  "blocks": [
+   "v2a-calib",
+   "v2a-equiv",
+   "v2a-profile-decode"
+  ],
+  "est_min": 30.0,
+  "after": [
+   "A0"
+  ]
+ },
+ {
+  "plan": "qwen-v2-A2.json",
+  "blocks": [
+   "v2a-profile-prefill",
+   "v2a-kernels"
+  ],
+  "est_min": 17.0,
+  "after": [
+   "A1"
+  ]
+ },
+ {
+  "plan": "qwen-v2-B-screen-1.json",
+  "blocks": [
+   "v2b-screen-uniform-11",
+   "v2b-screen-natural-11"
+  ],
+  "est_min": 29.5,
+  "after": [
+   "A1"
+  ]
+ },
+ {
+  "plan": "qwen-v2-B-screen-2.json",
+  "blocks": [
+   "v2b-screen-skew-mild-11",
+   "v2b-screen-skew-moderate-11"
+  ],
+  "est_min": 29.5,
+  "after": [
+   "A1"
+  ]
+ },
+ {
+  "plan": "qwen-v2-B-screen-3.json",
+  "blocks": [
+   "v2b-screen-skew-severe-11",
+   "v2b-screen-burst-11"
+  ],
+  "est_min": 29.5,
+  "after": [
+   "A1"
+  ]
+ },
+ {
+  "plan": "qwen-v2-B-screen-4.json",
+  "blocks": [
+   "v2b-screen-shift-11",
+   "v2b-screen-drift-11"
+  ],
+  "est_min": 29.5,
+  "after": [
+   "A1"
+  ]
+ },
+ {
+  "plan": "qwen-v2-B-screen-5.json",
+  "blocks": [
+   "v2b-screen-rank-split-11",
+   "v2b-screen-rank-hot-11"
+  ],
+  "est_min": 29.5,
+  "after": [
+   "A1"
+  ]
+ },
+ {
+  "plan": "qwen-v2-B-sweep-1.json",
+  "blocks": [
+   "v2b-batch4-natural-21",
+   "v2b-batch64-natural-21"
+  ],
+  "est_min": 28.2,
+  "after": [
+   "A1"
+  ]
+ },
+ {
+  "plan": "qwen-v2-B-sweep-2.json",
+  "blocks": [
+   "v2b-prefill-natural-21",
+   "v2b-shortprompt-natural-21"
+  ],
+  "est_min": 24.8,
+  "after": [
+   "A1"
+  ]
+ },
+ {
+  "plan": "qwen-v2-B-sweep-3.json",
+  "blocks": [
+   "v2b-batch4-skew-severe-21",
+   "v2b-batch64-skew-severe-21"
+  ],
+  "est_min": 28.2,
+  "after": [
+   "A1"
+  ]
+ },
+ {
+  "plan": "qwen-v2-B-sweep-4.json",
+  "blocks": [
+   "v2b-prefill-skew-severe-21",
+   "v2b-shortprompt-skew-severe-21"
+  ],
+  "est_min": 24.8,
+  "after": [
+   "A1"
+  ]
+ },
+ {
+  "plan": "qwen-v2-B-sweep-5.json",
+  "blocks": [
+   "v2b-rate-cap50-natural-21",
+   "v2b-rate-cap100-natural-21"
+  ],
+  "est_min": 19.5,
+  "after": [
+   "A1"
+  ]
+ },
+ {
+  "plan": "qwen-v2-B-budget-1.json",
+  "blocks": [
+   "v2b-budget0-natural-31",
+   "v2b-budget0-skew-severe-31"
+  ],
+  "est_min": 21.0,
+  "after": [
+   "A1"
+  ]
+ },
+ {
+  "plan": "qwen-v2-B-budget-2.json",
+  "blocks": [
+   "v2b-budget8-natural-31",
+   "v2b-budget8-skew-severe-31"
+  ],
+  "est_min": 21.0,
+  "after": [
+   "A1"
+  ]
+ },
+ {
+  "plan": "qwen-v2-B-budget-3.json",
+  "blocks": [
+   "v2b-budget32-natural-31",
+   "v2b-budget32-skew-severe-31"
+  ],
+  "est_min": 21.0,
+  "after": [
+   "A1"
+  ]
+ },
+ {
+  "plan": "qwen-v2-B-budget-4.json",
+  "blocks": [
+   "v2b-budget64-natural-31",
+   "v2b-budget64-skew-severe-31"
+  ],
+  "est_min": 21.0,
+  "after": [
+   "A1"
+  ]
+ }
+]

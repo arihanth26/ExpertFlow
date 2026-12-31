@@ -1,0 +1,278 @@
+{
+ "model": {
+  "repo": "Qwen/Qwen3-30B-A3B-Instruct-2507",
+  "revision": "0d7cf23991f4",
+  "experts": 128,
+  "top_k": 8
+ },
+ "world": 8,
+ "extra": 16,
+ "max_batch": 16,
+ "margin_s": 300,
+ "est_factor": 1.5,
+ "wave": "V2-B-screen",
+ "blocks": [
+  {
+   "id": "v2b-screen-shift-11",
+   "type": "v2_set",
+   "scenario": "shift",
+   "split": "development",
+   "seed": 11,
+   "n": 128,
+   "rate": "cap80",
+   "arms": [
+    {
+     "name": "B16-v1-hash",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "hash"
+    },
+    {
+     "name": "B16-v1-primary",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "primary"
+    },
+    {
+     "name": "B16-v1-waterfill-global",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "B16-v2-primary",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "v2",
+     "v2": {
+      "mode": "primary"
+     }
+    },
+    {
+     "name": "B16-v2-primary-auto",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "v2",
+     "v2": {
+      "mode": "primary",
+      "compute": "auto"
+     }
+    },
+    {
+     "name": "B16-v2-waterfill-global",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "v2",
+     "v2": {
+      "mode": "waterfill",
+      "info": "global"
+     }
+    },
+    {
+     "name": "B16-v2-remap-ema",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "v2",
+     "v2": {
+      "mode": "remap",
+      "info": "ema",
+      "alpha": 0.3,
+      "refresh": 4,
+      "cost": "calib"
+     }
+    },
+    {
+     "name": "B16-v2-remap_local",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "v2",
+     "v2": {
+      "mode": "remap_local",
+      "info": "ema",
+      "alpha": 0.3,
+      "refresh": 4,
+      "cost": "calib"
+     }
+    },
+    {
+     "name": "B16-v2-split-ema",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "v2",
+     "v2": {
+      "mode": "split",
+      "info": "ema",
+      "alpha": 0.3,
+      "refresh": 4,
+      "cost": "calib"
+     }
+    },
+    {
+     "name": "B16-v2-adaptive",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "v2",
+     "v2": {
+      "mode": "adaptive",
+      "info": "ema",
+      "alpha": 0.3,
+      "refresh": 4,
+      "cost": "calib",
+      "fallback": "remap"
+     }
+    },
+    {
+     "name": "B16-v2-adaptive-auto",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "v2",
+     "v2": {
+      "mode": "adaptive",
+      "info": "ema",
+      "alpha": 0.3,
+      "refresh": 4,
+      "cost": "calib",
+      "fallback": "remap",
+      "compute": "auto"
+     }
+    }
+   ],
+   "est_s": 885,
+   "stage": "screen",
+   "budget": 16
+  },
+  {
+   "id": "v2b-screen-drift-11",
+   "type": "v2_set",
+   "scenario": "drift",
+   "split": "development",
+   "seed": 11,
+   "n": 128,
+   "rate": null,
+   "arms": [
+    {
+     "name": "B16-v1-hash",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "hash"
+    },
+    {
+     "name": "B16-v1-primary",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "primary"
+    },
+    {
+     "name": "B16-v1-waterfill-global",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "waterfill",
+     "info": "global",
+     "rounds": 8
+    },
+    {
+     "name": "B16-v2-primary",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "v2",
+     "v2": {
+      "mode": "primary"
+     }
+    },
+    {
+     "name": "B16-v2-primary-auto",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "v2",
+     "v2": {
+      "mode": "primary",
+      "compute": "auto"
+     }
+    },
+    {
+     "name": "B16-v2-waterfill-global",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "v2",
+     "v2": {
+      "mode": "waterfill",
+      "info": "global"
+     }
+    },
+    {
+     "name": "B16-v2-remap-ema",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "v2",
+     "v2": {
+      "mode": "remap",
+      "info": "ema",
+      "alpha": 0.3,
+      "refresh": 4,
+      "cost": "calib"
+     }
+    },
+    {
+     "name": "B16-v2-remap_local",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "v2",
+     "v2": {
+      "mode": "remap_local",
+      "info": "ema",
+      "alpha": 0.3,
+      "refresh": 4,
+      "cost": "calib"
+     }
+    },
+    {
+     "name": "B16-v2-split-ema",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "v2",
+     "v2": {
+      "mode": "split",
+      "info": "ema",
+      "alpha": 0.3,
+      "refresh": 4,
+      "cost": "calib"
+     }
+    },
+    {
+     "name": "B16-v2-adaptive",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "v2",
+     "v2": {
+      "mode": "adaptive",
+      "info": "ema",
+      "alpha": 0.3,
+      "refresh": 4,
+      "cost": "calib",
+      "fallback": "remap"
+     }
+    },
+    {
+     "name": "B16-v2-adaptive-auto",
+     "placement": "prefix",
+     "extra": 16,
+     "policy": "v2",
+     "v2": {
+      "mode": "adaptive",
+      "info": "ema",
+      "alpha": 0.3,
+      "refresh": 4,
+      "cost": "calib",
+      "fallback": "remap",
+      "compute": "auto"
+     }
+    }
+   ],
+   "est_s": 885,
+   "stage": "screen",
+   "budget": 16
+  }
+ ]
+}

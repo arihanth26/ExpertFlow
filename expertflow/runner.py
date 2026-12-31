@@ -49,6 +49,9 @@ def code_hash(root=Path(__file__).parent):
     for p in sorted(root.glob("*.py")):
         h.update(p.name.encode())
         h.update(p.read_bytes())
+    for p in sorted(root.glob("*/*.py")):  # subpackages (v2, kernels); absent in V1 releases, so V1 hashes are unchanged
+        h.update(str(p.relative_to(root)).encode())
+        h.update(p.read_bytes())
     return h.hexdigest()
 
 
@@ -193,9 +196,13 @@ class Runner:
                     self.moe[l].commit(staged)
                     moved += inf["copies"]
             info = dict(placement_labels=labels, copies_installed=moved)
+        kw = dict(policy=arm.get("policy", "primary"), info=arm.get("info", "global"), rounds=arm.get("rounds", 8),
+                  sparse_threshold=arm.get("sparse_threshold", 0))
+        if "v2" in arm:  # opt-in V2 dispatch (policy="v2"); V1 arms never carry this field
+            from .v2.profile_run import resolve_v2
+            kw["v2"] = resolve_v2(self, arm["v2"])
         for m in self.moe.values():
-            m.set_policy(policy=arm.get("policy", "primary"), info=arm.get("info", "global"), rounds=arm.get("rounds", 8),
-                         sparse_threshold=arm.get("sparse_threshold", 0))
+            m.set_policy(**kw)
             m.count_acc = None
         self.engine.controller = None
         c = arm.get("controller")
@@ -689,7 +696,12 @@ class Runner:
             bb = b
             try:
                 bb = self.resolve_arms(b)
-                fn = getattr(self, "block_" + b["type"])
+                fn = getattr(self, "block_" + b["type"], None)
+                if fn is None and b["type"].startswith("v2_"):  # V2 block types live in expertflow/v2/profile_run.py
+                    from .v2 import profile_run as _v2
+                    fn = (lambda f: (lambda x: f(self, x)))(getattr(_v2, "block_" + b["type"]))
+                if fn is None:
+                    raise AttributeError(f"unknown block type {b['type']}")
                 res = fn(bb)
                 status = "ok" if not (isinstance(res, dict) and res.get("incomplete")) else "partial"
             except Exception:

@@ -42,33 +42,95 @@ class EPContext:
     record_routes: bool = False
     routes: list = field(default_factory=list)
     fail_next_stage: bool = False
+    # V2 profiling (opt-in; all off by default and when EF_PROFILE is unset)
+    profile_detail: bool = field(default_factory=lambda: os.environ.get("EF_PROFILE", "0") in ("1", "2"))
+    nvtx: bool = field(default_factory=lambda: os.environ.get("EF_PROFILE", "0") == "2" or os.environ.get("EF_NVTX") == "1")
+    profile_kernels: bool = False  # torch.profiler record_function ranges per phase (profile_run only)
+    phase_sink: list | None = None  # read_stats appends detailed per-call records here when set
+    sync_count: int = 0  # explicit host-device syncs issued by EP layers while detail profiling is on
+    v2state: object = None  # shared V2 dispatch state (expertflow.v2.state.V2State)
 
     def is_cuda(self):
         return self.device.type == "cuda"
 
 
 class Timer:
-    """CUDA-event or monotonic timer for one layer call. Elapsed values read once per step."""
+    """CUDA-event or monotonic timer for one layer call. Elapsed values read once per step.
 
-    def __init__(self, ctx: EPContext):
+    Each mark ends the interval named after it. With ``ctx.profile`` the V1 marks are recorded exactly
+    as before. With ``ctx.profile_detail`` (env EF_PROFILE=1) finer sub-phase boundaries are recorded
+    too, together with host wall-clock times; ``read`` still returns the V1 phase totals (sub-phases
+    are summed into their V1 phase) and ``read_detail`` returns the fine breakdown. With ``ctx.nvtx``
+    (EF_PROFILE=2 or EF_NVTX=1) each boundary also emits an NVTX mark and the layer call an NVTX range.
+    When profiling is off every call returns immediately: no events, no syncs.
+    """
+
+    def __init__(self, ctx: EPContext, layer: int = -1):
         self.ctx = ctx
+        self.on = bool(ctx.profile) or ctx.profile_detail
+        self.detail = ctx.profile_detail
+        self.layer = layer
         self.marks = []
+        self._rf = None
 
-    def mark(self, name):
-        if not self.ctx.profile:
+    def mark(self, name, detail=None):
+        if not self.on:
             return
-        if self.ctx.is_cuda():
-            ev = torch.cuda.Event(enable_timing=True)
-            ev.record()
-            self.marks.append((name, ev))
+        self._rec(name, detail or name)
+
+    def sub(self, dname, v1name):
+        """Detail-only boundary inside V1 phase ``v1name`` (ends sub-interval ``dname``)."""
+        if not self.detail:
+            return
+        self._rec(v1name, dname)
+
+    def _rec(self, v1, d):
+        ctx = self.ctx
+        if ctx.is_cuda():
+            t = torch.cuda.Event(enable_timing=True)
+            t.record()
         else:
-            self.marks.append((name, time.perf_counter()))
+            t = time.perf_counter()
+        self.marks.append((v1, d, t, time.perf_counter() if self.detail else None))
+        if ctx.nvtx and ctx.is_cuda():
+            if len(self.marks) == 1:
+                torch.cuda.nvtx.range_push(f"ef:L{self.layer}")
+            torch.cuda.nvtx.mark(f"ef:L{self.layer}:{d}")
+            if v1 == "combine":
+                torch.cuda.nvtx.range_pop()
+        if ctx.profile_kernels:
+            if self._rf is not None:
+                self._rf.__exit__(None, None, None)
+                self._rf = None
+            if v1 != "combine":
+                self._rf = torch.autograd.profiler.record_function(f"ef:after:{d}")
+                self._rf.__enter__()
+
+    def _intervals(self, host=False):
+        out = []
+        cuda = self.ctx.is_cuda()
+        for (_, _, x, hx), (b1, bd, y, hy) in zip(self.marks, self.marks[1:]):
+            if host:
+                ms = (hy - hx) * 1e3 if (hx is not None and hy is not None) else float("nan")
+            else:
+                ms = x.elapsed_time(y) if cuda else (y - x) * 1e3
+            out.append((b1, bd, ms))
+        return out
 
     def read(self):
         out = {}
-        for (a, x), (b, y) in zip(self.marks, self.marks[1:]):
-            out[b] = x.elapsed_time(y) if self.ctx.is_cuda() else (y - x) * 1e3
+        for b, _, ms in self._intervals():
+            out[b] = out.get(b, 0.0) + ms
         return out
+
+    def read_detail(self):
+        """{'gpu': {phase: ms}, 'host': {phase: ms}, 'seq': [phase names in order]} (detail mode)."""
+        g, h, seq = {}, {}, []
+        for (b, d, ms), (_, _, hms) in zip(self._intervals(), self._intervals(host=True)):
+            g[d] = g.get(d, 0.0) + ms
+            h[d] = h.get(d, 0.0) + hms
+            seq.append(d)
+        return dict(gpu=g, host=h, seq=seq)
 
 
 def _checksum(*ts):
@@ -83,7 +145,7 @@ def _checksum(*ts):
 class EPMoE(nn.Module):
     def __init__(self, layer: int, ctx: EPContext, router_w: torch.Tensor, placement: Placement,
                  slot_w13: torch.Tensor, slot_w2: torch.Tensor, top_k: int, norm_topk: bool = True,
-                 policy: str = "primary", info: str = "global", rounds: int = 8, sparse_threshold: int = 0):
+                 policy: str = "primary", info: str = "global", rounds: int = 8, sparse_threshold: int = 0, v2=None):
         super().__init__()
         self.layer, self.ctx = layer, ctx
         self.router_w = router_w
@@ -92,6 +154,9 @@ class EPMoE(nn.Module):
         self.E, self.S = router_w.shape[0], slot_w13.shape[0]
         self.I = slot_w2.shape[2]
         self.policy_args = dict(policy=policy, info=info, rounds=rounds, sparse_threshold=sparse_threshold)
+        self.v2 = None  # V2Config when an opt-in V2 policy is active (policy="v2")
+        self._fd = None  # cached FusedDispatch for the current placement (V2 only)
+        self._set_v2(v2)
         self.set_placement(placement)
         self.stats = []  # per call: dict of device tensors / floats, drained by the engine
         self._prev_C = None
@@ -104,11 +169,27 @@ class EPMoE(nn.Module):
         self.slot_expert = torch.as_tensor(p.slots[self.ctx.rank], device=self.ctx.device)
         self.disp = TorchDispatcher(p, self.ctx.device, **self.policy_args)
         self._prev_C = None
+        self._fd = None
+        if self.v2 is not None and self.ctx.v2state is not None:
+            self.ctx.v2state.invalidate()
 
     def set_policy(self, **kw):
+        v2 = kw.pop("v2", None)
         self.policy_args.update(kw)
+        self._set_v2(v2)
         self.disp = TorchDispatcher(self.placement, self.ctx.device, **self.policy_args)
         self._prev_C = None
+
+    def _set_v2(self, v2):
+        """Opt-in V2 dispatch. ``policy='v2'`` requires a config; any V1 policy name clears it."""
+        if self.policy_args.get("policy") != "v2":
+            self.v2 = None
+            return
+        from .v2.core import V2Config
+        from .v2.state import attach
+        self.v2 = V2Config.from_dict(v2 if v2 is not None else {})
+        self._fd = None
+        attach(self.ctx, self)
 
     # ------------------------------------------------------------------------------------------
     def route(self, x):
@@ -133,6 +214,8 @@ class EPMoE(nn.Module):
         return out
 
     def forward(self, hidden):
+        if self.v2 is not None:
+            return self._forward_v2(hidden)
         ctx = self.ctx
         shape = hidden.shape
         H = shape[-1]
@@ -140,7 +223,7 @@ class EPMoE(nn.Module):
         mask = ctx.valid
         x = x_all[mask] if mask is not None else x_all
         T, k, R, S = x.shape[0], self.top_k, ctx.world, self.S
-        tm = Timer(ctx)
+        tm = Timer(ctx, self.layer)
         tm.mark("start")
         topw, topi = self.route(x)
         tm.mark("router")
@@ -158,6 +241,7 @@ class EPMoE(nn.Module):
         C = None
         if self.disp.needs_counts:
             local = torch.bincount(ids, minlength=self.E)
+            tm.sub("count", "info")
             if self.disp.info == "global":
                 C = self._gather_counts(local)
             else:  # stale: use the previous step's global counts for this layer, gather current for next
@@ -180,9 +264,12 @@ class EPMoE(nn.Module):
             dist.all_to_all_single(recv_rs, cnt_rs, group=ctx.group)
         else:
             recv_rs = cnt_rs
+        tm.sub("a2a_counts", "a2a_counts")
         host = torch.cat([cnt_rs.sum(1), recv_rs.sum(1), recv_rs.sum(0)]).tolist()  # the one sync
+        if ctx.profile_detail:
+            ctx.sync_count += 1
         send_split, recv_split, slot_counts = host[:R], host[R:2 * R], host[2 * R:]
-        tm.mark("a2a_counts")
+        tm.mark("a2a_counts", detail="host_sync")
         n_recv = sum(recv_split)
         if R > 1:
             recv_x = x.new_empty((n_recv, H))
@@ -193,6 +280,7 @@ class EPMoE(nn.Module):
         slot_of = torch.arange(S, device=x.device).repeat(R).repeat_interleave(recv_rs.reshape(-1), output_size=n_recv)
         perm = torch.sort(slot_of, stable=True).indices
         xs = recv_x[perm]
+        tm.sub("recv_perm", "compute")
         ys = torch.empty_like(xs)
         off = 0
         for j, c in enumerate(slot_counts):
@@ -225,6 +313,154 @@ class EPMoE(nn.Module):
             st["dst"] = dst.detach().view(T, k).to("cpu", non_blocking=True)
         self.stats.append(st)
         return out.view(shape)
+
+    # ------------------------------------------------------------------------------------------
+    # V2 forward (opt-in, policy="v2"): fused decision + counting-sort pack, optional piggybacked
+    # counts on the existing count all_to_all, optional batched expert compute. Same single host
+    # sync per layer as V1; the only extra collective is the all_gather of fresh global counts in
+    # modes that ask for it (waterfill/global, adaptive when its gate opens).
+    def _fused(self):
+        if self._fd is None:
+            from .kernels import FusedDispatch
+            self._fd = FusedDispatch(self.placement, self.ctx.device, backend=self.v2.backend)
+        return self._fd
+
+    def _forward_v2(self, hidden):
+        ctx, cfg = self.ctx, self.v2
+        shape = hidden.shape
+        H = shape[-1]
+        x_all = hidden.reshape(-1, H)
+        mask = ctx.valid
+        x = x_all[mask] if mask is not None else x_all
+        T, k, R, S, E = x.shape[0], self.top_k, ctx.world, self.S, self.E
+        state = ctx.v2state
+        fd = self._fused()
+        mode = state.begin_layer(self)  # host-side, identical on every rank
+        tm = Timer(ctx, self.layer)
+        tm.mark("start")
+        topw, topi = self.route(x)
+        tm.mark("router")
+        ids = topi.reshape(-1)
+        if self.count_acc is not None:
+            self.count_acc += torch.bincount(ids, minlength=E)
+        local = torch.bincount(ids, minlength=E)
+        tm.sub("count", "info")
+        ctot = offs = None
+        if mode == "fresh":
+            C = self._gather_counts(local)
+            ctot = C.sum(0)
+            offs = (C.cumsum(0) - C)[ctx.rank]
+        tm.mark("info", detail="gather")
+        piggy = cfg.piggyback
+        if mode in ("fresh", "local"):
+            cumA, pay, start = fd.plan("alloc", local, ctot=ctot, offs=offs, rounds=cfg.rounds, piggy=piggy)
+        elif mode == "table":
+            kind, tab = state.table(self)
+            cumA, pay, start = fd.plan(kind, local, table=tab, piggy=piggy)
+        else:
+            cumA, pay, start = fd.plan("primary", local, piggy=piggy)
+        tm.sub("plan", "decide")
+        send_pos, src_tok, dst = fd.assign(ids, offs, cumA, start, k)
+        tm.mark("decide", detail="assign")
+        send_x = x[src_tok]
+        tm.mark("pack")
+        if R > 1:
+            recv_pay = torch.empty_like(pay)
+            dist.all_to_all_single(recv_pay, pay, group=ctx.group)
+        else:
+            recv_pay = pay
+        tm.sub("a2a_counts", "a2a_counts")
+        cnt_rs, recv_rs = pay[:, :S], recv_pay[:, :S]
+        parts = [cnt_rs.sum(1), recv_rs.sum(1), recv_rs.sum(0)]
+        if piggy:
+            parts.append(recv_pay[:, S:].reshape(-1))
+        host = torch.cat(parts).cpu().numpy()  # the one sync
+        if ctx.profile_detail:
+            ctx.sync_count += 1
+        send_split, recv_split = host[:R].tolist(), host[R:2 * R].tolist()
+        slot_counts = host[2 * R:2 * R + S].tolist()
+        if piggy:
+            state.observe(self, host[2 * R + S:].reshape(R, E))
+        tm.mark("a2a_counts", detail="host_sync")
+        n_recv = sum(recv_split)
+        if R > 1:
+            recv_x = x.new_empty((n_recv, H))
+            dist.all_to_all_single(recv_x, send_x, recv_split, send_split, group=ctx.group)
+        else:
+            recv_x = send_x
+        tm.mark("a2a_dispatch")
+        slot_sorted, perm = torch.sort(torch.arange(S, device=x.device).repeat(R).repeat_interleave(
+            recv_rs.reshape(-1), output_size=n_recv), stable=True)
+        xs = recv_x[perm]
+        tm.sub("recv_perm", "compute")
+        ys, how = self._expert_compute(xs, slot_counts, slot_sorted, recv_rs)
+        y_recv = torch.empty_like(ys)
+        y_recv[perm] = ys
+        tm.mark("compute")
+        if R > 1:
+            back = x.new_empty((T * k, H))
+            dist.all_to_all_single(back, y_recv, send_split, recv_split, group=ctx.group)
+        else:
+            back = y_recv
+        tm.mark("a2a_combine")
+        y = back[send_pos]
+        out = (topw.float().unsqueeze(-1) * y.view(T, k, H).float()).sum(1).to(x.dtype)
+        tm.mark("combine")
+        if mask is not None:
+            full = torch.zeros_like(x_all)
+            full[mask] = out
+            out = full
+        st = dict(layer=self.layer, step=ctx.step, tokens=T, recv=n_recv, sent_remote=T * k - send_split[ctx.rank],
+                  recv_remote=n_recv - recv_split[ctx.rank], slot_counts=slot_counts, timer=tm,
+                  v2_mode=mode, v2_compute=how, active_slots=sum(1 for c in slot_counts if c))
+        if state.last_refresh_ms is not None:
+            st["v2_refresh_ms"], state.last_refresh_ms = state.last_refresh_ms, None
+        if ctx.record_routes:
+            st["topk"] = topi.detach().to("cpu", non_blocking=True)
+            st["dst"] = dst.detach().view(T, k).to("cpu", non_blocking=True)
+        self.stats.append(st)
+        return out.view(shape)
+
+    def _expert_compute(self, xs, slot_counts, slot_sorted, recv_rs):
+        """Expert FFN over slot-sorted rows. 'loop' is the V1 per-slot loop; 'bmm' pads every slot to
+        the largest count and runs two batched GEMMs (fewer launches, padded FLOPs, reads every slot's
+        weights); 'grouped' uses torch._grouped_mm when available; 'auto' picks bmm when padding
+        waste is bounded by ``bmm_waste``."""
+        cfg = self.v2
+        how = cfg.compute
+        n = xs.shape[0]
+        S, I = self.S, self.I
+        maxc = max(slot_counts) if slot_counts else 0
+        if how == "auto":
+            how = "bmm" if n and maxc * S <= cfg.bmm_waste * n else "loop"
+        if how == "grouped" and n:
+            gm = getattr(torch, "_grouped_mm", None)
+            if gm is not None and getattr(self, "_grouped_ok", True):
+                try:
+                    offs = recv_rs.sum(0).cumsum(0).to(torch.int32)
+                    gu = gm(xs, self.w13.transpose(1, 2), offs=offs)
+                    ys = gm(F.silu(gu[:, :I]) * gu[:, I:], self.w2.transpose(1, 2), offs=offs)
+                    return ys, "grouped"
+                except (RuntimeError, TypeError, NotImplementedError):
+                    self._grouped_ok = False
+            how = "loop"
+        if how == "bmm" and n:
+            tot = recv_rs.sum(0)
+            sstart = tot.cumsum(0) - tot
+            dpos = slot_sorted * maxc + torch.arange(n, device=xs.device) - sstart[slot_sorted]
+            xp = xs.new_zeros((S * maxc, xs.shape[1])).index_copy_(0, dpos, xs).view(S, maxc, -1)
+            gu = torch.bmm(xp, self.w13.transpose(1, 2))
+            yp = torch.bmm(F.silu(gu[..., :I]) * gu[..., I:], self.w2.transpose(1, 2))
+            return yp.reshape(S * maxc, -1)[dpos], "bmm"
+        ys = torch.empty_like(xs)
+        off = 0
+        for j, c in enumerate(slot_counts):
+            if c:
+                seg = xs[off:off + c]
+                gu = F.linear(seg, self.w13[j])
+                ys[off:off + c] = F.linear(F.silu(gu[:, :I]) * gu[:, I:], self.w2[j])
+                off += c
+        return ys, "loop"
 
     def _greedy_exact_host(self, ids):
         """Exact sequential greedy over the whole step: gather every rank's ids, run the CPU
@@ -326,12 +562,17 @@ def read_stats(layers, reset=True):
     if layers and layers[0].ctx.is_cuda():
         torch.cuda.synchronize()
     out = []
+    sink = layers[0].ctx.phase_sink if layers else None
     for m in layers:
         for st in m.stats:
             rec = {k: v for k, v in st.items() if k not in ("timer", "topk", "dst")}
             rec["ms"] = st["timer"].read()
+            if st["timer"].detail:
+                rec["ms_detail"] = st["timer"].read_detail()
             if "topk" in st:
                 rec["topk"], rec["dst"] = st["topk"].numpy(), st["dst"].numpy()
+            if sink is not None:
+                sink.append({k: v for k, v in rec.items() if k not in ("topk", "dst")})
             out.append(rec)
         if reset:
             m.stats.clear()
