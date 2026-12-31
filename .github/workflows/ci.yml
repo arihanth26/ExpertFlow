@@ -45,8 +45,8 @@ jobs:
       - name: Mypy (public contract and public modules)
         run: |
           files="expertflow/api_types.py expertflow/_version.py"
-          for f in expertflow/api.py expertflow/public_cli.py expertflow/server.py expertflow/server/__init__.py; do
-            [ -f "$f" ] && files="$files $f"
+          for f in expertflow/api.py expertflow/public_cli.py expertflow/server expertflow/bench; do
+            [ -e "$f" ] && files="$files $f"
           done
           echo "type checking: $files"
           mypy $files
