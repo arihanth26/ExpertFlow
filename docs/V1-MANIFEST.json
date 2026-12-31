@@ -1,0 +1,67 @@
+{
+ "campaign": "ExpertFlow V1",
+ "status_at_write": "sealed evaluation in progress (19 of 38 final blocks complete)",
+ "written": "2026-12-31T10:40-05:00",
+ "code_commit": "bb491fe7b415169112dc0c460d18aa3cb4e26d48",
+ "models": {
+  "qwen": {
+   "repo": "Qwen/Qwen3-30B-A3B-Instruct-2507",
+   "revision": "0d7cf23991f4"
+  },
+  "mixtral": {
+   "repo": "mistralai/Mixtral-8x7B-Instruct-v0.1",
+   "revision": "602298b38fe3"
+  }
+ },
+ "hardware": "NVIDIA RTX PRO 6000 Blackwell Server Edition, MIG 2g.48gb slices (Qwen 8, Mixtral 4)",
+ "runs": {
+  "qwen": "qwen-779f909bdab24e00",
+  "mixtral": "mixtral-554eff0839c67293"
+ },
+ "base_plans": {
+  "qwen": "qwen-d9de90807b800a38.json",
+  "mixtral": "mixtral-c23bf8225df36b14.json"
+ },
+ "releases_used": {
+  "627dcbabe3c2f2f1": "Qwen calibration and development shards, Mixtral development shards",
+  "71a981403aeb88d2": "Mixtral equivalence and calibration (resubmitted after ECC fault)",
+  "e110469e4cb3ad22": "Qwen equivalence rerun (stock reference without accelerate)",
+  "ee66d5baeeb70000": "Qwen final wave f2 (lockstep drain fix, challenger fix)"
+ },
+ "plan_sha256": {
+  "plans/shards/ef-q-f2-01-b4f23c4577f8a3ec.json": "00af9667aecd66694079c125d19d018bb5d9e018f0048c83c2ad862fac89953a",
+  "plans/shards/ef-q-f2-02-ee9c25dff797454e.json": "ddd1b57add51ebbaa142ffc1c571895b88a55cc4efdb86d5d7c227aed220f9f6",
+  "plans/shards/ef-q-f2-03-b26dcb0a9d9269d0.json": "6d3a7c1cbbfae9b7ee6cfb83a0e0f8ffbb57234cf08ee2284d8469195509afd4",
+  "plans/shards/ef-q-f2-04-0fccf413cfda7700.json": "5bdcfd877afd914af706bc643680f643b68d64f5f451b21953bbba1f84bff58f",
+  "plans/shards/ef-q-f2-05-5923762e5c287d8d.json": "2bcef7b2aa38a9a978e56d3908d672c34fdb303e15444be453459c63cbb021fc",
+  "plans/shards/ef-q-f2-06-4d9d5468815d51b1.json": "365dc0c81efbfbc7136c33b4e9a677cb92ced5093ce6b3c5e7038b846cb24402",
+  "plans/shards/ef-q-f2-07-3197e1a63d0dd18b.json": "502c3a307e539aeddf34c41e715fa96d6ac9077d97b9f850c12dc7135ab8b696",
+  "plans/shards/ef-q-f2-08-102c80a3d066561e.json": "3f992caea53a93b0fff4aa17d0f714c00312cb4ac3b633ec41bece466a78b5a2",
+  "plans/qwen-53b6a1968f5a98b1.json": "0075ef4f3905eb06c7e853b8678a9d532e93b2b0cdd497e8cfe1d2390f402321",
+  "plans/mixtral-c23bf8225df36b14.json": "c482b53788426db7fd4b6314b4c893db4591335cf11aeea607b5ee6f91e6b7a5"
+ },
+ "frozen": {
+  "baseline": {
+   "placement": "uniform",
+   "extra": 16,
+   "policy": "primary"
+  },
+  "candidate": {
+   "placement": "uniform",
+   "extra": 16,
+   "policy": "round_robin"
+  },
+  "label": "diagnostic challenger=D32-round_robin (no qualifying change; selected policy is static)"
+ },
+ "active_jobs": {
+  "ef-q-f2-01": "8144276",
+  "ef-q-f2-02": "8144278",
+  "ef-q-f2-03": "8144280",
+  "ef-q-f2-04": "8144283",
+  "ef-q-f2-05": "8144286",
+  "ef-q-f2-06": "8144288",
+  "ef-q-f2-07": "8144290",
+  "ef-q-f2-08": "8144293"
+ },
+ "protections": "V1 releases, plans, prepared data and slurm scripts are read-only on the cluster; V2 uses a separate remote root and run directories"
+}
