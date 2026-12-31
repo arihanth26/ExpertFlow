@@ -413,7 +413,6 @@ def gen_q5(site):
     R = runs_by_model(site)
     q = R.get("qwen")
     parts = []
-    cr = q["correctness"]
     parts.append(_fig_or_pending(site, "equivalence-flips"))
     gen_rows = []
     for key, run in R.items():

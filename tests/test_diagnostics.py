@@ -231,7 +231,7 @@ def test_cli_end_to_end_with_real_tokenizer(tmp_path):
     from expertflow import smoke
     try:
         ck = smoke.tiny_model(tmp_path)
-    except Exception as e:  # noqa: offline environment
+    except Exception as e:  # offline environment
         pytest.skip(f"tokenizer unavailable: {e!r}")
     data = tmp_path / "data"
     data.mkdir()

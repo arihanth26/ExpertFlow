@@ -618,7 +618,7 @@ def precision_flags():
         f.update(cuda_matmul_allow_tf32=bool(torch.backends.cuda.matmul.allow_tf32),
                  cudnn_allow_tf32=bool(torch.backends.cudnn.allow_tf32),
                  cuda_matmul_allow_bf16_reduced_precision_reduction=bool(torch.backends.cuda.matmul.allow_bf16_reduced_precision_reduction))
-    except Exception as e:  # noqa: newer torch may only expose the fp32_precision API
+    except Exception as e:  # newer torch may only expose the fp32_precision API
         f["flag_error"] = repr(e)[:200]
     for name in ("fp32_precision",):
         try:
