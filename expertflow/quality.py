@@ -206,4 +206,5 @@ def logits_agreement(ref, cand, mask=None):
     neartie = (srt[:, 0] - srt[:, 1]) < 0.05
     return dict(n=int(ref.shape[0]), kl_mean=float(kl.mean()), kl_max=float(kl.max()), cos_min=float(cos.min()), cos_mean=float(cos.mean()),
                 max_abs=float((ref - cand).abs().max()), top1_agree=float(top.mean()),
-                top1_disagree_nontie=int(((top == 0) & ~neartie).sum()), near_ties=int(neartie.sum()))
+                top1_disagree_nontie=int(((top == 0) & ~neartie).sum()), near_ties=int(neartie.sum()),
+                flip_margin_max=float((srt[:, 0] - srt[:, 1])[top == 0].max()) if bool((top == 0).any()) else 0.0)

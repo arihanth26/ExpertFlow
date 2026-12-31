@@ -318,7 +318,11 @@ class Runner:
                         sdev = torch.device("cpu")
                         torch.set_num_threads(max(1, len(os.sched_getaffinity(0))))
                 out["stock_device"] = str(sdev)
-                hf = AutoModelForCausalLM.from_pretrained(self.model_path, dtype=dt, device_map={"": sdev})
+                # no device_map: that path requires `accelerate`, which the cluster environment does not have
+                hf = AutoModelForCausalLM.from_pretrained(self.model_path, dtype=dt)
+                if sdev.type != "cpu":
+                    hf = hf.to(sdev)
+                hf.eval()
                 with torch.no_grad():
                     pos = (mask.cumsum(1) - 1).clamp(min=0).to(sdev)
                     ref = hf(input_ids=ids.to(sdev), attention_mask=mask.to(sdev), position_ids=pos).logits
@@ -365,14 +369,18 @@ class Runner:
             greqs.append(Request(rid, "demo", 0.0, self.tok(t_, add_special_tokens=False).input_ids, 64, i % self.world))
         greqs += [Request(r.rid, r.cls, 0.0, r.prompt_ids, 64, r.rank) for r in reqs]
         gens = {}
-        for pol in variants:
-            self.apply_arm(dict(placement="keep", policy=pol))
-            allr = self.serve(greqs, warm=False)
+        for pol in variants + ["primary_rebatched"]:
+            self.apply_arm(dict(placement="keep", policy=pol.replace("_rebatched", "")))
+            rq = greqs if pol != "primary_rebatched" else \
+                [Request(r.rid, r.cls, r.arrival, r.prompt_ids, r.out_len, (r.rank + 1) % self.world) for r in greqs]
+            allr = self.serve(rq, warm=False)
             gens[pol] = {q["rid"]: q["tokens"] for rr in allr for q in rr["requests"]}
         g0 = gens["primary"]
+        # primary_rebatched: same policy, requests moved to other ranks, so batch composition changes. It is the
+        # generation noise floor: greedy decoding locks in the first bf16 near-tie flip and diverges from there.
         out["generation"] = {pol: dict(exact_sequences=sum(gens[pol][k] == g0[k] for k in g0), n=len(g0),
                                        token_agreement=float(np.mean([np.mean(np.array(gens[pol][k]) == np.array(g0[k])) for k in g0])))
-                             for pol in variants}
+                             for pol in gens}
         out["demo_text"] = {k: self.tok.decode(v, skip_special_tokens=True) for k, v in g0.items() if k.startswith("R")}
         return out
 

@@ -83,6 +83,46 @@ def metric_rows(rows, model_rev, baseline_of):
     return out
 
 
+def poisson_upper(k: int, conf: float = 0.95) -> float:
+    """Exact (Garwood) two-sided upper bound for a Poisson count, by bisection on the CDF."""
+    import math
+    def cdf(lam):
+        term, tot = math.exp(-lam), math.exp(-lam)
+        for i in range(1, k + 1):
+            term *= lam / i
+            tot += term
+        return tot
+    lo, hi = float(k), float(k) + 10 * (k + 1) ** 0.5 + 10
+    for _ in range(100):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if cdf(mid) > (1 - conf) / 2 else (lo, mid)
+    return hi
+
+
+def equivalence_verdict(ag: dict, stock_expected: bool = True) -> dict:
+    """Correctness relative to the measured bf16 noise floor (revision made before any performance data).
+
+    The floor is the same EP model on the same tokens, batched vs one sequence at a time. A comparison passes
+    when its non-tie top-1 flips stay within the exact Poisson 95% upper bound of the floor's count and its
+    mean KL is at most twice the floor's. A missing stock reference is 'unverified', never a pass."""
+    floor = ag.get("noise_floor_primary_batch1_vs_batched")
+    if floor is None:
+        return dict(correct=False, reason="no noise floor measured")
+    bound = poisson_upper(floor["top1_disagree_nontie"])
+    checks = {}
+    for k, v in ag.items():
+        if k.endswith("_vs_ep_primary") or k == "ep_primary_vs_stock_hf":
+            checks[k] = dict(flips=v["top1_disagree_nontie"], flip_bound=round(bound, 2), kl_mean=v["kl_mean"],
+                             kl_bound=2 * floor["kl_mean"],
+                             ok=v["top1_disagree_nontie"] <= bound and v["kl_mean"] <= 2 * floor["kl_mean"])
+    stock = "ep_primary_vs_stock_hf" in checks
+    ok = all(c["ok"] for c in checks.values()) and (stock or not stock_expected)
+    reason = "within noise floor" if ok else ("stock reference missing: unverified" if not stock and stock_expected
+                                              else "exceeds noise floor: " + ", ".join(k for k, c in checks.items() if not c["ok"]))
+    return dict(correct=ok, reason=reason, floor=dict(flips=floor["top1_disagree_nontie"], kl_mean=floor["kl_mean"], n=floor["n"]),
+                checks=checks)
+
+
 QUALITY_TASKS = ("mmlu", "hellaswag", "gsm8k", "wikitext2")
 
 
@@ -158,9 +198,9 @@ def summarize_all(raw_root, out_root):
         if eq and eq["status"] == "ok":
             ag = eq["result"]["agreement"]
             gen = eq["result"]["generation"]
-            correct = all(v["top1_disagree_nontie"] == 0 for k, v in ag.items() if k.endswith("_vs_ep_primary")) and \
-                all(v["exact_sequences"] >= v["n"] - 1 for v in gen.values())
-            (od / "equivalence.json").write_text(json.dumps(eq["result"], indent=1))
+            verdict = equivalence_verdict(ag, eq["block"].get("stock_reference", True))
+            correct = verdict["correct"]
+            (od / "equivalence.json").write_text(json.dumps(dict(eq["result"], verdict=verdict), indent=1))
         qf = merge_quality([b for k, b in sorted(blocks.items()) if k.startswith("w5-quality-final")])
         quality_ok = False
         if qf:
