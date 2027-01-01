@@ -138,8 +138,25 @@ def test_sealed_scope_is_pending_while_gate_invalid(built):
         assert all(t["status"] == "pending" for t in q["headline_sealed"])
 
 
+def test_completed_rejection_is_rendered(built):
+    from expertflow import site_pages as sp
+    site, _ = built
+    q = sp.runs_by_model(site)["qwen"]
+    gate = json.loads((SUMMARY / _run("qwen") / "gate.json").read_text())
+    assert gate["result"]["decision"] == "reject_invalid"  # frozen V1 artifact
+    assert q["sealed"]["status"] == "rejected"
+    assert q["sealed"]["decision"] == "reject_invalid"
+    assert q["headline_sealed"] is None
+    assert "completed, rejected" in sp.gen_sealed_status(site)
+    assert "rejected by the correctness gate" in sp.gen_headline(site)
+    assert "Sealed quality runs are complete." in sp.gen_q5(site)
+
+
 def test_pending_rules():
     assert sd.check_gate(None)["status"] == "pending"
+    rejected = sd.check_gate({"returncode": 0, "result": {"decision": "reject_invalid"}})
+    assert rejected["status"] == "rejected"
+    assert rejected["decision"] == "reject_invalid"
     assert sd.check_gate({"returncode": 1, "stderr": "ValueError"})["status"] == "pending"
     bad = [{"correct": "0", "quality_ok": "0", "memory_ok": "1", "samples_ok": "339"}]
     assert sd.check_pairs(bad)["status"] == "pending"

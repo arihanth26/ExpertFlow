@@ -77,7 +77,7 @@ def test_wheel_contents(dist):
     assert not [n for n in names if n.startswith(("tests/", "lab/", "results/", "plans/", "site/", "ops/"))]
     assert any(n.endswith("licenses/LICENSE") for n in names)
     meta = zipfile.ZipFile(whl).read(f"expertflow-{_version()}.dist-info/METADATA").decode()
-    assert "Requires-Python: >=3.10" in meta
+    assert "Requires-Python: >=3.11" in meta
     assert "License-Expression: Apache-2.0" in meta
     eps = zipfile.ZipFile(whl).read(f"expertflow-{_version()}.dist-info/entry_points.txt").decode()
     for ep in ("expertflow = expertflow.public_cli:main", "ef = expertflow.cli:main",

@@ -65,8 +65,8 @@ node qa/qa.mjs                            # browser checks at the /ExpertFlow/ s
       <h2 id="limits">7. Limitations</h2>
       <ul>
         <li>One hardware configuration: MIG slices without peer-to-peer links. Faster interconnects or larger batches may change the balance between dispatch overhead and load imbalance.</li>
-        <li>The sealed final evaluation is still running; its results are shown as pending until complete.</li>
-        <li>The Qwen distributed path against the stock model is not verified under the predeclared rule (21 non-tie flips against a bound of 17.08) and is being investigated.</li>
+        <li>The sealed final evaluation has its own correctness gate; see <a href="results.html">Results</a> for the verdict.</li>
+        <li>The Qwen distributed path against the stock model is not verified under the predeclared rule (21 non-tie flips against a bound of 17.08) in V1. A later float32 diagnostic is documented separately in <a href="https://github.com/arihanth26/ExpertFlow/blob/main/docs/correctness.md">the correctness report</a>; it does not amend the V1 decision.</li>
         <li>HumanEval is not run: executing generated code needs an authorized sandbox.</li>
         <li>Energy per token and dollar cost are unavailable: power cannot be attributed to one MIG slice, and no documented hourly rate is recorded.</li>
         <li>Per-request p99 is not reported for 256-request sets; it is below the predeclared 10,000-event floor.</li>

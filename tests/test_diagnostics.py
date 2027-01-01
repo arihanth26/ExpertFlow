@@ -216,7 +216,9 @@ def test_negative_control_detects_and_localizes_a_corrupted_expert(tiny):
     cap.reset()
     eq.run_tfm(model, T["moe_in"], peer, cap)
     tfm = eq.compare_records(T, cap.records(), "tfm")
-    assert tfm[0]["moe_out_matched"]["rel"] == 0.0 and tfm[1]["moe_out_matched"]["rel"] > 1e-4
+    # Floating-point kernels may differ by a few ULPs on the unmodified layer. Keep the
+    # injected-error threshold and the independent localization checks unchanged.
+    assert tfm[0]["moe_out_matched"]["rel"] <= 1e-6 and tfm[1]["moe_out_matched"]["rel"] > 1e-4
     v = dict(spec=dict(dtype="float32"), fr=fr, tfl=tfl, tfm=tfm, logits_vs_T32=eq.logits_metrics(T["logits"], lg))
     d = verdict.defect(v, tiny["p1"])
     assert d["status"] == "fail" and d["D2"]["status"] == "fail" and d["D2"]["first_fail_layer"] == 1, d

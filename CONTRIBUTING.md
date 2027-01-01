@@ -52,7 +52,7 @@ close other jobs that use those ports.
 
 ## Style
 
-- Python 3.10 or newer. `ruff check .` must pass. New modules must not add entries to the per-file ignore list in
+- Python 3.11 or newer. `ruff check .` must pass. New modules must not add entries to the per-file ignore list in
   `pyproject.toml`; the existing entries cover research modules that will be cleaned up over time.
 - `ruff format` is not yet enforced for the existing modules. Format new files with it.
 - Public types live in `expertflow/api_types.py`, which is a contract shared by the Python API, the CLI, the server and

@@ -21,7 +21,7 @@ python -m venv .venv && . .venv/bin/activate
 pip install -e .                    # [unverified]
 ```
 
-Requirements: Python 3.10 or newer, torch, transformers 5.25 or newer, safetensors, huggingface_hub, numpy,
+Requirements: Python 3.11 or 3.12, torch, transformers 5.25 or newer, safetensors, huggingface_hub, numpy,
 tokenizers. A CUDA GPU is needed only for real models.
 
 ## 2. Check the environment

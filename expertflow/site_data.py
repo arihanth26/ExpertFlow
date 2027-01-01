@@ -116,6 +116,11 @@ def check_gate(gate):
         return pending("The sealed evaluation is still running; the gate has not been applied yet.")
     if gate.get("returncode", 0) != 0 or gate.get("stderr"):
         return pending("The gate input was flagged invalid and is being corrected; no sealed decision is shown.")
+    result = gate.get("result")
+    decision = result.get("decision") if isinstance(result, dict) else gate.get("decision")
+    if decision == "reject_invalid":
+        return {"status": "rejected", "decision": decision,
+                "reason": "The original correctness check failed. Timing is descriptive only."}
     if "result" not in gate and "decision" not in gate and "promote" not in gate:
         return pending("The gate output has no decision yet.")
     return {"status": "ok"}
@@ -744,7 +749,7 @@ def build(root, results_dir=None, out_dir=None, base="/ExpertFlow/", figures=Tru
             run["arms"]["J"] = arm_table(rows, "J", None, "development")
             run["arms"]["Z"] = arm_table(rows, "Z", None, "development")
             run["headline_dev"] = headline_dev(rows, dc if dc.get("status") == "ok" else None, quality_dev, meta)
-            run["headline_sealed"] = headline_sealed(sealed) if sealed["status"] != "ok" else None
+            run["headline_sealed"] = headline_sealed(sealed) if sealed["status"] == "pending" else None
         if model_key == "mixtral":
             run["arms"]["X"] = arm_table(rows, "X", None)
             run["cross_check"] = paired_by_set(rows, "X", "X-baseline", "elapsed_s")

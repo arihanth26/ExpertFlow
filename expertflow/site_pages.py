@@ -219,7 +219,11 @@ def gen_headline(site):
            'Each tile names its own comparison.</p><div class="tiles">']
     out += [_tile(t) for t in dev]
     out.append('</div></div><div role="tabpanel" id="panel-sealed" aria-labelledby="tab-sealed" hidden>')
-    if sealed:
+    if q["sealed"].get("decision") == "reject_invalid":
+        out.append('<p class="small"><b>Completed, rejected by the correctness gate.</b> '
+                   'The original evaluation did not establish a validated speedup; timings are descriptive only. '
+                   'The later float32 diagnostic investigates the original reference discrepancy but does not change the verdict.</p>')
+    elif sealed:
         sp = q["sealed"].get("progress") or {}
         out.append(f'<p class="small muted">Sealed comparison: static policy (uniform placement, primary dispatch) against a '
                    f'labeled diagnostic challenger (round-robin copy dispatch), on held-out test workloads. '
@@ -441,11 +445,13 @@ def gen_q5(site):
         parts.append(f'<p class="small">WikiText-2 perplexity (reported separately, never combined with accuracy): '
                      f'{w["base"]:.4f} with hash vs {w["cand"]:.4f} with the selected policy, a relative change of '
                      f'{w["rel"] * 100:+.3f}% over {w["tokens"]:,} tokens (margin +1%).</p>')
-    sq = q["sealed"].get("quality_partial")
-    parts.append('<div class="pending-panel"><b>Sealed quality: pending.</b> The full-test quality runs are part of the sealed '
-                 'evaluation and are not complete' + (f' (missing: {esc(", ".join(q["sealed"]["progress"].get("quality_missing") or []))})' if q["sealed"]["progress"].get("quality_missing") else "") +
-                 '. HumanEval is not run: executing generated code needs an authorized sandbox.</div>')
-    del sq
+    if q["sealed"]["progress"].get("quality_complete"):
+        parts.append('<p class="small"><b>Sealed quality runs are complete.</b> This is separate from the '
+                     'sealed performance verdict. HumanEval was not run.</p>')
+    else:
+        parts.append('<div class="pending-panel"><b>Sealed quality: pending.</b> The full-test quality '
+                     'runs are not complete' + (f' (missing: {esc(", ".join(q["sealed"]["progress"].get("quality_missing") or []))})' if q["sealed"]["progress"].get("quality_missing") else "") +
+                     '. HumanEval was not run.</div>')
     return "\n".join(parts)
 
 
@@ -554,6 +560,9 @@ def gen_sealed_status(site):
         return ""
     s = q["sealed"]
     sp = s.get("progress") or {}
+    if s.get("decision") == "reject_invalid":
+        return ('<span class="badge">Sealed evaluation: completed, rejected</span> '
+                f'<span class="small muted">{esc(s["reason"])}</span>')
     if s.get("status") == "ok":
         return '<span class="badge badge-good">Sealed evaluation complete</span>'
     return (f'<span class="badge badge-pending">Sealed evaluation: pending</span> <span class="small muted">'

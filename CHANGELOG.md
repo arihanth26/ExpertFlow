@@ -11,11 +11,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Open-source release infrastructure: Apache-2.0 `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES.md`, contribution guide,
   code of conduct, security policy, roadmap, release checklist, issue and pull request templates, `CITATION.cff`.
-- Packaging: `pyproject.toml` with a setuptools build, version from `expertflow/_version.py`, Python 3.10 to 3.12,
+- Packaging: `pyproject.toml` with a setuptools build, version from `expertflow/_version.py`, Python 3.11 to 3.12,
   optional dependency groups (`server`, `bench`, `gpu`, `research`, `dev`, `docs`, `all`) and the `expertflow`, `ef`,
   `expertflow-server` and `expertflow-bench` console scripts.
 - Continuous integration: lint, type check of the public contract, CPU unit and distributed (gloo) tests on Python
-  3.10, 3.11 and 3.12, wheel and sdist build, fresh-environment install smoke test. GPU tests run only on manual
+  3.11 and 3.12, wheel and sdist build, fresh-environment install smoke test. GPU tests run only on manual
   dispatch to a self-hosted runner.
 - Container recipe (`Dockerfile`) and HPC instructions for Apptainer and Singularity (`docs/container.md`).
 - Developer documentation: installation, hardware, models, configuration, architecture, troubleshooting, limitations.
@@ -23,7 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- Minimum Python version lowered from 3.11 to 3.10.
+- Require Python 3.11 or newer: the required Transformers release does not support Python 3.10.
 - `SAFE_DEFAULT_DISPATCH` and `SAFE_DEFAULT_PLACEMENT` are annotated `Final` so type checkers infer their literal types.
 
 ### Fixed

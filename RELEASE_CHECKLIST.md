@@ -30,7 +30,7 @@ Legend: `[x]` done and verified, `[ ]` open, `[~]` partly done (see note).
       modules: api.py, diagnostics/phase1.py, v2/core.py, tests/test_api.py, tests/test_diagnostics.py)
 - [~] `mypy` passes on `expertflow/api_types.py` (yes) and the public modules (no: 35 Optional-narrowing errors in
       api.py and server/ in the trial merge; the CI step is advisory until fixed)
-- [ ] `python -m pytest -m "not gpu"` passes on Python 3.10, 3.11 and 3.12 (CI)
+- [ ] `python -m pytest -m "not gpu"` passes on Python 3.11 and 3.12 (CI)
 - [ ] `tests/test_dist.py` (gloo, 1, 2, 4 ranks) passes
 - [ ] GPU tests pass on the tested hardware, or are reported as not run
 - [ ] Numerical correctness: equivalence verdicts for every model in `results/summary/*/equivalence.json` reviewed

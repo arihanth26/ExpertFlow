@@ -136,7 +136,18 @@ async function main() {
   check('every chart image loads', imgs.length > 5 && imgs.every((i) => i.w > 0), imgs.filter((i) => !i.w).map((i) => i.src).join(','));
   check('every chart has alt text', imgs.every((i) => i.alt > 40));
   await page.click('#tab-sealed');
-  check('sealed tab shows pending tiles', (await page.locator('#panel-sealed .badge-pending').count()) === 6);
+  const sealedStatus = await page.locator('#panel-sealed').innerText();
+  const pendingTiles = await page.locator('#panel-sealed .badge-pending').count();
+  const siteData = JSON.parse(fs.readFileSync(path.join(here, '..', 'dist', 'data', 'site.json'), 'utf8'));
+  const sealed = Object.values(siteData.runs).find((run) => run.model_key === 'qwen').sealed;
+  const expected = sealed.decision === 'reject_invalid'
+    ? /rejected by the correctness gate/i.test(sealedStatus) && pendingTiles === 0
+    : sealed.status === 'pending'
+      ? pendingTiles === 6
+      : /sealed results are available/i.test(sealedStatus) && pendingTiles === 0;
+  check('sealed tab matches the recorded gate status', expected, sealed.decision || sealed.status);
+  check('completed sealed quality is not mislabeled pending', !sealed.progress.quality_complete ||
+    (await page.locator('body').innerText()).includes('Sealed quality runs are complete.'));
   await page.selectOption('[data-filter="model"]', 'mixtral');
   const rows = await page.$$eval('#all-measures tbody tr', (trs) => trs.filter((t) => !t.hidden).map((t) => t.dataset.model));
   check('model filter shows only Mixtral rows', rows.length > 0 && rows.every((m) => m === 'mixtral'), `${rows.length} rows`);

@@ -11,7 +11,7 @@ ExpertFlow is installed from a source checkout. It is not published on PyPI.
 
 | Component | Requirement |
 |---|---|
-| Python | 3.10, 3.11 or 3.12 (CI tests all three; the research campaign used 3.11) |
+| Python | 3.11 or 3.12 (CI tests both; the research campaign used 3.11) |
 | Operating system | Linux for GPU runs. CPU tests also run on macOS (see [troubleshooting](troubleshooting.md)) |
 | PyTorch | 2.4 or newer (the research campaign used 2.14) |
 | Transformers | 5.25 or newer (the research campaign used 5.25.1) |
