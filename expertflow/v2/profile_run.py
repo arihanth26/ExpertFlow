@@ -88,16 +88,20 @@ def build_reqs(runner, b):
 
 
 def verify_freeze(runner, b):
-    """V2-C blocks may read the held-out pool only when <run>/frozen_v2.json exists, its sha256 equals the
-    block's ``frozen_sha256``, and the pool's manifest matches the sha256 recorded at freeze time.
+    """Held-out blocks may read the pool only when the run's frozen file exists, its sha256 equals the
+    block's ``frozen_sha256``, and the pool's manifest matches the sha256 recorded at freeze time. The frozen
+    file is frozen_v2.json (V2-C) or, for V3-C blocks that name it, frozen_v3.json.
     Returns the held-out data directory (sibling 'v2c' of the prepared data directory)."""
     import hashlib
-    f = Path(runner.run_dir) / "frozen_v2.json"
+    name = b.get("frozen_file", "frozen_v2.json")
+    if name not in ("frozen_v2.json", "frozen_v3.json"):
+        raise RuntimeError(f"unknown frozen file {name!r}")
+    f = Path(runner.run_dir) / name
     if not f.exists():
-        raise RuntimeError("V2-C block without frozen_v2.json in the run directory")
+        raise RuntimeError(f"held-out block without {name} in the run directory")
     sha = hashlib.sha256(f.read_bytes()).hexdigest()
     if sha != b.get("frozen_sha256"):
-        raise RuntimeError("frozen_v2.json does not match the block's frozen_sha256")
+        raise RuntimeError(f"{name} does not match the block's frozen_sha256")
     fz = json.loads(f.read_text())
     d = Path(runner.data_dir).parent / "v2c"  # no resolve(): prepared may be a symlink into V1 data
     man = d / "manifest.json"
