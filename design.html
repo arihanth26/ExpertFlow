@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<title>System Design | ExpertFlow</title>
+<meta name="description" content="How ExpertFlow routes tokens to expert copies, decides when to move weights, and how the evaluation and this website are built.">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="assets/img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/site.css">
+<script type="module" src="assets/js/common.js"></script>
+
+<script type="module" src="assets/js/design.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="bar">
+    <a class="brand" href="index.html" aria-label="ExpertFlow home">
+      <svg viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="14" width="6" height="11" rx="1.5" fill="#257de0"/><rect x="10" y="4" width="6" height="21" rx="1.5" fill="#f47230"/><rect x="19" y="10" width="6" height="15" rx="1.5" fill="#257de0"/></svg>
+      ExpertFlow
+    </a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <ul>
+<li><a href="index.html">Home</a></li>
+<li><a href="inside.html">Inside ExpertFlow</a></li>
+<li><a href="design.html" aria-current="page">System Design</a></li>
+<li><a href="results.html">Results</a></li>
+<li><a href="reproduce.html">Reproduce</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="section" style="padding-top:34px">
+    <div class="wrap">
+      <h1 style="font-size:clamp(1.8rem,3.4vw,2.5rem)">System Design</h1>
+      <p class="lead">The engine from request to token: the serving front end, the expert-parallel MoE layer with its pluggable dispatch decision, placement and copies, profiling and calibration, and the benchmark and gate that judge every result. Click or tab to any box for its input, action, output, tradeoff and source file.</p>
+
+      <div class="scope-tabs" role="tablist" aria-label="Architecture view" id="arch-tabs">
+        <button role="tab" class="tab" id="v-engine" data-view="engine" aria-controls="arch-view" aria-selected="true">Engine architecture</button>
+        <button role="tab" class="tab" id="v-req" data-view="request" aria-controls="arch-view" aria-selected="false" tabindex="-1">Research engine: one request</button>
+        <button role="tab" class="tab" id="v-place" data-view="placement" aria-controls="arch-view" aria-selected="false" tabindex="-1">Placement decisions</button>
+        <button role="tab" class="tab" id="v-eval" data-view="evaluation" aria-controls="arch-view" aria-selected="false" tabindex="-1">Evaluation and website</button>
+      </div>
+      <div class="arch">
+        <div class="arch-canvas" role="tabpanel" id="arch-view" aria-labelledby="v-engine">
+          <div id="arch-svg"><p class="small muted">The diagram needs JavaScript. Every component is also listed below.</p></div>
+          <div class="legend" aria-label="Diagram legend">
+            <span><svg viewBox="0 0 34 12" aria-hidden="true"><path d="M1 6H33" stroke="#257de0" stroke-width="1.6"/></svg>token data (small, every layer)</span>
+            <span><svg viewBox="0 0 34 12" aria-hidden="true"><path d="M1 6H33" stroke="#f47230" stroke-width="5" stroke-dasharray="9 6"/></svg>expert weights (large, rare)</span>
+            <span><svg viewBox="0 0 34 12" aria-hidden="true"><path d="M1 6H33" stroke="#8a8a85" stroke-width="1.5" stroke-dasharray="3 4"/></svg>control and decisions</span>
+            <span><svg viewBox="0 0 34 12" aria-hidden="true"><path d="M1 6H33" stroke="#555" stroke-width="1.5"/></svg>flow and loops</span>
+            <span><svg viewBox="0 0 34 12" aria-hidden="true"><rect x="1" y="1" width="32" height="10" rx="3" fill="none" stroke="#c9c9c4" stroke-dasharray="5 5"/></svg>where it runs / repeats</span>
+          </div>
+          <div class="btn-row" style="margin-top:10px">
+            <button type="button" class="btn btn-ghost" id="arch-follow">Walk through step by step</button>
+            <span class="small muted" id="arch-follow-status" aria-live="polite"></span>
+          </div>
+        </div>
+        <aside class="card arch-panel" id="arch-detail" aria-live="polite">
+          <h3 id="ad-title">Pick a component</h3>
+          <p class="small muted" id="ad-hint">Click or tab to a box in the diagram.</p>
+          <dl id="ad-body"></dl>
+        </aside>
+      </div>
+      <details>
+        <summary>All components as a list</summary>
+        <div class="details-body" id="arch-list"></div>
+      </details>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <h2>Per-token decisions and occasional decisions</h2>
+      <div class="table-wrap">
+        <table>
+          <caption>Two time scales. The fast path never changes which experts are chosen; the slow path never runs inside a layer.</caption>
+          <thead><tr><th scope="col"></th><th scope="col">Copy choice (dispatch)</th><th scope="col">Placement update (controller)</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">How often</th><td>Every token, every MoE layer, every step</td><td>At most once every H steps, usually never</td></tr>
+            <tr><th scope="row">Decides</th><td>Which identical copy of a chosen expert does the work</td><td>Which experts have extra copies, and on which GPU</td></tr>
+            <tr><th scope="row">Moves</th><td>Token data (a few KB per token)</td><td>Expert weights (9 MB per Qwen expert copy)</td></tr>
+            <tr><th scope="row">Cost measured here</th><td>Dispatch decision 0.10 ms (primary) vs 0.29 ms (round robin) per layer step</td><td>About 2,073 ms stall per move (calibration)</td></tr>
+            <tr><th scope="row">Policies</th><td>primary, hash, round robin, local first, exact greedy (CPU), GPU water-fill</td><td>static uniform, prefix-fit, EPLB-style, peak-only, controller presets</td></tr>
+            <tr><th scope="row">Code</th><td><a href="https://github.com/arihanth26/ExpertFlow/blob/main/expertflow/dispatch.py"><code>expertflow/dispatch.py</code></a>, <a href="https://github.com/arihanth26/ExpertFlow/blob/main/expertflow/ep.py"><code>ep.py</code></a></td><td><a href="https://github.com/arihanth26/ExpertFlow/blob/main/expertflow/controller.py"><code>expertflow/controller.py</code></a>, <a href="https://github.com/arihanth26/ExpertFlow/blob/main/expertflow/placement.py"><code>placement.py</code></a></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="objective">
+    <div class="wrap prose">
+      <h2>The implemented objective</h2>
+      <p>The controller predicts how long a layer takes from the busiest GPU's work. For a placement <span class="math inline" data-tex="P"><span class="math-fallback">P</span></span> and a representative batch <span class="math inline" data-tex="b"><span class="math-fallback">b</span></span> (the per-step mean of one decision interval):</p>
+      <div class="math display" data-tex="\begin{gathered} C_b = c_0 + c_1 \max_r \mathrm{load}_r(P,b), \\ N_b = n_0 + n_1 \max_r \mathrm{remote}_r(P,b) \end{gathered}"><span class="math-fallback">C_b = c0 + c1 * max_r load_r(P, b);   N_b = n0 + n1 * max_r remote_r(P, b)</span></div>
+      <div class="math display" data-tex="t_b(P) = C_b + N_b - \rho\,\min(C_b, N_b)"><span class="math-fallback">t_b(P) = C_b + N_b - rho * min(C_b, N_b)</span></div>
+      <p><span class="math inline" data-tex="C"><span class="math-fallback">C</span></span> is grouped expert compute on the busiest GPU, <span class="math inline" data-tex="N"><span class="math-fallback">N</span></span> is sending and returning token data for the busiest link, and <span class="math inline" data-tex="\rho"><span class="math-fallback">rho</span></span> is how much the two overlap. The coefficients come from calibration runs only (Qwen fit: <span class="math inline" data-tex="c_0=1.055"><span class="math-fallback">c_0=1.055</span></span>, <span class="math inline" data-tex="c_1=-0.000080"><span class="math-fallback">c_1=-0.000080</span></span>, <span class="math inline" data-tex="n_0=0.596"><span class="math-fallback">n_0=0.596</span></span>, <span class="math inline" data-tex="n_1=0.000290"><span class="math-fallback">n_1=0.000290</span></span> ms, <span class="math inline" data-tex="\rho=0.00"><span class="math-fallback">rho=0.00</span></span>; mean absolute error 1.00 ms over 72,960 layer steps).</p>
+      <div class="math display" data-tex="J(P) = \frac{1}{W}\sum_{w=1}^{W} t_{b_w}(P) \;+\; \frac{\lambda\,M(P_{\text{cur}},P) + A}{H}"><span class="math-fallback">J(P) = mean over the last W intervals of t_b(P) + (lambda * M(P_cur, P) + A) / H</span></div>
+      <div class="math display" data-tex="\begin{gathered} \text{move to } P^\star = \arg\min_{P\in\mathcal{C}(P_{\text{cur}})} J(P) \\ \text{only if}\quad J(P^\star) < (1-g)\,J(P_{\text{cur}}) \end{gathered}"><span class="math-fallback">move to P* = argmin over candidates of J(P), only if J(P*) &lt; (1 - g) * J(P_cur)</span></div>
+      <p><span class="math inline" data-tex="M"><span class="math-fallback">M</span></span> is the measured exposed copy stall, <span class="math inline" data-tex="A"><span class="math-fallback">A</span></span> the measured planning time, <span class="math inline" data-tex="H"><span class="math-fallback">H</span></span> the decision interval in steps, <span class="math inline" data-tex="\lambda"><span class="math-fallback">lambda</span></span> a weight on move cost and <span class="math inline" data-tex="g"><span class="math-fallback">g</span></span> a guard margin. Presets: conservative <span class="math inline" data-tex="W=1,\lambda=2,g=0.07"><span class="math-fallback">W=1,lambda=2,g=0.07</span></span>; speed <span class="math inline" data-tex="\lambda=1"><span class="math-fallback">lambda=1</span></span>; smoothed <span class="math inline" data-tex="W=2,\lambda=1"><span class="math-fallback">W=2,lambda=1</span></span>; guard3 <span class="math inline" data-tex="g=0.03"><span class="math-fallback">g=0.03</span></span>; noguard <span class="math inline" data-tex="g=0"><span class="math-fallback">g=0</span></span>; nocharge <span class="math inline" data-tex="\lambda=0"><span class="math-fallback">lambda=0</span></span> (an ablation).</p>
+      <p><b>Constraints</b> on every candidate placement:</p>
+      <div class="math display" data-tex="\begin{gathered} \sum_{r} x_{e,r} \ge 1\ \ \forall e,\qquad \sum_{e} x_{e,r} = S\ \ \forall r, \\ \bigl|\{\text{changed slots}\}\bigr| \le m_{\max}, \\ \text{bytes}_r(P) \le \text{memory}_r\ \ \forall r \end{gathered}"><span class="math-fallback">every expert keeps at least one copy; every GPU has exactly S slots; at most m_max changed slots per decision; resident bytes fit each GPU's memory</span></div>
+      <p>with <span class="math inline" data-tex="S = E/R + \text{extra}/R"><span class="math-fallback">S = E/R + extra/R</span></span> slots per GPU (Qwen: <span class="math inline" data-tex="128/8 + 16/8 = 18"><span class="math-fallback">128/8 + 16/8 = 18</span></span>). The migration cost model is</p>
+      <div class="math display" data-tex="M(P_{\text{cur}},P) = m_0 + \frac{\max_r \text{bytes moved to } r}{\text{bandwidth}}"><span class="math-fallback">M = fixed stall + (largest bytes moved to any one GPU) / bandwidth</span></div>
+      <p>Per token, the dispatch rule never changes the router's choice of expert <span class="math inline" data-tex="e"><span class="math-fallback">e</span></span>; it only picks a GPU <span class="math inline" data-tex="r"><span class="math-fallback">r</span></span> from the GPUs that hold a copy, <span class="math inline" data-tex="R(e)"><span class="math-fallback">R(e)</span></span>. Water-fill approximates</p>
+      <div class="math display" data-tex="\min_{y}\ \max_r \sum_{(t,e)} y_{t,e,r}\quad\text{s.t.}\quad \sum_{r\in R(e)} y_{t,e,r} = 1,\ \ y_{t,e,r}\in\{0,1\}"><span class="math-fallback">minimize the busiest GPU's assignment count, where each (token, expert) pair goes to exactly one GPU holding that expert</span></div>
+      <p class="small muted">Source: <a href="https://github.com/arihanth26/ExpertFlow/blob/main/expertflow/controller.py"><code>expertflow/controller.py</code></a> (CostModel, PlacementController, choose_interval), <a href="https://github.com/arihanth26/ExpertFlow/blob/main/expertflow/placement.py"><code>placement.py</code></a> (candidates, slot moves), <a href="https://github.com/arihanth26/ExpertFlow/blob/main/expertflow/dispatch.py"><code>dispatch.py</code></a> (policies).</p>
+
+      <details id="breakeven">
+        <summary>Example: migration break-even with every exposed cost</summary>
+        <div class="details-body">
+          <p>Measured on Qwen3-30B-A3B, 8 slices, during calibration <span class="badge badge-measured">measured</span>, then combined <span class="badge badge-derived">derived</span>:</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th scope="col">Cost or saving</th><th scope="col" class="num">Value</th><th scope="col">Where it comes from</th></tr></thead>
+            <tbody>
+              <tr><td>Fixed stall to stage, checksum and switch</td><td class="num">2,056 ms</td><td>calibration fit of migration runs</td></tr>
+              <tr><td>Weights per expert copy</td><td class="num">9 MB</td><td>tensor sizes</td></tr>
+              <tr><td>Bandwidth term in the model</td><td class="num">10 GB/s</td><td>cost model parameter</td></tr>
+              <tr><td>Measured migration runs</td><td class="num">1,365 to 1,784 ms</td><td>2 to 4 copies per run</td></tr>
+              <tr><td>Total exposed cost of one move, <span class="math inline" data-tex="M"><span class="math-fallback">M</span></span></td><td class="num">2,073 ms</td><td>used by the controller</td></tr>
+              <tr><td>Predicted saving per decode step, <span class="math inline" data-tex="s"><span class="math-fallback">s</span></span></td><td class="num">0.0009 ms</td><td>layer-time model, best candidate vs current</td></tr>
+              <tr><td>Break-even interval <span class="math inline" data-tex="H = \lceil M / s \rceil"><span class="math-fallback">H = lceil M / s rceil</span></span></td><td class="num">2,312,560 steps</td><td><code>choose_interval</code></td></tr>
+              <tr><td>How long the busy set of experts persists</td><td class="num">about 128 steps</td><td>measured overlap of top experts across horizons</td></tr>
+              <tr><td>Net at that horizon, <span class="math inline" data-tex="s \cdot 128 - M"><span class="math-fallback">s cdot 128 - M</span></span></td><td class="num">-2,073 ms</td><td>never reaches zero</td></tr>
+            </tbody>
+          </table></div>
+          <p style="margin-top:10px">Because the payback would take millions of steps while the busy pattern changes within about a hundred, the rule is: leave the map unchanged. Mixtral gives the same answer (2,657 ms per move, 622,546 steps to break even). The planning time <span class="math inline" data-tex="A"><span class="math-fallback">A</span></span> is small next to <span class="math inline" data-tex="M"><span class="math-fallback">M</span></span> and is charged too. <a href="results.html#q3">See the payback chart</a>.</p>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap prose">
+      <h2>Failure and rollback</h2>
+      <ol>
+        <li><b>Stage.</b> Each GPU copies the weights for its changed slots into separate buffers with point-to-point transfers. Serving continues on the old map.</li>
+        <li><b>Verify.</b> Every GPU checks a checksum of each staged expert against the source copy.</li>
+        <li><b>Agree.</b> Rank 0 decides and broadcasts the new map; after staging, all GPUs combine their success flags (an all-reduce of the minimum), so one failure anywhere stops the switch everywhere.</li>
+        <li><b>Switch.</b> Between steps, every GPU installs the staged slots and bumps the map version at the same step boundary, so no token is ever routed with a mixed map.</li>
+        <li><b>Roll back.</b> If any checksum fails or any GPU cannot stage, the staged buffers are discarded and the old map stays in force. The move counts as a cost with no benefit.</li>
+      </ol>
+      <p class="small muted">Code: <a href="https://github.com/arihanth26/ExpertFlow/blob/main/expertflow/ep.py"><code>expertflow/ep.py</code></a> (<code>stage</code>, <code>commit</code>, checksums, and a fault-injection switch for forcing a rollback). Tests: dispatch conservation and stale-map detection in <code>tests/test_core.py</code>; the distributed layer against a dense reference in <code>tests/test_dist.py</code>.</p>
+    </div>
+  </section>
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <div>ExpertFlow: replica dispatch and payback-gated expert placement for mixture-of-experts inference.</div>
+    <div><a href="https://github.com/arihanth26/ExpertFlow">Source on GitHub</a> · <a href="reproduce.html">Reproduce</a> · Data built 2027-01-01 (build e5438a6f0787)</div>
+  </div>
+</footer>
+
+</body>
+</html>

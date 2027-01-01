@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<base href="/ExpertFlow/">
+<title>Page not found | ExpertFlow</title>
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="assets/img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/site.css">
+<script type="module" src="assets/js/common.js"></script>
+
+<script>
+  // Clean URLs: /ExpertFlow/inside or /ExpertFlow/inside/ -> inside.html (hash and query kept).
+  (function () {
+    var base = document.querySelector('base') ? new URL(document.querySelector('base').href).pathname : '/';
+    var p = location.pathname;
+    if (p.indexOf(base) === 0) p = p.slice(base.length);
+    p = p.replace(/\/+$/, '').toLowerCase();
+    var map = { 'home': 'index.html', 'index': 'index.html', 'inside': 'inside.html', 'inside-expertflow': 'inside.html',
+      'design': 'design.html', 'system-design': 'design.html', 'results': 'results.html', 'reproduce': 'reproduce.html' };
+    if (map[p]) location.replace(base + map[p] + location.search + location.hash);
+  })();
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="bar">
+    <a class="brand" href="index.html" aria-label="ExpertFlow home">
+      <svg viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="14" width="6" height="11" rx="1.5" fill="#257de0"/><rect x="10" y="4" width="6" height="21" rx="1.5" fill="#f47230"/><rect x="19" y="10" width="6" height="15" rx="1.5" fill="#257de0"/></svg>
+      ExpertFlow
+    </a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <ul>
+<li><a href="index.html">Home</a></li>
+<li><a href="inside.html">Inside ExpertFlow</a></li>
+<li><a href="design.html">System Design</a></li>
+<li><a href="results.html">Results</a></li>
+<li><a href="reproduce.html">Reproduce</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="section">
+    <div class="wrap prose">
+      <h1>Page not found</h1>
+      <p class="lead">That address does not exist on this site. Try one of these:</p>
+      <ul>
+        <li><a href="index.html">Home</a></li>
+        <li><a href="inside.html">Inside ExpertFlow</a></li>
+        <li><a href="design.html">System Design</a></li>
+        <li><a href="results.html">Results</a></li>
+        <li><a href="reproduce.html">Reproduce</a></li>
+      </ul>
+    </div>
+  </section>
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <div>ExpertFlow: replica dispatch and payback-gated expert placement for mixture-of-experts inference.</div>
+    <div><a href="https://github.com/arihanth26/ExpertFlow">Source on GitHub</a> · <a href="reproduce.html">Reproduce</a> · Data built 2027-01-01 (build e5438a6f0787)</div>
+  </div>
+</footer>
+
+</body>
+</html>

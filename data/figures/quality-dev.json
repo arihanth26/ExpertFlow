@@ -1,0 +1,40 @@
+{
+ "id": "quality-dev",
+ "title": "Task quality, selected policy vs hash dispatch (Qwen, development subsets)",
+ "units": "percentage points; paired bootstrap 95% interval",
+ "source": "results/summary/<run>/quality_dev.json paired",
+ "data": [
+  {
+   "task": "mmlu_acc_pp",
+   "diff_pp": -0.25,
+   "ci_lo": -0.75,
+   "ci_hi": 0.0,
+   "n": 400,
+   "margin_pp": -1.0
+  },
+  {
+   "task": "hellaswag_acc_pp",
+   "diff_pp": 0.0,
+   "ci_lo": -0.75,
+   "ci_hi": 0.75,
+   "n": 400,
+   "margin_pp": -1.0
+  },
+  {
+   "task": "hellaswag_accnorm_pp",
+   "diff_pp": -1.0,
+   "ci_lo": -2.0,
+   "ci_hi": -0.25,
+   "n": 400,
+   "margin_pp": -1.0
+  },
+  {
+   "task": "gsm8k_em_pp",
+   "diff_pp": 1.0416666666666667,
+   "ci_lo": 0.0,
+   "ci_hi": 3.125,
+   "n": 96,
+   "margin_pp": -2.0
+  }
+ ]
+}

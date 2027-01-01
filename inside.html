@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<title>Inside ExpertFlow: a recorded request replay</title>
+<meta name="description" content="Replay recorded requests through Qwen3-30B-A3B on 8 GPU slices: tokens, router choices, expert copies, GPU work and answers, with hash and water-fill dispatch side by side.">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="assets/img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/site.css">
+<script type="module" src="assets/js/common.js"></script>
+
+<script type="module" src="assets/js/replay.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="bar">
+    <a class="brand" href="index.html" aria-label="ExpertFlow home">
+      <svg viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="14" width="6" height="11" rx="1.5" fill="#257de0"/><rect x="10" y="4" width="6" height="21" rx="1.5" fill="#f47230"/><rect x="19" y="10" width="6" height="15" rx="1.5" fill="#257de0"/></svg>
+      ExpertFlow
+    </a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <ul>
+<li><a href="index.html">Home</a></li>
+<li><a href="inside.html" aria-current="page">Inside ExpertFlow</a></li>
+<li><a href="design.html">System Design</a></li>
+<li><a href="results.html">Results</a></li>
+<li><a href="reproduce.html">Reproduce</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="section" style="padding-top:34px;padding-bottom:20px">
+    <div class="wrap">
+      <h1 style="font-size:clamp(1.8rem,3.4vw,2.5rem)">Inside ExpertFlow</h1>
+      <p class="lead">Follow real requests through the model. Everything below is replayed from a recording of Qwen3-30B-A3B on 8 GPU slices: the actual word pieces, the experts the router chose, which GPU did each piece of work, and the answers. One clock drives every panel.</p>
+      <p class="small muted">Recorded run <code id="rp-run">loading</code>. Prompts are self-authored public examples. <span class="badge badge-measured">measured</span> values come from the recording, <span class="badge badge-derived">derived</span> values are computed from it, and <span class="badge badge-illustrative">illustrative</span> parts explain things the recording does not contain. No live model runs on this page.</p>
+    </div>
+  </section>
+
+  <div class="wrap">
+    <noscript><p class="noscript">The replay needs JavaScript. The same data is available as JSON files on the <a href="reproduce.html">Reproduce</a> page.</p></noscript>
+    <div class="replay-shell" id="replay" aria-label="Request replay">
+      <div class="rp-strip" id="rp-strip" aria-hidden="true"></div>
+      <div class="rp-top">
+        <label>Traffic
+          <span class="seg" role="group" aria-label="Traffic scenario" id="rp-scen">
+            <button type="button" data-v="single" aria-pressed="false">Single request</button>
+            <button type="button" data-v="burst" aria-pressed="false">Burst of 4</button>
+            <button type="button" data-v="stream" aria-pressed="false">Stream of 16</button>
+          </span>
+        </label>
+        <label>Policy view
+          <span class="seg" role="group" aria-label="Policy view" id="rp-view">
+            <button type="button" data-v="split" aria-pressed="true">Both, side by side</button>
+            <button type="button" data-v="baseline" aria-pressed="false">Hash only</button>
+            <button type="button" data-v="replica" aria-pressed="false">Water-fill only</button>
+          </span>
+        </label>
+        <label for="rp-layer">Layer focus
+          <select id="rp-layer"></select>
+        </label>
+        <label>Show work of
+          <span class="seg" role="group" aria-label="Show work of" id="rp-follow">
+            <button type="button" data-v="all" aria-pressed="true">All requests</button>
+            <button type="button" data-v="one" aria-pressed="false">Selected request</button>
+          </span>
+        </label>
+      </div>
+
+      <div class="rp-controls">
+        <div class="ctl-btns">
+          <button type="button" class="icon-btn" id="rp-restart" aria-label="Restart: reset time, selections and panels"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4v5h5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.6 12.5A6 6 0 1 0 5.5 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+          <button type="button" class="icon-btn" id="rp-back" aria-label="Step back one engine step"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 4 6 10l7 6z" fill="currentColor"/><rect x="3.5" y="4" width="2" height="12" fill="currentColor"/></svg></button>
+          <button type="button" class="icon-btn primary" id="rp-play" aria-label="Play"><svg viewBox="0 0 20 20" aria-hidden="true" id="rp-play-icon"><path d="M6 4l10 6-10 6z" fill="currentColor"/></svg></button>
+          <button type="button" class="icon-btn" id="rp-fwd" aria-label="Step forward one engine step"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l7 6-7 6z" fill="currentColor"/><rect x="14.5" y="4" width="2" height="12" fill="currentColor"/></svg></button>
+        </div>
+        <div class="scrub">
+          <span class="stamp" id="rp-stamp" aria-hidden="true">0.000 s</span>
+          <label for="rp-time" class="visually-hidden">Replay time</label>
+          <input type="range" id="rp-time" min="0" max="1" step="0.001" value="0">
+          <div class="ticks" id="rp-ticks" aria-hidden="true"></div>
+        </div>
+        <div class="rp-speed">
+          <label for="rp-speed">Speed</label>
+          <select id="rp-speed">
+            <option value="0.1">0.1x</option>
+            <option value="0.25" selected>0.25x</option>
+            <option value="0.5">0.5x</option>
+            <option value="1">1x real time</option>
+          </select>
+          <span class="compress" id="rp-compress"></span>
+        </div>
+      </div>
+
+      <div class="rp-grid">
+        <div class="rp-col rp-reqs">
+          <h3>Incoming requests<span class="info"><button type="button" class="info-btn" aria-label="What does Request mean?" aria-expanded="false" aria-describedby="tip-23">i</button><span class="info-tip" role="tooltip" id="tip-23" hidden>One question sent to the model. Each has a fixed ID, color and shape that stay the same everywhere.<button type="button" class="info-close" aria-label="Close explanation">&times;</button></span></span></h3>
+          <div class="req-list" id="rp-reqs" role="group" aria-label="Choose a request to follow"></div>
+        </div>
+        <div class="rp-col rp-model">
+          <h3>The model's choices<span class="info"><button type="button" class="info-btn" aria-label="What does Router mean?" aria-expanded="false" aria-describedby="tip-24">i</button><span class="info-tip" role="tooltip" id="tip-24" hidden>A small part of each layer that picks which experts handle a token. Qwen3 picks 8 of 128 per layer.<button type="button" class="info-close" aria-label="Close explanation">&times;</button></span></span></h3>
+          <div id="rp-tokens"></div>
+          <div id="rp-choice"></div>
+        </div>
+        <div class="rp-col rp-gpus">
+          <h3>GPUs, copies and assigned work<span class="info"><button type="button" class="info-btn" aria-label="What does Assigned work mean?" aria-expanded="false" aria-describedby="tip-25">i</button><span class="info-tip" role="tooltip" id="tip-25" hidden>How many token-expert pieces each GPU received in the focused layer at this step. Queue depth was not recorded, so this is a count of assigned work, not a waiting line.<button type="button" class="info-close" aria-label="Close explanation">&times;</button></span></span></h3>
+          <div id="rp-gpus"></div>
+          <div class="legend-inline" id="rp-legend"></div>
+        </div>
+      </div>
+
+      <div class="rp-bottom">
+        <div>
+          <h3 style="font-size:.95rem">Answer so far <span id="rp-ans-rid"></span></h3>
+          <div id="rp-answers"></div>
+        </div>
+        <div>
+          <h3 style="font-size:.95rem">Did the answers change? <span class="badge badge-derived">derived</span></h3>
+          <div id="rp-agree" class="small"></div>
+        </div>
+      </div>
+
+      <div class="rp-bottom" style="grid-template-columns:1fr" id="rp-decision-wrap">
+        <div>
+          <h3 style="font-size:.95rem">The slower decision: should a copy move? <span class="badge badge-derived">derived from calibration</span></h3>
+          <div id="rp-decision"></div>
+        </div>
+      </div>
+
+      <div class="tour" id="rp-tour">
+        <nav aria-label="Guided tour">
+          <ol id="rp-tour-list"></ol>
+        </nav>
+        <div class="tour-text" id="rp-tour-text" aria-live="polite"></div>
+      </div>
+    </div>
+    <p class="small muted" style="margin-top:12px">Keyboard: Space plays or pauses, Left and Right arrows step, Home restarts, when the replay has focus. Layers shown: <span id="rp-layers-note"></span>. All engine steps are kept.</p>
+  </div>
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <div>ExpertFlow: replica dispatch and payback-gated expert placement for mixture-of-experts inference.</div>
+    <div><a href="https://github.com/arihanth26/ExpertFlow">Source on GitHub</a> · <a href="reproduce.html">Reproduce</a> · Data built 2027-01-01 (build e5438a6f0787)</div>
+  </div>
+</footer>
+
+</body>
+</html>

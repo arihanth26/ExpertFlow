@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<title>Reproduce | ExpertFlow</title>
+<meta name="description" content="Install, run and check ExpertFlow: setup, commands, hardware, pinned model revisions, data sources, limitations and sanitized downloads.">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="assets/img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/site.css">
+<script type="module" src="assets/js/common.js"></script>
+
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="bar">
+    <a class="brand" href="index.html" aria-label="ExpertFlow home">
+      <svg viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="14" width="6" height="11" rx="1.5" fill="#257de0"/><rect x="10" y="4" width="6" height="21" rx="1.5" fill="#f47230"/><rect x="19" y="10" width="6" height="15" rx="1.5" fill="#257de0"/></svg>
+      ExpertFlow
+    </a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <ul>
+<li><a href="index.html">Home</a></li>
+<li><a href="inside.html">Inside ExpertFlow</a></li>
+<li><a href="design.html">System Design</a></li>
+<li><a href="results.html">Results</a></li>
+<li><a href="reproduce.html" aria-current="page">Reproduce</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="section" style="padding-top:34px">
+    <div class="wrap prose">
+      <h1 style="font-size:clamp(1.8rem,3.4vw,2.5rem)">Reproduce</h1>
+      <p class="lead">Everything needed to rerun the experiments, rebuild this site, and check the numbers yourself.</p>
+
+      <h2 id="setup">1. Set up</h2>
+      <pre><code>git clone https://github.com/arihanth26/ExpertFlow.git
+cd ExpertFlow
+python -m venv .venv &amp;&amp; . .venv/bin/activate
+pip install -e ".[dev]"
+python -m pytest tests/          # unit, distributed (gloo, CPU) and model-equivalence tests
+python -m expertflow.cli doctor --local-only</code></pre>
+      <p>Python 3.11 or newer. The engine uses PyTorch, Hugging Face Transformers 5.x, safetensors and NumPy. Tests run on a CPU; experiments need GPUs.</p>
+
+      <h2 id="hardware">2. Hardware used</h2>
+      <ul>
+        <li>NVIDIA RTX PRO 6000 Blackwell Server Edition, split into MIG 2g.48gb slices (half a card, 48 GB each).</li>
+        <li>Qwen3-30B-A3B on 8 slices; Mixtral-8x7B on 4 slices. One node per run.</li>
+        <li>The slices have no peer-to-peer path, so GPU-to-GPU traffic goes through host shared memory. This is the main reason per-token dispatch overhead dominates here.</li>
+        <li>Any Slurm GPU cluster with enough memory per GPU should work; results on faster links may differ.</li>
+      </ul>
+
+      <h2 id="commands">3. Run the experiments</h2>
+      <pre><code>python -m expertflow.cli prepare      # download pinned public datasets, check sha256, make hash splits
+python -m expertflow.cli plan         # write content-addressed experiment plans (plans/)
+python -m expertflow.cli submit       # submit sharded Slurm jobs (needs ops/remote.json for your cluster)
+python -m expertflow.cli status       # job and block status
+python -m expertflow.cli collect      # copy finished block records into results/raw (kept private)
+python -m expertflow.cli summarize    # build results/summary tables, freeze and gate files
+python -m expertflow.cli build-site   # rebuild this website into site/dist</code></pre>
+      <p>Cluster settings go in <code>ops/remote.json</code>, which is never committed: an SSH host, a user name, a working directory, and the Slurm account and QoS to charge. Stages can also be submitted one at a time with <code>calibrate</code>, <code>develop</code>, <code>freeze</code> and <code>evaluate</code>; <code>resume</code> resubmits only unfinished blocks.</p>
+      <p>Experiment scope: calibration and equivalence (wave 1 and 2), development comparisons with cheap quality checks (wave 3), an automatic freeze (wave 4), then the sealed evaluation on held-out test workloads with full quality benchmarks (wave 5). Development data never tunes the sealed comparison.</p>
+
+      <h2 id="models">4. Models</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th scope="col">Model</th><th scope="col">Revision</th><th scope="col">Experts</th><th scope="col">Precision</th><th scope="col">Role</th></tr></thead>
+        <tbody>
+          <tr><td><a href="https://huggingface.co/Qwen/Qwen3-30B-A3B-Instruct-2507">Qwen/Qwen3-30B-A3B-Instruct-2507</a></td><td><code>0d7cf23991f4</code></td><td class="num">8 of 128</td><td>bf16</td><td>Primary model, full study</td></tr>
+          <tr><td><a href="https://huggingface.co/mistralai/Mixtral-8x7B-Instruct-v0.1">mistralai/Mixtral-8x7B-Instruct-v0.1</a></td><td><code>602298b38fe3</code></td><td class="num">2 of 8</td><td>bf16</td><td>Cross-architecture check</td></tr>
+        </tbody>
+      </table></div>
+
+      <h2 id="data">5. Data sources</h2>
+      <div class="table-wrap"><table class=""><caption>Pinned public data sources (data/manifest.json); each file is checked against its sha256.</caption><thead><tr><th scope="col" class="">Name</th><th scope="col" class="">Dataset</th><th scope="col" class="">Revision</th><th scope="col" class="">File</th><th scope="col" class="">License</th><th scope="col" class="num">Rows</th></tr></thead><tbody><tr><td class="">dolly</td><td class=""><a href="https://huggingface.co/datasets/databricks/databricks-dolly-15k">databricks/databricks-dolly-15k</a></td><td class=""><code>bdd27f4d94b9</code></td><td class=""><code>databricks-dolly-15k.jsonl</code></td><td class="">CC-BY-SA-3.0</td><td class="num">15,011</td></tr><tr><td class="">gsm8k_train</td><td class=""><a href="https://huggingface.co/datasets/openai/gsm8k">openai/gsm8k</a></td><td class=""><code>740312add88f</code></td><td class=""><code>main/train-00000-of-00001.parquet</code></td><td class="">MIT</td><td class="num">7,473</td></tr><tr><td class="">gsm8k_test</td><td class=""><a href="https://huggingface.co/datasets/openai/gsm8k">openai/gsm8k</a></td><td class=""><code>740312add88f</code></td><td class=""><code>main/test-00000-of-00001.parquet</code></td><td class="">MIT</td><td class="num">1,319</td></tr><tr><td class="">mbpp</td><td class=""><a href="https://huggingface.co/datasets/google-research-datasets/mbpp">google-research-datasets/mbpp</a></td><td class=""><code>4bb6404fdc6c</code></td><td class=""><code>full/train-00000-of-00001.parquet</code></td><td class="">CC-BY-4.0</td><td class="num">374</td></tr><tr><td class="">mbpp_val</td><td class=""><a href="https://huggingface.co/datasets/google-research-datasets/mbpp">google-research-datasets/mbpp</a></td><td class=""><code>4bb6404fdc6c</code></td><td class=""><code>full/validation-00000-of-00001.parquet</code></td><td class="">CC-BY-4.0</td><td class="num">90</td></tr><tr><td class="">mmlu_test</td><td class=""><a href="https://huggingface.co/datasets/cais/mmlu">cais/mmlu</a></td><td class=""><code>c30699e8356d</code></td><td class=""><code>all/test-00000-of-00001.parquet</code></td><td class="">MIT</td><td class="num">14,042</td></tr><tr><td class="">mmlu_dev</td><td class=""><a href="https://huggingface.co/datasets/cais/mmlu">cais/mmlu</a></td><td class=""><code>c30699e8356d</code></td><td class=""><code>all/dev-00000-of-00001.parquet</code></td><td class="">MIT</td><td class="num">285</td></tr><tr><td class="">hellaswag_val</td><td class=""><a href="https://huggingface.co/datasets/Rowan/hellaswag">Rowan/hellaswag</a></td><td class=""><code>218ec52e09a7</code></td><td class=""><code>data/validation-00000-of-00001.parquet</code></td><td class="">MIT</td><td class="num">10,042</td></tr><tr><td class="">wikitext2_test</td><td class=""><a href="https://huggingface.co/datasets/Salesforce/wikitext">Salesforce/wikitext</a></td><td class=""><code>b08601e04326</code></td><td class=""><code>wikitext-2-raw-v1/test-00000-of-00001.parquet</code></td><td class="">CC-BY-SA-3.0</td><td class="num">4,358</td></tr><tr><td class="">humaneval</td><td class=""><a href="https://huggingface.co/datasets/openai/openai_humaneval">openai/openai_humaneval</a></td><td class=""><code>7dce6050a7d6</code></td><td class=""><code>openai_humaneval/test-00000-of-00001.parquet</code></td><td class="">MIT</td><td class="num">164</td></tr></tbody></table></div>
+      <p class="small muted">Demo prompts (R1 to R16) are self-authored public examples written for the replay.</p>
+
+      <h2 id="site">6. Rebuild and test this website</h2>
+      <pre><code>pip install matplotlib numpy pytest
+python -m expertflow.site_data            # results/summary -&gt; site/data, figures, site/dist
+python -m pytest tests/test_site_data.py  # chart values equal the source tables
+cd site &amp;&amp; npm install &amp;&amp; npx playwright install chromium
+node qa/qa.mjs                            # browser checks at the /ExpertFlow/ subpath</code></pre>
+      <p>The build re-reads whatever result files exist, shows "pending" for missing or invalid inputs, and fails if a host name or a cluster path would be published. Replay events are regenerated when a recorded demo block is present under <code>results/raw</code>; otherwise the committed sanitized event files are kept.</p>
+
+      <h2 id="limits">7. Limitations</h2>
+      <ul>
+        <li>One hardware configuration: MIG slices without peer-to-peer links. Faster interconnects or larger batches may change the balance between dispatch overhead and load imbalance.</li>
+        <li>The sealed final evaluation has its own correctness gate; see <a href="results.html">Results</a> for the verdict.</li>
+        <li>The Qwen distributed path against the stock model is not verified under the predeclared rule (21 non-tie flips against a bound of 17.08) in V1. A later float32 diagnostic is documented separately in <a href="https://github.com/arihanth26/ExpertFlow/blob/main/docs/correctness.md">the correctness report</a>; it does not amend the V1 decision.</li>
+        <li>HumanEval is not run: executing generated code needs an authorized sandbox.</li>
+        <li>Energy per token and dollar cost are unavailable: power cannot be attributed to one MIG slice, and no documented hourly rate is recorded.</li>
+        <li>Per-request p99 is not reported for 256-request sets; it is below the predeclared 10,000-event floor.</li>
+        <li>The demo replay keeps 4 of 48 layers to stay small, and the demo recorded no weight moves.</li>
+      </ul>
+
+      <h2 id="downloads">8. Sanitized downloads</h2>
+      <ul class="small"><li><a href="data/downloads/mixtral-554eff0839c67293-sets.csv" download>mixtral-554eff0839c67293-sets.csv</a> <span class="muted">(29 KB, sha256 598c4cab2b19)</span></li><li><a href="data/downloads/mixtral-554eff0839c67293-metrics.csv" download>mixtral-554eff0839c67293-metrics.csv</a> <span class="muted">(59 KB, sha256 80faff94d17c)</span></li><li><a href="data/downloads/mixtral-554eff0839c67293-calibration.json" download>mixtral-554eff0839c67293-calibration.json</a> <span class="muted">(14 KB, sha256 2530677eac68)</span></li><li><a href="data/downloads/mixtral-554eff0839c67293-equivalence.json" download>mixtral-554eff0839c67293-equivalence.json</a> <span class="muted">(4 KB, sha256 48a34c052736)</span></li><li><a href="data/downloads/qwen-779f909bdab24e00-sets.csv" download>qwen-779f909bdab24e00-sets.csv</a> <span class="muted">(275 KB, sha256 bfbdcdec5d95)</span></li><li><a href="data/downloads/qwen-779f909bdab24e00-metrics.csv" download>qwen-779f909bdab24e00-metrics.csv</a> <span class="muted">(591 KB, sha256 645e3c2a234c)</span></li><li><a href="data/downloads/qwen-779f909bdab24e00-frozen.json" download>qwen-779f909bdab24e00-frozen.json</a> <span class="muted">(23 KB, sha256 4e4235b2e859)</span></li><li><a href="data/downloads/qwen-779f909bdab24e00-calibration.json" download>qwen-779f909bdab24e00-calibration.json</a> <span class="muted">(15 KB, sha256 916b3681d75f)</span></li><li><a href="data/downloads/qwen-779f909bdab24e00-equivalence.json" download>qwen-779f909bdab24e00-equivalence.json</a> <span class="muted">(5 KB, sha256 d5c6b099be43)</span></li><li><a href="data/downloads/qwen-779f909bdab24e00-quality_dev.json" download>qwen-779f909bdab24e00-quality_dev.json</a> <span class="muted">(2 KB, sha256 4ccdd2ec7411)</span></li><li><a href="data/site.json" download>site.json</a> <span class="muted">(everything this site shows, one file)</span></li><li><a href="data/replay/index.json" download>Replay event files</a> <span class="muted">(index; per-scenario files alongside)</span></li><li><a href="data/replay/policies-single.json" download>policies-single.json</a> <span class="muted">(29 KB, per-policy assignment counts recomputed from the recorded routes)</span></li><li><a href="data/replay/policies-burst.json" download>policies-burst.json</a> <span class="muted">(70 KB, per-policy assignment counts recomputed from the recorded routes)</span></li><li><a href="data/replay/policies-stream.json" download>policies-stream.json</a> <span class="muted">(238 KB, per-policy assignment counts recomputed from the recorded routes)</span></li></ul><p class="small">Figures (SVG and PNG): .</p><p class="small muted">Downloads omit host labels and evidence paths. Per-item evaluation answers and raw per-block records are not published.</p>
+    </div>
+  </section>
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <div>ExpertFlow: replica dispatch and payback-gated expert placement for mixture-of-experts inference.</div>
+    <div><a href="https://github.com/arihanth26/ExpertFlow">Source on GitHub</a> · <a href="reproduce.html">Reproduce</a> · Data built 2027-01-01 (build e5438a6f0787)</div>
+  </div>
+</footer>
+
+</body>
+</html>

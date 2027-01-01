@@ -1,0 +1,86 @@
+{
+ "id": "mixtral-cross-check",
+ "title": "Cross-architecture check: Mixtral-8x7B on 4 slices (separate model, never pooled with Qwen)",
+ "units": "percent change per matched set; one point per set",
+ "source": "results/summary/<mixtral run>/sets.csv stage X, elapsed_s paired by set",
+ "data": [
+  {
+   "scenario": "fixed",
+   "arm": "X-noreplica",
+   "mean_change_pct": -6.8175,
+   "n_sets": 5,
+   "values": [
+    -7.2438,
+    -10.0861,
+    -7.6055,
+    -5.3886,
+    -3.7635
+   ]
+  },
+  {
+   "scenario": "fixed",
+   "arm": "X-dispatch",
+   "mean_change_pct": 138.2706,
+   "n_sets": 5,
+   "values": [
+    140.5071,
+    130.1701,
+    139.4233,
+    142.4256,
+    138.8271
+   ]
+  },
+  {
+   "scenario": "fixed",
+   "arm": "X-joint",
+   "mean_change_pct": 143.1712,
+   "n_sets": 5,
+   "values": [
+    142.6136,
+    142.8747,
+    140.8049,
+    147.3707,
+    142.192
+   ]
+  },
+  {
+   "scenario": "shift",
+   "arm": "X-noreplica",
+   "mean_change_pct": -3.2383,
+   "n_sets": 5,
+   "values": [
+    -0.3829,
+    -10.5475,
+    -6.8468,
+    -1.0201,
+    2.6057
+   ]
+  },
+  {
+   "scenario": "shift",
+   "arm": "X-dispatch",
+   "mean_change_pct": 89.945,
+   "n_sets": 5,
+   "values": [
+    81.6474,
+    101.952,
+    103.4069,
+    85.387,
+    77.3316
+   ]
+  },
+  {
+   "scenario": "shift",
+   "arm": "X-joint",
+   "mean_change_pct": 93.6097,
+   "n_sets": 5,
+   "values": [
+    86.9964,
+    101.5601,
+    109.7841,
+    89.7584,
+    79.9494
+   ]
+  }
+ ]
+}

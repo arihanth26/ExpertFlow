@@ -1,0 +1,122 @@
+{
+ "schema": "expertflow-replay/1",
+ "run": "qwen-779f909bdab24e00",
+ "source_block": "w2-demo",
+ "scenarios": [
+  {
+   "id": "single",
+   "file": "single.json",
+   "bytes": 49978,
+   "n_requests": 1,
+   "makespan_baseline_s": 4.48826,
+   "makespan_replica_s": 9.12423,
+   "matched": {
+    "arrivals_identical": true,
+    "diverged_requests": [
+     "R1"
+    ],
+    "route_rows_compared": 168,
+    "route_rows_same_experts": 156,
+    "route_rows_same_by_layer": {
+     "0": [
+      42,
+      42
+     ],
+     "16": [
+      38,
+      42
+     ],
+     "32": [
+      37,
+      42
+     ],
+     "47": [
+      39,
+      42
+     ]
+    },
+    "makespan_ratio": 2.0329
+   }
+  },
+  {
+   "id": "burst",
+   "file": "burst.json",
+   "bytes": 147203,
+   "n_requests": 4,
+   "makespan_baseline_s": 4.82197,
+   "makespan_replica_s": 10.40781,
+   "matched": {
+    "arrivals_identical": true,
+    "diverged_requests": [
+     "R2",
+     "R4"
+    ],
+    "route_rows_compared": 640,
+    "route_rows_same_experts": 585,
+    "route_rows_same_by_layer": {
+     "0": [
+      160,
+      160
+     ],
+     "16": [
+      141,
+      160
+     ],
+     "32": [
+      143,
+      160
+     ],
+     "47": [
+      141,
+      160
+     ]
+    },
+    "makespan_ratio": 2.1584
+   }
+  },
+  {
+   "id": "stream",
+   "file": "stream.json",
+   "bytes": 530205,
+   "n_requests": 16,
+   "makespan_baseline_s": 9.68486,
+   "makespan_replica_s": 22.14291,
+   "matched": {
+    "arrivals_identical": true,
+    "diverged_requests": [
+     "R4",
+     "R5",
+     "R13"
+    ],
+    "route_rows_compared": 3408,
+    "route_rows_same_experts": 3120,
+    "route_rows_same_by_layer": {
+     "0": [
+      852,
+      852
+     ],
+     "16": [
+      774,
+      852
+     ],
+     "32": [
+      742,
+      852
+     ],
+     "47": [
+      752,
+      852
+     ]
+    },
+    "makespan_ratio": 2.2863
+   }
+  }
+ ],
+ "layers_kept": [
+  0,
+  16,
+  32,
+  47
+ ],
+ "note": "Subsampled to MoE layers 0, 16, 32, 47 of 48 for size; all steps kept."
+}
