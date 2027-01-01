@@ -38,28 +38,40 @@ def step_local(batch: LocalBatch, cmd: dict, rank: int, world: int, ctrl_group=N
     ev = batch.cancel(cmd.get("cancel", ()))
     batch.admit(cmd.get("admit", {}).get(rank, ()))
     has_dec, has_pre = bool(batch.active), bool(batch.pending)
+    fc = bool(getattr(batch.ctx, "fixedcap", False))  # opt-in fixedcap: also agree on rows per forward pass
+    rows = [len(batch.active), len(batch.pending) * max((len(s.prompt) for s in batch.pending), default=0)] if fc else []
     if world > 1:
         import torch.distributed as dist
-        f = torch.tensor([int(has_dec), int(has_pre)], dtype=torch.long)
+        f = torch.tensor([int(has_dec), int(has_pre)] + rows, dtype=torch.long)
         dist.all_reduce(f, op=dist.ReduceOp.MAX, group=ctrl_group)
         any_dec, any_pre = bool(f[0]), bool(f[1])
+        if fc:
+            rows = [int(f[2]), int(f[3])]
     else:
         any_dec, any_pre = has_dec, has_pre
     loads = []
-    if any_dec:
-        if has_dec:
-            e, l = batch.decode()
-            ev += e
-        else:
-            l = batch.idle_pass()
-        loads.append(l)
-    if any_pre:
-        if has_pre:
-            e, l = batch.prefill()
-            ev += e
-        else:
-            l = batch.idle_pass()
-        loads.append(l)
+    try:
+        if any_dec:
+            if fc:
+                batch.ctx.fc_rows = rows[0]
+            if has_dec:
+                e, l = batch.decode()
+                ev += e
+            else:
+                l = batch.idle_pass()
+            loads.append(l)
+        if any_pre:
+            if fc:
+                batch.ctx.fc_rows = rows[1]
+            if has_pre:
+                e, l = batch.prefill()
+                ev += e
+            else:
+                l = batch.idle_pass()
+            loads.append(l)
+    finally:
+        if fc:
+            batch.ctx.fc_rows = None
     return ev, loads, batch.take_traffic()
 
 

@@ -201,6 +201,8 @@ class Runner:
         if "v2" in arm:  # opt-in V2 dispatch (policy="v2"); V1 arms never carry this field
             from .v2.profile_run import resolve_v2
             kw["v2"] = resolve_v2(self, arm["v2"])
+        # opt-in fixed-capacity execution (arm fields exec="fixedcap", fixedcap={...}); every other arm resets to "ep"
+        kw["exec"], kw["fixedcap"] = arm.get("exec", "ep"), arm.get("fixedcap")
         for m in self.moe.values():
             m.set_policy(**kw)
             m.count_acc = None

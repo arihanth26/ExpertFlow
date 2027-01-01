@@ -49,6 +49,10 @@ class EPContext:
     phase_sink: list | None = None  # read_stats appends detailed per-call records here when set
     sync_count: int = 0  # explicit host-device syncs issued by EP layers while detail profiling is on
     v2state: object = None  # shared V2 dispatch state (expertflow.v2.state.V2State)
+    # opt-in fixed-capacity execution (expertflow.fixedcap); unused by the default path
+    fixedcap: bool = False  # some layer runs exec="fixedcap": serving loops then agree on fc_rows per step
+    fc_rows: int | None = None  # global max rows per rank this step, identical on every rank (set by the loop)
+    fc_step: torch.Tensor | None = None  # device step counter for CUDA graph replay (else ctx.step is used)
 
     def is_cuda(self):
         return self.device.type == "cuda"
@@ -145,7 +149,8 @@ def _checksum(*ts):
 class EPMoE(nn.Module):
     def __init__(self, layer: int, ctx: EPContext, router_w: torch.Tensor, placement: Placement,
                  slot_w13: torch.Tensor, slot_w2: torch.Tensor, top_k: int, norm_topk: bool = True,
-                 policy: str = "primary", info: str = "global", rounds: int = 8, sparse_threshold: int = 0, v2=None):
+                 policy: str = "primary", info: str = "global", rounds: int = 8, sparse_threshold: int = 0, v2=None,
+                 exec: str = "ep", fixedcap=None):
         super().__init__()
         self.layer, self.ctx = layer, ctx
         self.router_w = router_w
@@ -156,7 +161,11 @@ class EPMoE(nn.Module):
         self.policy_args = dict(policy=policy, info=info, rounds=rounds, sparse_threshold=sparse_threshold)
         self.v2 = None  # V2Config when an opt-in V2 policy is active (policy="v2")
         self._fd = None  # cached FusedDispatch for the current placement (V2 only)
+        self.fc = None  # FixedCapConfig when exec="fixedcap" (opt-in, expertflow.fixedcap)
+        self.fc_fallbacks = 0  # fixedcap calls served by the existing path (agreed rows > max_tokens)
+        self._fc_version = None
         self._set_v2(v2)
+        self._set_exec(exec, fixedcap)
         self.set_placement(placement)
         self.stats = []  # per call: dict of device tensors / floats, drained by the engine
         self._prev_C = None
@@ -167,18 +176,46 @@ class EPMoE(nn.Module):
         assert p.R == self.ctx.world and p.S == self.S
         self.placement = p
         self.slot_expert = torch.as_tensor(p.slots[self.ctx.rank], device=self.ctx.device)
-        self.disp = TorchDispatcher(p, self.ctx.device, **self.policy_args)
+        self.disp = self._make_disp(p)
         self._prev_C = None
         self._fd = None
+        self._fc_version = p.version
+        self.__dict__.pop("_fc_w2cat", None)  # fixedcap fold weight copy: stale after a migration commit
+        if self.__dict__.get("_fc_graphs"):  # fixedcap CUDA graphs captured the old chooser tables
+            torch.cuda.synchronize()  # no replay may still be running when their memory is released
+            self.__dict__.pop("_fc_graphs")
         if self.v2 is not None and self.ctx.v2state is not None:
             self.ctx.v2state.invalidate()
 
+    def _make_disp(self, p):
+        if self.policy_args.get("policy") in ("lookup", "whole_uniform"):
+            from .fixedcap import make_dispatcher  # count-free choosers from the V3 replay study
+            return make_dispatcher(p, self.ctx.device, self.ctx.rank, phases=self.fc.phases if self.fc else 8,
+                                   **self.policy_args)
+        return TorchDispatcher(p, self.ctx.device, **self.policy_args)
+
     def set_policy(self, **kw):
         v2 = kw.pop("v2", None)
+        has_exec = "exec" in kw or "fixedcap" in kw
+        ex, fc = kw.pop("exec", "ep"), kw.pop("fixedcap", None)
+        if has_exec or self.fc is not None:  # validate before changing any state
+            from .fixedcap import FixedCapConfig, check_policy
+            check_policy(ex if has_exec else "fixedcap", kw.get("policy", self.policy_args.get("policy", "primary")))
+            if has_exec and ex == "fixedcap":
+                FixedCapConfig.from_dict(fc)
         self.policy_args.update(kw)
         self._set_v2(v2)
-        self.disp = TorchDispatcher(self.placement, self.ctx.device, **self.policy_args)
+        if has_exec or self.fc is not None:  # a call without exec keys keeps fixedcap only if still valid
+            self._set_exec(ex if has_exec else "fixedcap", fc if has_exec else self.fc)
+        self.disp = self._make_disp(self.placement)
         self._prev_C = None
+
+    def _set_exec(self, exec_="ep", fixedcap=None):
+        """Opt-in fixed-capacity execution (``exec="fixedcap"``); ``"ep"`` is the existing path."""
+        from .fixedcap import FixedCapConfig, check_policy
+        check_policy(exec_, self.policy_args.get("policy", "primary"))
+        self.fc = FixedCapConfig.from_dict(fixedcap) if exec_ == "fixedcap" else None
+        self.ctx.fixedcap = self.fc is not None
 
     def _set_v2(self, v2):
         """Opt-in V2 dispatch. ``policy='v2'`` requires a config; any V1 policy name clears it."""
@@ -214,6 +251,12 @@ class EPMoE(nn.Module):
         return out
 
     def forward(self, hidden):
+        if self.fc is not None:
+            from .fixedcap import forward as fixedcap_forward
+            out = fixedcap_forward(self, hidden)
+            if out is not None:
+                return out
+            # agreed rows exceed fixedcap.max_tokens on every rank: existing path, same replica chooser
         if self.v2 is not None:
             return self._forward_v2(hidden)
         ctx = self.ctx
@@ -565,7 +608,7 @@ def read_stats(layers, reset=True):
     sink = layers[0].ctx.phase_sink if layers else None
     for m in layers:
         for st in m.stats:
-            rec = {k: v for k, v in st.items() if k not in ("timer", "topk", "dst")}
+            rec = {k: (v.ef_value() if hasattr(v, "ef_value") else v) for k, v in st.items() if k not in ("timer", "topk", "dst")}
             rec["ms"] = st["timer"].read()
             if st["timer"].detail:
                 rec["ms_detail"] = st["timer"].read_detail()

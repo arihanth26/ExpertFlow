@@ -51,11 +51,29 @@ class Engine:
         self.dtype = next(model.parameters()).dtype
 
     # ------------------------------------------------------------------------------------------
-    def _collective_state(self, has_batch: bool, next_arrival: float, want_stop: bool):
+    def _collective_state(self, has_batch: bool, next_arrival: float, want_stop: bool, rows=None):
+        if rows is not None:  # opt-in fixedcap: the same all-reduce also agrees on the step's max rows per rank
+            t = torch.tensor([float(has_batch), -next_arrival, float(want_stop), float(rows)], device=self.ctx.device,
+                             dtype=torch.float64)
+            if self.ctx.world > 1:
+                dist.all_reduce(t, op=dist.ReduceOp.MAX)
+            h = t.tolist()
+            self.ctx.fc_rows = int(h[3])
+            return bool(h[0]), -float(h[1]), bool(h[2])
         t = torch.tensor([float(has_batch), -next_arrival, float(want_stop)], device=self.ctx.device, dtype=torch.float64)
         if self.ctx.world > 1:
             dist.all_reduce(t, op=dist.ReduceOp.MAX)
         return bool(t[0].item()), -float(t[1].item()), bool(t[2].item())
+
+    @staticmethod
+    def _step_rows(batch) -> int:
+        """Rows this rank's MoE layers see in the coming forward pass (fixedcap capacity agreement)."""
+        if batch is None:
+            return 0
+        if "pending" in batch:
+            reqs = batch["pending"]
+            return len(reqs) * max(len(r.prompt_ids) for r in reqs)
+        return len(batch["reqs"])
 
     def _idle_step(self):
         empty = torch.empty(0, self.H, device=self.ctx.device, dtype=self.dtype)
@@ -125,7 +143,9 @@ class Engine:
                 if adm:
                     batch = dict(pending=adm)
             nxt_arr = mine[ptr].arrival if ptr < len(mine) and not (stop_local or truncated) else np.inf
-            any_batch, next_arrival, any_stop = self._collective_state(batch is not None, nxt_arr if batch is None else now, stop_local)
+            rows = self._step_rows(batch) if ctx.fixedcap else None
+            any_batch, next_arrival, any_stop = self._collective_state(batch is not None, nxt_arr if batch is None else now, stop_local,
+                                                                       rows)
             if any_stop and not truncated:
                 truncated = True
             if not any_batch:
@@ -178,6 +198,7 @@ class Engine:
             if step % drain_every == 0:
                 layer_rows += self._drain(routes, record_routes)
         layer_rows += self._drain(routes, record_routes)
+        ctx.fc_rows = None
         elapsed = time.monotonic() - t0
         peak = torch.cuda.max_memory_allocated() if ctx.is_cuda() else 0
         ctx.record_routes = False

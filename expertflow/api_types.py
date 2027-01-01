@@ -70,6 +70,13 @@ class MoEConfig:
     extra_slots: int = 0                  # replica budget: extra expert slots per layer across all ranks
     dispatch_info: Literal["global", "local", "stale"] = "global"
     dispatch_rounds: int = 8
+    # Opt-in, experimental: fixed-capacity MoE execution without count exchange or host sync per layer
+    # (docs/engine-fixedcap.md). Needs a count-free dispatch ("primary", "hash", "round_robin", "local",
+    # "lookup", "whole_uniform"); steps with more than fixedcap_max_tokens rows per rank use the default path.
+    execution: Literal["ep", "fixedcap"] = "ep"
+    fixedcap_max_tokens: int = 64
+    fixedcap_compute: Literal["dense", "fold", "grouped"] = "dense"
+    fixedcap_graph: bool = False          # CUDA only: replay each fixedcap layer call from a CUDA graph
 
 
 @dataclass(frozen=True)
