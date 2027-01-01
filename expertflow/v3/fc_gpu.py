@@ -191,7 +191,9 @@ ARMS = [("ep-primary", "primary", "ep", {}), ("v2-primary-auto", "v2", "ep", {})
         ("fc-whole_uniform", "whole_uniform", "fixedcap", {}),
         ("fc-primary-grouped", "primary", "fixedcap", dict(compute="grouped")),
         ("fc-lookup-grouped", "lookup", "fixedcap", dict(compute="grouped")),
-        ("fc-primary-fold", "primary", "fixedcap", dict(compute="fold")), ("fc-lookup-fold", "lookup", "fixedcap", dict(compute="fold"))]
+        ("fc-primary-fold", "primary", "fixedcap", dict(compute="fold")), ("fc-lookup-fold", "lookup", "fixedcap", dict(compute="fold")),
+        ("fc-lookup-bf16combine", "lookup", "fixedcap", dict(combine_dtype="model")),
+        ("fc-lookup-fold-bf16combine", "lookup", "fixedcap", dict(compute="fold", combine_dtype="model"))]
 
 
 def _pct(v):
