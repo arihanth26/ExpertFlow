@@ -32,6 +32,14 @@
   </section>
 
   <div class="wrap">
+    <section class="q-block" id="hardware">
+      <h2>Hardware as recorded{{i:MIG slice|Multi-Instance GPU: one physical GPU split into isolated slices, each with its own memory and compute. A 2g.48gb slice is roughly half of an RTX PRO 6000 card.}}</h2>
+      <!--#gen hardware-->
+    </section>
+    <section class="q-block" id="v1">
+      <h2>V1 sealed evaluation{{i:Sealed evaluation|A predeclared comparison on held-out test workloads, run once after all development choices were frozen. Its gate decides the outcome.}}</h2>
+      <!--#gen sealed_v1-->
+    </section>
     <section class="q-block" id="q1">
       <h2>1. How many requests finish on time?{{i:Goodput|Requests per second that finish correctly and on time.}}</h2>
       <!--#gen q1-->
@@ -50,13 +58,18 @@
     </section>
     <section class="q-block" id="q5">
       <h2>5. Did answers change?{{i:Noise floor|How much the same model's top token already changes when only the batch size changes. Policies are judged against it.}}</h2>
-      <p class="takeaway">Replica policies stayed within the measured bf16 noise floor ({{v:q_rep_flips}} non-tie flips, bound {{v:q_bound}}). The distributed Qwen path against the stock Hugging Face model agreed on {{v:q_stock_top1}}% of top tokens but had {{v:q_stock_flips}} non-tie flips against a bound of {{v:q_stock_bound}}, so that check is <b>not verified</b> under the predeclared rule and is being investigated.</p>
+      <p class="takeaway">Replica policies stayed within the measured bf16 noise floor ({{v:q_rep_flips}} non-tie flips, bound {{v:q_bound}}). The distributed Qwen path against the stock Hugging Face model agreed on {{v:q_stock_top1}}% of top tokens but had {{v:q_stock_flips}} non-tie flips against a bound of {{v:q_stock_bound}}, so that check is <b>not verified</b> under the predeclared rule. A later diagnostic, shown below, explains the failure without changing it.</p>
       <p class="small muted">The stock model was run on the CPU for this check because its 61 GB of bf16 weights do not fit one 48 GB slice.</p>
       <!--#gen q5-->
     </section>
     <section class="q-block" id="q6">
       <h2>6. What did it cost?{{i:GPU-hours per million tokens|Slice-hours used, divided by answer tokens produced, times one million. Lower is cheaper.}}</h2>
       <!--#gen q6-->
+    </section>
+    <section class="q-block" id="v2">
+      <h2>V2 development: where the time of one MoE layer goes{{i:Phase timers|CUDA events around each part of the MoE layer on every GPU: routing, dispatch decision, packing, the all_to_all exchanges, expert compute and the weighted combine.}}</h2>
+      <!--#gen v2_profile-->
+      <!--#gen pending_studies-->
     </section>
     <section class="q-block" id="all">
       <h2>All measures</h2>
