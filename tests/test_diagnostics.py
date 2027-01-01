@@ -8,6 +8,7 @@ import math
 
 import pytest
 import torch
+from sdk_helpers import free_port
 
 from expertflow.diagnostics import equivalence as eq
 from expertflow.diagnostics import phase1, phase2, verdict
@@ -143,8 +144,9 @@ def test_phase1_harness_self_check(tiny):
     assert verdict.harness(p1, None)["H1"]["status"] == "pass"
 
 
-@pytest.mark.parametrize("world,port,extra", [(1, 29641, 0), (2, 29642, 2)])
-def test_ep_fp32_matches_stock_fp32(tiny, world, port, extra):
+@pytest.mark.parametrize("world,extra", [(1, 0), (2, 2)])
+def test_ep_fp32_matches_stock_fp32(tiny, world, extra):
+    port = free_port()  # an OS-assigned port: fixed ports collided with concurrent CI on shared nodes
     variants = ["ep-fp32-primary", "ep-fp32-round_robin"] + (["ep-bf16-primary", "ep-bf16-primary-batch1"] if world == 1 else [])
     out = tiny["d"] / f"p2-w{world}"
     res = phase2.run_local(tiny["ck"], tiny["d"] / "p1", out, world=world, port=port, variants=variants, extra=extra)
