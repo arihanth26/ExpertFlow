@@ -1,0 +1,15 @@
+# LaTeX build outputs (never commit the PDF)
+*.pdf
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.run.xml
+*-blx.bib
+*.bcf
+build/
