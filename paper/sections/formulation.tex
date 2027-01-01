@@ -16,15 +16,20 @@ $d_i \in H_{e_i}$ for each assignment. Because all copies of an expert hold iden
 choice of $d_i$ does not change the function the layer computes; it changes only where the work runs
 and how many bytes cross ranks. For a choice $d$ and rank $r$ define
 \begin{align*}
-n_r &= |\{i : d_i = r\}| & &\text{(assignments executed on } r)\\
-s_r &= |\{e : \exists i,\ d_i = r,\ e_i = e\}| & &\text{(active slots on } r)\\
-\mathit{in}_r &= |\{i : d_i = r \neq \sigma_i\}|, & \mathit{out}_r &= |\{i : \sigma_i = r \neq d_i\}|.
+n_r &= |\{i : d_i = r\}|,\\
+s_r &= |\{e : \exists i,\ d_i = r,\ e_i = e\}|,\\
+\mathit{in}_r &= |\{i : d_i = r \neq \sigma_i\}|,\\
+\mathit{out}_r &= |\{i : \sigma_i = r \neq d_i\}|,
 \end{align*}
+the assignments executed on $r$, the active slots on $r$, and the assignments that arrive at or
+leave $r$ from or to another rank.
 
 \paragraph{Cost model.} We model the critical path of one layer step as
 \begin{equation}
-T_{\text{layer}} = \max_r \big( a\, s_r + b\, n_r + c\,(\mathit{in}_r + \mathit{out}_r) \big)
- + T_{\text{decide}} + T_{\text{info}} + T_{\text{fixed}},
+\begin{split}
+T_{\text{layer}} = {} & \max_r \big( a\, s_r + b\, n_r + c\,(\mathit{in}_r + \mathit{out}_r) \big)\\
+ & + T_{\text{decide}} + T_{\text{info}} + T_{\text{fixed}},
+\end{split}
 \label{eq:cost}
 \end{equation}
 where $a$ covers the weight reads and kernel launches of one active slot (dominant for small decode

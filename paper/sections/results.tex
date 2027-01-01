@@ -37,7 +37,7 @@ including open-loop sets, water-filling with global counts took 1.71 to 1.73 tim
 \centering
 \scriptsize
 \setlength{\tabcolsep}{3pt}
-\begin{tabular}{@{}llrrl@{}}
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}llrrl@{}}
 \toprule
 $B$ & arm & time saving \% [95\% CI] & imbal.\ \% & qual. \\
 \midrule
@@ -57,7 +57,7 @@ $B$ & arm & time saving \% [95\% CI] & imbal.\ \% & qual. \\
 32 & waterfill stale & $-104.72$ [$-111.41$, $-100.03$] & $-1.32$ & no \\
 32 & greedy (host) & $-108.15$ [$-109.87$, $-105.17$] & $-15.23$ & no \\
 \bottomrule
-\end{tabular}
+\end{tabular}\end{adjustbox}
 \caption{V1 stage D, Qwen3-30B-A3B, 8 MIG slices, prefix-fit placement with $B$ extra slots,
 reference = hash dispatch. Time saving is $100(1 - t_\text{arm}/t_\text{hash})$ on fixed-work sets
 with a paired bootstrap interval; imbalance change is the relative change of mean
@@ -96,7 +96,7 @@ geometric-mean fixed-work or completion time ratio of 1.081, consistent with sta
 \begin{table}[t]
 \centering
 \small
-\begin{tabular}{@{}lrrrr@{}}
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}lrrrr@{}}
 \toprule
 class & $n$ & time ratio (gm) & range & slower \\
 \midrule
@@ -105,7 +105,7 @@ stable & 10 & 1.0780 & 0.930 to 1.277 & 8 \\
 shift & 10 & 1.0748 & 0.903 to 1.116 & 9 \\
 all & 30 & 1.0814 & & 27 \\
 \bottomrule
-\end{tabular}
+\end{tabular}\end{adjustbox}
 \caption{Sealed V1 comparison, round-robin challenger over static primary baseline, descriptive
 only (the gate verdict is \emph{reject\_invalid}). Geometric means of per-set time ratios; p95
 latency ratios were 1.108, 1.071 and 1.093 by class. Source:
@@ -121,7 +121,7 @@ run because executing generated code needs an authorized sandbox.
 \begin{table}[t]
 \centering
 \small
-\begin{tabular}{@{}lrrrl@{}}
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}lrrrl@{}}
 \toprule
 task & $n$ & baseline & challenger & paired diff.\ [95\% CI] \\
 \midrule
@@ -130,7 +130,7 @@ HellaSwag acc. & 7,685 & 0.6066 & 0.6061 & $-0.05$ pp [$-0.25$, $+0.14$] \\
 GSM8K EM & 1,035 & 0.9140 & 0.9169 & $+0.29$ pp [$-0.58$, $+1.16$] \\
 WikiText-2 ppl & 298,646 tok. & 7.6236 & 7.6243 & rel.\ $+8.6 \times 10^{-5}$ \\
 \bottomrule
-\end{tabular}
+\end{tabular}\end{adjustbox}
 \caption{Sealed final-split quality; all non-inferior. Source:
 \artifact{results/summary/qwen-*/quality.json}.}
 \label{tab:quality}
@@ -154,7 +154,7 @@ error $8.6 \times 10^{-7}$ at the last layer), and router choices matched exactl
 \begin{table}[t]
 \centering
 \small
-\begin{tabular}{@{}lrr@{}}
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}lrr@{}}
 \toprule
 against stock float32 (1,014 positions) & flips & mean KL \\
 \midrule
@@ -170,7 +170,7 @@ control: stock fp32 eager vs.\ sdpa & 0 & $3.1 \times 10^{-12}$ \\
 control: stock bf16 eager vs.\ sdpa & 19 & 0.0025 \\
 V1 replication: EP bf16 vs.\ stock bf16 & 15 & 0.0028 \\
 \bottomrule
-\end{tabular}
+\end{tabular}\end{adjustbox}
 \caption{Correctness diagnostic (outcome M2). Flips are top-1 disagreements outside near ties
 defined on float32 logits. Source: \artifact{results/v2/correctness/verdict.json}.}
 \label{tab:correctness}
@@ -208,7 +208,7 @@ tokens per rank, the bucket with most calls, averaged over ranks.
 \centering
 \scriptsize
 \setlength{\tabcolsep}{3pt}
-\begin{tabular}{@{}lrrrr@{}}
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}lrrrr@{}}
 \toprule
 phase (ms) & V1 primary & V1 hash & V1 wf-global & V2 wf-global \\
 \midrule
@@ -227,7 +227,7 @@ combine & 0.033 & 0.034 & 0.035 & 0.034 \\
 total & 2.733 & 2.747 & 6.278 & 3.144 \\
 active slots per rank & 12.81 & 14.60 & 14.49 & 14.51 \\
 \bottomrule
-\end{tabular}
+\end{tabular}\end{adjustbox}
 \caption{Decode profile\devnote, Qwen3-30B-A3B, budget 16, 1 to 16 tokens per rank (38,928 layer
 calls per arm, about 11.6 tokens per rank), mean GPU time per phase averaged over the 8 ranks.
 For water-filling, info is the local count (0.104 and 0.102) plus the fresh all-gather (0.615
@@ -271,7 +271,7 @@ is slower than the PyTorch path (about 1.0 to 2.0 ms), so the backend choice mat
 \centering
 \scriptsize
 \setlength{\tabcolsep}{3pt}
-\begin{tabular}{@{}llrrrr@{}}
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}llrrrr@{}}
 \toprule
 & & \multicolumn{2}{c}{$T = 128$} & \multicolumn{2}{c}{$T = 16{,}384$} \\
 policy & backend & ms & kernels & ms & kernels \\
@@ -285,7 +285,7 @@ V2 primary & triton & 0.131 & 7 & 2.044 & 8 \\
 V2 waterfill global & torch & 1.652 & 143 & 1.996 & 171 \\
 V2 waterfill global & triton & 0.131 & 7 & 2.045 & 8 \\
 \bottomrule
-\end{tabular}
+\end{tabular}\end{adjustbox}
 \caption{Decision time\devnote{} on one MIG slice, budget 16, $k = 8$, synthetic Zipf(1.1) routing,
 one measurement per configuration. Source: \artifact{results/v2/dev/a0/microbench.json}.}
 \label{tab:microbench}
@@ -304,7 +304,7 @@ isolated slow runs (ratios 2.05 and 2.35) whose cause is not yet known.
 \begin{table}[t]
 \centering
 \small
-\begin{tabular}{@{}lrrr@{}}
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}lrrr@{}}
 \toprule
 arm & ratio (gm) & range & faster \\
 \midrule
@@ -319,7 +319,7 @@ V2 adaptive, compute auto & 1.090 & 0.840 to 1.298 & 1/9 \\
 V2 waterfill global & 1.104 & 0.867 to 1.304 & 1/9 \\
 V1 waterfill global & 2.007 & 1.382 to 2.213 & 0/9 \\
 \bottomrule
-\end{tabular}
+\end{tabular}\end{adjustbox}
 \caption{V2 screening\devnote: fixed-work elapsed time over V1 primary in the same block, seed 11,
 scenarios uniform, natural, skew mild, moderate and severe, rank-hot, rank-split, burst and shift.
 Source: \artifact{results/v2/dev/blocks/v2b-screen-*.json}.}
@@ -357,7 +357,7 @@ These are counts on fixed routes, not timings, and the traces are small and corr
 \centering
 \small
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}lrrrr@{}}
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}lrrrr@{}}
 \toprule
 policy & peak sum & remote & active & opt.\ steps \\
 \midrule
@@ -375,7 +375,7 @@ V2 alloc, local counts & 5,274 & 25,366 & 18,162 & 77 \\
 V2 alloc, global counts & 5,045 & 25,281 & 17,992 & 162 \\
 V1 waterfill, global & \textbf{4,647} & 25,294 & 17,938 & 328 \\
 \bottomrule
-\end{tabular}
+\end{tabular}\end{adjustbox}
 \caption{Replay of the stream trace (360 layer steps, 28,992 assignments). Peak sum: sum over layer
 steps of the busiest rank's assignments. Remote: assignments executed off their source rank.
 Active: sum of active slots. Optimal steps: steps at the exact minimum peak. Source:

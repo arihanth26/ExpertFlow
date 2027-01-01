@@ -4,7 +4,7 @@
 \paragraph{Artifacts behind each table.}
 \begin{center}
 \scriptsize
-\begin{tabular}{@{}lp{0.62\linewidth}@{}}
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}lp{0.62\linewidth}@{}}
 \toprule
 item & committed source \\
 \midrule
@@ -19,7 +19,7 @@ Table~\ref{tab:screen}, sweeps, V2 equivalence & \artifact{results/v2/dev/blocks
 Table~\ref{tab:replay} & \artifact{paper/data/replay/bounds.csv} and \artifact{screen.csv}, regenerated from \artifact{site/data/replay/*.json} \\
 all derived numbers & \artifact{paper/data/numbers.json} from \artifact{paper/scripts/paper_numbers.py} \\
 \bottomrule
-\end{tabular}
+\end{tabular}\end{adjustbox}
 \end{center}
 
 \paragraph{Recomputing the numbers.} From the repository root, on any machine with Python 3.11 and
@@ -27,18 +27,21 @@ NumPy (no GPU):
 \begin{verbatim}
 python paper/scripts/paper_numbers.py \
     --out paper/data/numbers.json
-python -m expertflow.replay_screen --out out/screen
-python -m expertflow.dispatch_audit --out out/audit
+python -m expertflow.replay_screen \
+    --out out/screen
+python -m expertflow.dispatch_audit \
+    --out out/audit
 \end{verbatim}
 
 \paragraph{V1 campaign.} With a source checkout and a Slurm cluster (\artifact{docs/configuration.md}):
 \begin{verbatim}
 pip install -e ".[dev]"
-ef prepare      # pinned datasets into data/prepared
-ef plan         # content-addressed plans in plans/
-ef submit       # sharded Slurm campaigns
+ef prepare    # pinned datasets
+ef plan       # content-addressed plans
+ef submit     # sharded Slurm jobs
 ef status
-ef collect && ef summarize   # summaries, freeze, gate
+ef collect
+ef summarize  # summaries, freeze, gate
 \end{verbatim}
 The summarize step runs the predeclared gate script (\artifact{gate.py}, included unchanged) on the
 generated \artifact{pairs.csv}.

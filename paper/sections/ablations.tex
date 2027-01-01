@@ -9,7 +9,7 @@ question it answers. Single-seed development data exist for some rows
 \centering
 \scriptsize
 \setlength{\tabcolsep}{2.5pt}
-\begin{tabular}{@{}p{0.29\linewidth}p{0.38\linewidth}p{0.25\linewidth}@{}}
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.29\linewidth}>{\raggedright\arraybackslash}p{0.38\linewidth}>{\raggedright\arraybackslash}p{0.25\linewidth}@{}}
 \toprule
 comparison & question & status \\
 \midrule
@@ -24,7 +24,7 @@ lookup, whole-expert vs.\ local & count-free choices on GPU & CPU replay only \\
 V3 fixed-capacity vs.\ V2 & removing the per-layer host sync & not implemented \\
 Triton vs.\ torch backend & backend choice by token count & microbenchmark\devnote only \\
 \bottomrule
-\end{tabular}
+\end{tabular}\end{adjustbox}
 \caption{Planned ablations and their status.}
 \label{tab:ablations}
 \end{table}
