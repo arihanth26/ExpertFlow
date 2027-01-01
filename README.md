@@ -126,10 +126,13 @@ only.
   is rejected before timing is considered, and the full-model equivalence check below failed. Descriptively, the
   challenger was slower in every class (geometric-mean time ratio about 1.08 overall), consistent with the development
   stage. Details in `results/summary/qwen-*/gate.json` and `pairs.csv`.
-- **Numerical equivalence.** Replica dispatch policies match ExpertFlow's single-copy path within the bf16 noise floor
-  on both models. The full expert-parallel Qwen model versus the stock Hugging Face model exceeded the predeclared
-  top-1 flip bound (21 against 17.1 over 1014 positions); this is under investigation. Details in
-  [docs/models.md](docs/models.md).
+- **Numerical equivalence.** In float32 the expert-parallel model matches the stock Hugging Face model essentially
+  exactly (0 top-1 flips, mean KL 6e-11 over 1014 positions, every layer within about 1e-6). In bfloat16 it is as
+  close to float32 truth as the stock bfloat16 model is (17 against 27 flips). The V1 check failed (21 flips against
+  a bound of 17.1) because it compared against a bfloat16 CPU reference whose own error exceeds that bound; V1 keeps
+  its recorded failure with this explanation. Details in [docs/correctness.md](docs/correctness.md).
+- **Quality (sealed split).** The challenger was non-inferior to the baseline on MMLU, HellaSwag, GSM8K and
+  WikiText-2 within the predeclared margins. HumanEval is not run (it needs a code-execution sandbox).
 
 Faster interconnects may change the trade-off between dispatch overhead and load imbalance; that has not been
 measured. Result summaries, the rules used to judge them, and every correction are in `results/summary/`,

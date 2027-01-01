@@ -229,4 +229,31 @@ on float32 logits, where the 0.05 margin is resolvable. The allowance is S16 as 
 
 ## 7. Results
 
-Pending. Phase 1 and Phase 2 have not been run.
+Recorded 2027-01-01 02:20 UTC, after the rules above. Phase 1 (job 8156452) and Phase 2 (job 8146037) ran on
+2026-12-31 on Blackwell MIG 2g.48gb slices (the V1 hardware) and a CPU allocation on the same node type. Full verdict:
+`results/v2/correctness/verdict.json`.
+
+**Outcome: M2. The V1 reference methodology was inadequate; there is no EP defect.** All harness checks pass (H1 to
+H5, with H4 from the CPU test suite), and every implementation check passes for both float32 variants.
+
+| Against stock float32 (T32) | Non-tie top-1 flips | Mean KL |
+|---|---|---|
+| EP float32, primary | 0 (allowed 3) | 5.8e-11 |
+| EP float32, round robin | 0 | 5.7e-11 |
+| EP bfloat16, primary | 17 | 0.0021 |
+| EP bfloat16, round robin | 18 | 0.0018 |
+| EP bfloat16, batch of 1 | 18 | 0.0022 |
+| EP bfloat16, strict reductions | 22 | 0.0025 |
+| Stock bfloat16 on CPU (the V1 reference construction) | 27 | 0.0022 |
+
+Controls: stock float32 eager versus sdpa differs by 0 flips (KL 3e-12); stock bfloat16 eager versus sdpa differs by
+19 flips (KL 0.0025). Replicating the V1 comparison (EP bf16 against stock CPU bf16) gives 15 flips here (21 in V1).
+EP float32 per-layer relative errors stay below about 1e-6 through all 48 layers, router choices match exactly, and
+no meaningful divergence starts at any layer.
+
+Interpretation under the predeclared rules: every EP bfloat16 variant is at least as close to float32 truth as the
+stock bfloat16 reference (M1), and the stock reference is no closer than EP (M2). The V1 bound came from EP's own
+batching noise (9 flips), while the bfloat16 reference itself disagrees with float32 truth by 27 flips, so V1 compared
+two noisy bfloat16 paths against a bound that did not include the reference's own error. V1 stays recorded as FAIL
+(its rule is not changed after the fact), with this explanation attached; the V2 reference (section 5) is stock
+float32.

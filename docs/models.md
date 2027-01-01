@@ -20,10 +20,11 @@ batched) using top-1 flips and mean KL divergence of next-token distributions.
 | Replica dispatch policies (hash, round robin, local, water-fill, greedy) vs the expert-parallel primary path | Within the noise floor | Within the noise floor |
 | Expert-parallel primary path vs stock Hugging Face model (CPU bf16 reference) | **Exceeds the bound**: 21 top-1 flips against a bound of 17.1 over 1014 positions (mean KL 0.0031, within its bound) | Not run (the stock reference was not computed for Mixtral) |
 
-So replica dispatch does not change outputs beyond bf16 noise relative to ExpertFlow's own single-copy path, but the
-expert-parallel model as a whole is not yet shown to match the reference implementation within the predeclared
-bound. The difference is under investigation (the reference ran on CPU, the expert-parallel model on GPU, which may
-account for part of it). Source: `results/summary/*/equivalence.json`. On CPU with tiny random checkpoints in float32, the
+So replica dispatch does not change outputs beyond bf16 noise relative to ExpertFlow's own single-copy path. The
+stock comparison failed in V1 because its CPU bf16 reference is itself about 27 flips away from float32 truth; the
+layer-by-layer investigation found the expert-parallel model exact in float32 (0 flips, KL 6e-11) and as close to
+float32 truth as stock bf16 in bfloat16 (docs/correctness.md, `results/v2/correctness/verdict.json`). Source for the
+table: `results/summary/*/equivalence.json`. On CPU with tiny random checkpoints in float32, the
 expert-parallel model matches stock Transformers logits within 2e-4 for 1 and 2 ranks (`tests/test_model.py`).
 
 Both checkpoints are published under Apache-2.0 according to their model cards. ExpertFlow never redistributes model

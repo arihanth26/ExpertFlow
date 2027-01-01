@@ -16,14 +16,14 @@ where the evidence is thin. It is updated as results arrive; the authoritative n
   flag fails, and the full-model equivalence check failed (below), so the sealed Qwen3-30B-A3B comparison has no
   qualifying or non-qualifying verdict, only `reject_invalid`. The timing data is published descriptively: the
   round-robin challenger was about 8 percent slower than the static baseline.
-- **Numerical equivalence with the reference is not established for the full model.** Replica dispatch policies agree
-  with ExpertFlow's own single-copy path within the bf16 noise floor for both models. But for Qwen3-30B-A3B the
-  expert-parallel model versus the stock Hugging Face model (CPU bf16 reference) exceeded the predeclared top-1 flip
-  bound (21 flips against a bound of 17.1 over 1014 positions; mean KL within its bound). For Mixtral the stock
-  comparison was not run. See [models.md](models.md). This is under investigation.
-- **Quality results are partial.** Final-split quality has HellaSwag (non-inferior within the predeclared margin);
-  MMLU, GSM8K and WikiText-2 final results are not yet available. HumanEval is not run because executing generated code
-  needs an authorized sandbox.
+- **Equivalence in bfloat16 is statistical, not exact.** In float32 the expert-parallel model matches the stock
+  Hugging Face model essentially exactly. In bfloat16, outputs differ from float32 truth by about as much as the stock
+  bfloat16 model does (docs/correctness.md). The V1 equivalence check is recorded as failed because its reference was
+  itself bfloat16; the explanation is attached, the rule was not changed. Mixtral was not compared with a stock
+  reference.
+- **Quality coverage.** Final-split quality covers MMLU, HellaSwag, GSM8K and WikiText-2 (all non-inferior within the
+  predeclared margins). HellaSwag covers 7685 of 8035 rows because of duplicate upstream ids (docs/FAILURES.md).
+  HumanEval is not run because executing generated code needs an authorized sandbox.
 
 ExpertFlow therefore makes no claim of faster inference. It is a platform for measuring when replica dispatch and
 placement help, with the measurement and statistics tooling to answer that honestly.
