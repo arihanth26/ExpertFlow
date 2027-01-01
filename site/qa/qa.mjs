@@ -49,8 +49,9 @@ async function main() {
       const shot = path.join(SHOTS, `${label}-${p.replace('.html', '')}.png`);
       await page.screenshot({ path: shot, fullPage: true });
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      const wide = overflow > 1 ? await page.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1).slice(-3).map((e) => `${e.tagName.toLowerCase()}#${e.id}.${String(e.className).split(' ')[0]}:${Math.round(e.getBoundingClientRect().right)}`).join(' ')) : '';
       check(`${label} ${p}: no console or network errors`, errs.length === 0, errs.slice(0, 3).join(' | '));
-      check(`${label} ${p}: no horizontal page overflow`, overflow <= 1, `overflow ${overflow}px`);
+      check(`${label} ${p}: no horizontal page overflow`, overflow <= 1, `overflow ${overflow}px ${wide}`);
       await page.close();
     }
     await ctx.close();
@@ -131,8 +132,8 @@ async function main() {
   check('architecture: engine view is the default and shows every required component', need.every((n) => engineNodes.includes(n)), engineNodes.join(','));
   await page.click('.node[data-id="decide"]');
   check('architecture: dispatch decision names its real module', (await page.textContent('#ad-body')).includes('expertflow/dispatch.py'));
-  const svgFits = await page.$eval('#arch-svg svg', (s) => { const b = s.getBBox(); const v = s.viewBox.baseVal; return b.x >= -2 && b.y >= -2 && b.x + b.width <= v.width + 2 && b.y + b.height <= v.height + 2; });
-  check('architecture: engine diagram stays inside its view box', svgFits);
+  const box = await page.$eval('#arch-svg svg', (s) => { const b = s.getBBox(); const v = s.viewBox.baseVal; return { x: b.x, y: b.y, r: b.x + b.width, btm: b.y + b.height, w: v.width, h: v.height }; });
+  check('architecture: engine diagram stays inside its view box', box.x >= -2 && box.y >= -2 && box.r <= box.w + 2 && box.btm <= box.h + 2, JSON.stringify(box));
   await page.click('#v-place');
   await page.click('.node[data-id="check"]');
   check('architecture: placement view and component details', (await page.textContent('#ad-title')).includes('payback'));

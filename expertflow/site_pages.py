@@ -571,6 +571,9 @@ def gen_downloads(site):
                  f'<span class="muted">({d["bytes"] / 1024:,.0f} KB, sha256 {d["sha256"][:12]})</span></li>')
     h.append('<li><a href="data/site.json" download>site.json</a> <span class="muted">(everything this site shows, one file)</span></li>')
     h.append('<li><a href="data/replay/index.json" download>Replay event files</a> <span class="muted">(index; per-scenario files alongside)</span></li>')
+    for s in (site.get("policy_replay") or {}).get("scenarios", []):
+        h.append(f'<li><a href="data/replay/{esc(s["file"])}" download>{esc(s["file"])}</a> <span class="muted">({s["bytes"] / 1024:,.0f} KB, '
+                 'per-policy assignment counts recomputed from the recorded routes)</span></li>')
     h.append("</ul><p class=\"small\">Figures (SVG and PNG): " + ", ".join(
         f'<a href="assets/figures/{esc(f["png"])}" download>{esc(f["id"])}</a>' for f in figs) + ".</p>")
     h.append('<p class="small muted">Downloads omit host labels and evidence paths. Per-item evaluation answers and raw '
