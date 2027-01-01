@@ -144,16 +144,25 @@ Runner arms (`expertflow/runner.py`):
 
 Arms without `exec` run the default path. Options (`expertflow.fixedcap.FixedCapConfig`): `max_tokens`,
 `round` (`exact`, `pow2`), `compute` (`dense`, `fold`, `grouped`), `combine_dtype` (`float32`, `model`), `stats`
-(per-call load statistics, copied to the host without a sync), `phases` (lookup table phases).
+(per-call load statistics, copied to the host without a sync), `phases` (lookup table phases), `graph` (per-layer
+CUDA graph replay, below).
 
 Plans for the matched comparison: `python -m expertflow.v3.plans_fc write --out-dir plans/v3fc`.
 
 ## CUDA graphs
 
-With `ctx.fc_rows` fixed, the layer has static shapes, no host synchronization and no data-dependent Python
-control flow. For capture set `stats=False` (the statistics copy records an event) and put a device step
-counter in `ctx.fc_step` (used by `lookup` and `round_robin`; update it in place before each replay).
-`expertflow/v3/fc_gpu.py` captures chains of decode MoE layers this way. Capturing a whole decode step of the
+The layer body has static shapes for a given capacity, no host synchronization and no data-dependent Python
+control flow, so it can be captured.
+
+* `graph=True` (public: `fixedcap_graph=True`, which also selects power-of-two capacities): each layer captures
+  its call once per capacity C, with the rows, the validity mask and the step counter as static inputs, and
+  afterwards replays it (one graph launch instead of about fifty kernel launches per layer). All layers and
+  capacities share one graph memory pool. Statistics stay on (copied out after each replay). Graphs are not
+  used while profiling, recording routes or accumulating expert counts; these switches are identical on
+  every rank, and so is C, so ranks always capture together (capture runs the collectives). A placement or
+  policy change leads to a recapture (after a device synchronize, so no replay is still running).
+* External capture of several layers (as `expertflow/v3/fc_gpu.py` does for its checks): set `ctx.fc_rows`,
+  `stats=False`, and put a device step counter in `ctx.fc_step`, updated in place before each replay. Capturing a whole decode step of the
 Hugging Face model is not done: its dynamic KV cache grows every step, which needs a static cache first.
 
 ## Limitations

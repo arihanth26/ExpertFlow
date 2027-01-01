@@ -84,6 +84,10 @@ class FixedCapConfig:
     combine_dtype  dtype of returned partial sums: "float32" (default) or "model".
     stats          record per-call load statistics (device side, copied to host without a sync).
     phases         phase count of the ``lookup`` table.
+    graph          CUDA only: capture each layer call once per capacity C in a CUDA graph and replay it (one launch
+                   instead of about fifty). Statistics stay on. Not used while profiling, recording routes or
+                   accumulating counts (identical on all ranks, since capture runs collectives). Pair with
+                   round="pow2" to bound the number of graphs per layer.
     """
     max_tokens: int = 64
     round: str = "exact"
@@ -91,6 +95,7 @@ class FixedCapConfig:
     combine_dtype: str = "float32"
     stats: bool = True
     phases: int = 8
+    graph: bool = False
 
     def __post_init__(self):
         if not isinstance(self.max_tokens, int) or self.max_tokens < 1:
@@ -366,28 +371,12 @@ def _grouped_ok(m, x):
     return x.is_cuda and x.dtype == torch.bfloat16 and hasattr(torch, "_grouped_mm")
 
 
-def forward(m, hidden):
-    """fixedcap forward of EPMoE ``m``. Returns None when every rank must take the existing path."""
-    from .ep import Timer
+def _body(m, x, valid, C: int, step, tm):
+    """The fixedcap layer on rows x [N, H] (N <= C) with an optional [N] validity mask. Static shapes, no host
+    sync, no data-dependent Python control flow. Returns (out [N, H], stats vector or None, topi, dst, how)."""
     ctx, cfg = m.ctx, m.fc
-    shape = hidden.shape
-    H = shape[-1]
-    x = hidden.reshape(-1, H)
-    N = x.shape[0]
-    rows = agree_rows(m, N)
-    if rows > cfg.max_tokens:
-        m.fc_fallbacks += 1
-        return None
-    if m.disp.p is not m.placement or m._fc_version != m.placement.version:
-        m.set_placement(m.placement)  # tables are stale: rebuild before use
+    N, H = x.shape
     R, S, k = ctx.world, m.S, m.top_k
-    valid = ctx.valid
-    if rows == 0:  # every rank is empty this step: no collectives anywhere
-        m.stats.append(dict(layer=m.layer, step=ctx.step, tokens=0, recv=0, sent_remote=0, recv_remote=0,
-                            slot_counts=[0] * S, timer=Timer(ctx, m.layer), exec="fixedcap", cap=0))
-        return torch.zeros_like(hidden)
-    C = capacity(cfg, rows)
-    tm = Timer(ctx, m.layer)
     tm.mark("start")
     topw, topi = m.route(x)
     tm.mark("router")
@@ -399,7 +388,6 @@ def forward(m, hidden):
             m.count_acc += torch.bincount(ids, weights=valid.repeat_interleave(k).to(torch.float32), minlength=m.E).long()
     tm.mark("info")
     tok, base = _indices(m, N, k, x)
-    step = ctx.fc_step if ctx.fc_step is not None else ctx.step
     dst, slot, _ = m.disp.choose(ids, ctx.rank, step, None, token_index=tok)
     tm.mark("decide")
     send = pack(x, valid, dst, slot, topw, C, R, base)
@@ -412,8 +400,7 @@ def forward(m, hidden):
         recv = send
     tm.mark("a2a_dispatch")
     P = R * C
-    flat = recv.view(P, -1)
-    xr, wr, s1 = unpack(flat, H, x.dtype, k)
+    xr, wr, s1 = unpack(recv.view(P, -1), H, x.dtype, k)
     tm.sub("recv_perm", "compute")
     how = "dense"
     if cfg.compute == "grouped" and _grouped_ok(m, xr):
@@ -438,7 +425,7 @@ def forward(m, hidden):
     tm.mark("a2a_combine")
     out = back[:, :N].float().sum(0).to(x.dtype)
     tm.mark("combine")
-    st = dict(layer=m.layer, step=ctx.step, timer=tm, exec="fixedcap", cap=C, fc_compute=how)
+    vec = None
     if cfg.stats:
         # device vector [tokens, sent_remote, own-rank rows received, slot counts (index 0 = unused)]; totals on host
         sc = torch.bincount(s1.reshape(-1).long(), minlength=S + 1)
@@ -446,12 +433,107 @@ def forward(m, hidden):
         remote = dst != ctx.rank
         sent_remote = (remote if valid is None else remote & valid.repeat_interleave(k)).sum()
         ntok = valid.sum() if valid is not None else torch.full((), N, dtype=torch.long, device=x.device)
-        h = _HostStats(torch.cat([torch.stack([ntok, sent_remote, own]), sc]))
+        vec = torch.cat([torch.stack([ntok, sent_remote, own]), sc])
+    return out, vec, topi, dst, how
+
+
+def _graph_ok(m, x) -> bool:
+    """Per-layer CUDA graph replay (opt-in ``graph=True``). Every condition is identical on all ranks (config,
+    profiling switches, route recording, count accumulation), because capture runs collectives: ranks must
+    capture, or not, together. The validity mask is an input of the graph, so it does not enter here."""
+    ctx = m.ctx
+    return bool(m.fc.graph and x.is_cuda and not (ctx.profile or ctx.profile_detail or ctx.record_routes or ctx.nvtx
+                                                  or ctx.profile_kernels) and m.count_acc is None
+                and ctx.fc_step is None and not torch.cuda.is_current_stream_capturing())
+
+
+class _Graph:
+    """One captured fixedcap layer call for capacity C, with its static inputs and outputs."""
+
+    def __init__(self, m, C: int, H: int, dtype, dev):
+        from .ep import Timer
+        ctx = m.ctx
+        self.disp, self.fc = m.disp, m.fc  # kept alive: the graph reads their tables
+        self.x = torch.zeros(C, H, dtype=dtype, device=dev)
+        self.valid = torch.zeros(C, dtype=torch.bool, device=dev)
+        self.step = torch.zeros((), dtype=torch.long, device=dev)
+
+        def run():
+            return _body(m, self.x, self.valid, C, self.step, Timer(ctx, m.layer))
+        s = torch.cuda.Stream(dev)
+        s.wait_stream(torch.cuda.current_stream(dev))
+        with torch.cuda.stream(s):  # warm-up outside capture: index caches, allocator, communicator (collective)
+            run()
+        torch.cuda.current_stream(dev).wait_stream(s)
+        pool = ctx.__dict__.get("_fc_pool")
+        if pool is None:
+            pool = ctx.__dict__["_fc_pool"] = torch.cuda.graph_pool_handle()  # shared by all layers and capacities
+        self.g = torch.cuda.CUDAGraph()
+        with torch.cuda.graph(self.g, pool=pool, capture_error_mode="thread_local"):
+            self.out, self.vec, _, _, self.how = run()
+        self.w2cat = m.__dict__.get("_fc_w2cat")  # fold weights read by the graph
+
+    def __call__(self, x, valid, step: int):
+        N = x.shape[0]
+        self.x[:N].copy_(x)
+        if valid is None:
+            self.valid[:N].fill_(True)
+        else:
+            self.valid[:N].copy_(valid)
+        self.valid[N:].fill_(False)
+        self.step.fill_(step)
+        self.g.replay()
+        return self.out[:N].clone(), self.vec
+
+
+def _graph_call(m, x, valid, C: int):
+    gs = m.__dict__.setdefault("_fc_graphs", {})
+    g = gs.get(C)
+    if g is None or g.disp is not m.disp or g.fc is not m.fc:
+        if g is not None:
+            torch.cuda.synchronize()  # release the stale graph only after its last replay finished
+            del gs[C], g
+        g = gs[C] = _Graph(m, C, x.shape[1], x.dtype, x.device)
+    out, vec = g(x, valid, m.ctx.step)
+    return out, vec, g.how
+
+
+def forward(m, hidden):
+    """fixedcap forward of EPMoE ``m``. Returns None when every rank must take the existing path."""
+    from .ep import Timer
+    ctx, cfg = m.ctx, m.fc
+    shape = hidden.shape
+    H = shape[-1]
+    x = hidden.reshape(-1, H)
+    N = x.shape[0]
+    rows = agree_rows(m, N)
+    if rows > cfg.max_tokens:
+        m.fc_fallbacks += 1
+        return None
+    if m.disp.p is not m.placement or m._fc_version != m.placement.version:
+        m.set_placement(m.placement)  # tables are stale: rebuild before use
+    S, k = m.S, m.top_k
+    valid = ctx.valid
+    tm = Timer(ctx, m.layer)
+    if rows == 0:  # every rank is empty this step: no collectives anywhere
+        m.stats.append(dict(layer=m.layer, step=ctx.step, tokens=0, recv=0, sent_remote=0, recv_remote=0,
+                            slot_counts=[0] * S, timer=tm, exec="fixedcap", cap=0))
+        return torch.zeros_like(hidden)
+    C = capacity(cfg, rows)
+    topi = dst = None
+    if _graph_ok(m, x):
+        out, vec, how = _graph_call(m, x, valid, C)
+    else:
+        step = ctx.fc_step if ctx.fc_step is not None else ctx.step
+        out, vec, topi, dst, how = _body(m, x, valid, C, step, tm)
+    st = dict(layer=m.layer, step=ctx.step, timer=tm, exec="fixedcap", cap=C, fc_compute=how)
+    if vec is not None:
+        h = _HostStats(vec)
         st.update(tokens=LazyStat(h, "tokens"), recv=LazyStat(h, "recv"), sent_remote=LazyStat(h, "sent_remote"),
                   recv_remote=LazyStat(h, "recv_remote"), slot_counts=LazyStat(h, "slot_counts"))
     else:
         st.update(tokens=N, recv=0, sent_remote=0, recv_remote=0, slot_counts=[0] * S)
-    if ctx.record_routes:  # same content as the existing path: real tokens only (this indexing syncs)
+    if ctx.record_routes and topi is not None:  # same content as the existing path: real tokens only (this indexing syncs)
         ti, td = topi.detach(), dst.detach().view(N, k)
         if valid is not None:
             ti, td = ti[valid], td[valid]

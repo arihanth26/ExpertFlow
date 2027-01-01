@@ -143,6 +143,10 @@ def worker(rank, world, port, result_q):
             torch.testing.assert_close(got.double(), want, rtol=1e-4, atol=1e-4)
             assert getattr(m, "_fc_agreed_syncs", 0) == 0
             assert read_stats([m])[0]["cap"] == (7 if rnd == "exact" else 8)
+        m = layer(ctx, p, W, k, "lookup", graph=True)  # graph replay is CUDA only: on CPU the eager path runs
+        ctx.fc_rows = 7
+        torch.testing.assert_close(m(x).double(), want, rtol=1e-4, atol=1e-4)
+        ctx.fc_rows = None
         checks.append("fc_rows")
         # fc_rows smaller than the local rows is a caller error (raised on every rank before any collective)
         m = layer(ctx, p, W, k)

@@ -76,6 +76,7 @@ class MoEConfig:
     execution: Literal["ep", "fixedcap"] = "ep"
     fixedcap_max_tokens: int = 64
     fixedcap_compute: Literal["dense", "fold", "grouped"] = "dense"
+    fixedcap_graph: bool = False          # CUDA only: replay each fixedcap layer call from a CUDA graph
 
 
 @dataclass(frozen=True)

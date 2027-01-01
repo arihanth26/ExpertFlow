@@ -181,6 +181,9 @@ class EPMoE(nn.Module):
         self._fd = None
         self._fc_version = p.version
         self.__dict__.pop("_fc_w2cat", None)  # fixedcap fold weight copy: stale after a migration commit
+        if self.__dict__.get("_fc_graphs"):  # fixedcap CUDA graphs captured the old chooser tables
+            torch.cuda.synchronize()  # no replay may still be running when their memory is released
+            self.__dict__.pop("_fc_graphs")
         if self.v2 is not None and self.ctx.v2state is not None:
             self.ctx.v2state.invalidate()
 

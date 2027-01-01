@@ -157,6 +157,49 @@ def graph_check(ctx, E=16, H=64, I=32, k=4, T=4, dtype=torch.bfloat16, n_inputs=
     return res
 
 
+def layergraph_check(ctx, E=16, H=64, I=32, k=4, dtype=torch.bfloat16, steps=12):
+    """fixedcap graph=True (per-layer capture per capacity, replay) against eager fixedcap: uneven and empty
+    batches, padding masks, a placement migration in the middle (graphs must be recaptured)."""
+    dev, R, rank = ctx.device, ctx.world, ctx.rank
+    W13, W2, Wg = _weights(E, H, I, seed=4)
+    rng = np.random.default_rng(3)
+    load = rng.gamma(0.5, size=E) + 0.01
+    p = pl.greedy_replicate(load, R, R)
+    res = {}
+    for pol, comp in (("primary", "dense"), ("lookup", "dense"), ("lookup", "fold"), ("whole_uniform", "dense")):
+        try:
+            me = _layer(ctx, p, W13, W2, Wg, k, pol, "fixedcap", dtype, compute=comp, round="pow2")
+            mg = _layer(ctx, p, W13, W2, Wg, k, pol, "fixedcap", dtype, compute=comp, round="pow2", graph=True)
+            diffs, stats_equal, captured = [], True, 0
+            for step in range(steps):
+                ctx.step = step
+                Ts = [(3 * step + r) % 9 for r in range(R)]
+                ctx.fc_rows = max(Ts)
+                torch.manual_seed(900 + 17 * step + rank)
+                x = torch.randn(Ts[rank], H, device=dev, dtype=dtype)
+                ctx.valid = (torch.rand(Ts[rank], device=dev) > 0.3) if step % 4 == 3 else None
+                ye, yg = me(x), mg(x)
+                ctx.valid = None
+                diffs.append(_maxdiff(ye, yg))
+                se, sg = read_stats([me]), read_stats([mg])
+                keys = ("tokens", "recv", "sent_remote", "recv_remote", "slot_counts")
+                stats_equal &= all(se[0].get(kk) == sg[0].get(kk) for kk in keys)
+                if step == steps // 2:
+                    captured += len(mg.__dict__.get("_fc_graphs", {}))
+                    new = pl.align_slots(p, pl.greedy_replicate(np.roll(load, 5), R, R).with_version(7))
+                    for mm in (me, mg):
+                        st_, info = mm.stage(new)
+                        mm.commit(st_)
+            captured += len(mg.__dict__.get("_fc_graphs", {}))
+            res[f"{pol}-{comp}"] = dict(ok=True, max_abs_diff=_gmax(max(diffs), dev), stats_equal=bool(_gmax(float(not stats_equal), dev) == 0),
+                                        graphs_captured=captured)
+        except Exception as e:
+            res[f"{pol}-{comp}"] = dict(ok=False, error=f"{type(e).__name__}: {e}", tb=traceback.format_exc()[-1500:])
+        finally:
+            ctx.valid, ctx.fc_rows = None, None
+    return res
+
+
 def capture(ctx, layers, T, H, dtype):
     """Capture ``layers`` applied in sequence to a static input of T rows. Returns (graph, x, y, [])."""
     dev = ctx.device
@@ -193,7 +236,9 @@ ARMS = [("ep-primary", "primary", "ep", {}), ("v2-primary-auto", "v2", "ep", {})
         ("fc-lookup-grouped", "lookup", "fixedcap", dict(compute="grouped")),
         ("fc-primary-fold", "primary", "fixedcap", dict(compute="fold")), ("fc-lookup-fold", "lookup", "fixedcap", dict(compute="fold")),
         ("fc-lookup-bf16combine", "lookup", "fixedcap", dict(combine_dtype="model")),
-        ("fc-lookup-fold-bf16combine", "lookup", "fixedcap", dict(compute="fold", combine_dtype="model"))]
+        ("fc-lookup-fold-bf16combine", "lookup", "fixedcap", dict(compute="fold", combine_dtype="model")),
+        ("fc-lookup-layergraph", "lookup", "fixedcap", dict(graph=True)),
+        ("fc-lookup-fold-layergraph", "lookup", "fixedcap", dict(compute="fold", graph=True))]
 
 
 def _pct(v):
@@ -330,10 +375,11 @@ def main():
                cuda_visible=os.environ.get("CUDA_VISIBLE_DEVICES", ""),
                nccl=".".join(map(str, torch.cuda.nccl.version())) if not a.cpu else None)
     if a.cpu:
-        skip.add("graph")
+        skip.update(("graph", "layergraph"))
     t0 = time.time()
     with torch.inference_mode():
         for sec, fn in (("equivalence", lambda: equivalence(ctx)), ("graph", lambda: graph_check(ctx)),
+                        ("layergraph", lambda: layergraph_check(ctx)),
                         ("bench", lambda: bench(ctx, Ts=tuple(int(t) for t in a.Ts.split(",")),
                                                 iters=50 if a.quick else 200, warm=10 if a.quick else 20, small=a.cpu))):
             if sec in skip:

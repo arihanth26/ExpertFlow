@@ -287,7 +287,8 @@ class Engine:
         self.model, self.moe, self.hf_config = mdl.build(str(self.model_path), self.ctx, self.placements, dtype=self.dtype,
                                                          policy=self.dispatch, info=m.dispatch_info, rounds=m.dispatch_rounds,
                                                          exec=m.execution,
-                                                         fixedcap=dict(max_tokens=m.fixedcap_max_tokens, compute=m.fixedcap_compute)
+                                                         fixedcap=dict(max_tokens=m.fixedcap_max_tokens, compute=m.fixedcap_compute,
+                                                                       graph=m.fixedcap_graph, round="pow2" if m.fixedcap_graph else "exact")
                                                          if m.execution == "fixedcap" else None)
         self.load_s = time.monotonic() - t
         if self.is_demo:
@@ -327,7 +328,8 @@ class Engine:
                         dtype: str = "auto", device: str = "auto", max_batch_size: int = 16, max_seq_len: int = 4096,
                         world_size: Optional[int] = None, backend: Optional[str] = None, dispatch_info: str = "global",
                         dispatch_rounds: int = 8, trust_remote_code: bool = False, expert_load=None,
-                        execution: str = "ep", fixedcap_max_tokens: int = 64, fixedcap_compute: str = "dense") -> "Engine":
+                        execution: str = "ep", fixedcap_max_tokens: int = 64, fixedcap_compute: str = "dense",
+                        fixedcap_graph: bool = False) -> "Engine":
         """Build an engine from a model name.
 
         model: Hugging Face repo id (Qwen3-MoE or Mixtral), a local checkpoint directory, or
@@ -337,8 +339,8 @@ class Engine:
         extra_slots: replica slots per MoE layer across all ranks (needs more than one process).
         expert_load: per-MoE-layer expert load, array-like [layers, experts] ([layers, steps, experts] for "peak")
             or a path to a .npy file.
-        execution: "ep" (default) or the experimental "fixedcap" path (docs/engine-fixedcap.md); fixedcap_max_tokens and
-            fixedcap_compute configure it.
+        execution: "ep" (default) or the experimental "fixedcap" path (docs/engine-fixedcap.md); fixedcap_max_tokens,
+            fixedcap_compute and fixedcap_graph (CUDA graph replay per layer, power-of-two capacities) configure it.
         """
         cfg = EngineConfig(model=model, revision=revision, dtype=cast(Any, dtype), device=cast(Any, device),
                            max_batch_size=max_batch_size,
@@ -348,7 +350,7 @@ class Engine:
                                          extra_slots=extra_slots, dispatch_info=cast(Any, dispatch_info),
                                          dispatch_rounds=dispatch_rounds, execution=cast(Any, execution),
                                          fixedcap_max_tokens=fixedcap_max_tokens,
-                                         fixedcap_compute=cast(Any, fixedcap_compute)),
+                                         fixedcap_compute=cast(Any, fixedcap_compute), fixedcap_graph=fixedcap_graph),
                            trust_remote_code=trust_remote_code)
         return cls(cfg, expert_load=expert_load)
 
