@@ -83,7 +83,7 @@ markers = [
 [tool.ruff]
 line-length = 140
 target-version = "py311"
-extend-exclude = ["site", "results", "plans", "data"]
+extend-exclude = ["site", "results", "plans", "data", "build", "dist"]
 
 [tool.ruff.lint]
 # Pyflakes, pycodestyle errors and import sorting basics. Style rules the research code does not follow are
