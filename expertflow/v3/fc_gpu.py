@@ -375,7 +375,7 @@ def main():
                cuda_visible=os.environ.get("CUDA_VISIBLE_DEVICES", ""),
                nccl=".".join(map(str, torch.cuda.nccl.version())) if not a.cpu else None)
     if a.cpu:
-        skip.update(("graph", "layergraph"))
+        skip.add("graph")  # layergraph runs eagerly on CPU (checks the harness, not capture)
     t0 = time.time()
     with torch.inference_mode():
         for sec, fn in (("equivalence", lambda: equivalence(ctx)), ("graph", lambda: graph_check(ctx)),
