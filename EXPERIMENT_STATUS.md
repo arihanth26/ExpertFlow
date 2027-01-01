@@ -39,7 +39,7 @@ Start times for pending jobs depend on Blackwell slices being freed; the schedul
 | 8158695 | ef2-pipe-freeze | Failed in fresh_data after writing the freeze draft: prompts contain U+2028, which `str.splitlines` splits (docs/FAILURES.md) |
 | 8162198 | ef2-pipe-freeze | Completed 03:00 / 13:30 on release v2-dispatch-655a027-p2 (fresh_data fix only): draft kept, fresh pool, finalize, C jobs submitted |
 | 8162227 | ef2-C1 | Running since 03:00 / 13:30 |
-| 8162228..36 | ef2-C2..10 | Pending afterok C1 |
+| 8162228..36 | ef2-C2..10 | C1 completed; C2 and C3 running since 03:20 / 13:50, the rest pending (priority) |
 
 Freeze (rule in PREREGISTRATION.md, before any V2-C data): `v2-primary-auto`, geometric mean 1.026 against
 v1-primary over 24 development blocks, worst scenario 1.163, so the worst-case bound was not met by any arm and the
@@ -61,6 +61,9 @@ runs are dominated by noise; conclusions wait for B-expand repeats.
 | 8158409 | ef2-cifull | CPU | Completed: V3 CI and check.sh |
 | 8158792 | ef3-baseline-smoke | 1 x HX00, 40 min | Pending (Priority): vLLM and ExpertFlow HTTP smoke, rescore and crosscheck |
 | 8160650..53 | ef3-fc1..4 | Blackwell MIG 2g.48gb x 8 | Completed 01:26 to 02:24 / 11:56 to 12:54 (release v3-c4efadf) |
+| 8162756 | ef3-pipe-v3c | CPU | Completed 03:26 / 13:56 (release v3-f2629a3 = main): freeze selected fc-primary (0.736, worst scenario 0.758, bound met), frozen_v3.json sha256 2b44c67c, pool manifest e02d9dc7 |
+| 8162761 | ef3-C1 | Blackwell MIG 2g.48gb x 8 | Pending (priority): v3c-calib, v3c-equiv, first sets |
+| 8162762..70 | ef3-C2..10 | Blackwell MIG 2g.48gb x 8 | Pending afterok C1 |
 
 V3 fixed-capacity development comparison (run v3-fc-bw; Qwen3-30B-A3B, 8 ranks of Blackwell MIG 2g.48gb, budget 16,
 fixed-work sets natural, rank-hot and skew-moderate with seeds 41 to 43; ratio elapsed / v1-primary,
