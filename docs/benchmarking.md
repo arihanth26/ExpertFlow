@@ -38,6 +38,7 @@ rate sweep on one GPU node.
 | `--workload fixed` | 16 built-in prompts (explanation, code, math, translation), cycled |
 | `--workload synthetic --input-len L --output-len O --len-jitter J` | Prompts of about L words from a fixed vocabulary; prompt and output budgets scaled by a seeded uniform factor in [1 - J, 1 + J] |
 | `--workload jsonl --dataset FILE` | One JSON object per line with `prompt` or `messages`, optional `max_tokens` |
+| `--workload shift --shift-lens L1,L2,...` | Prompt-length shift trace: consecutive equal phases, phase j uses prompts of exactly Lj words |
 | `--num-requests N`, `--seed S` | Size and seed; the same seed gives the same items and arrival times |
 | `--warmup K` | K short requests before each measured run, excluded from results |
 | `--repeats R` | Repeat each policy; the policy order alternates (A B, B A, ...) to balance drift |
@@ -48,6 +49,8 @@ Arrival process:
 * **Open loop**: `--rate λ` gives Poisson arrivals at λ requests/s (`--rate inf` sends everything at t = 0).
   `--concurrency` then caps requests in flight; requests that wait for a free slot keep their scheduled arrival time,
   so the wait counts toward TTFT and overload is not hidden (no coordinated omission).
+* **Bursty open loop**: `--rate λ --burstiness B` draws the gaps from a gamma distribution with shape B and the same
+  mean 1/λ (coefficient of variation 1/sqrt(B)); B = 1 is Poisson, B < 1 clusters arrivals into bursts.
 
 The workload hash in the manifest identifies the exact item list. Every policy in one invocation receives the same
 items.
@@ -82,12 +85,23 @@ cumulative since the engine was built.
 | `--endpoint completions` or `chat` | Which API to call; chat wraps prompts as a single user message |
 | `--api-key-env VAR` | Environment variable that holds the bearer token (default `EXPERTFLOW_API_KEY`); the key is never written to results |
 | `--no-usage` | Do not send `stream_options.include_usage` (for servers that reject it) |
+| `--ignore-eos` | Send `ignore_eos: true` (accepted by ExpertFlow and vLLM) so each request generates exactly `max_tokens`; the summary reports `budget_mismatch`, the successful requests that did not |
+| `--engine-label NAME` | Name of the serving engine; recorded as `manifest.engine`, the run label and the `engine` column of rescore output |
+| `--engine-info FILE` | JSON object describing the server (version, launch flags, GPU, dtype, revision); copied into `manifest.engine_info` and used by `expertflow.bench.crosscheck` |
 | `--nvml-devices cuda` or `0,1` | Sample GPUs on this host (only meaningful when the server runs on the same machine) |
+| `--nvml-devices all` | Sample every NVML device visible to the client without creating a CUDA context |
 | `--timeout` | Client timeout per request in seconds |
 
 Every request streams. Token counts come from the server's final usage chunk; without usage the tool counts non-empty
 content chunks and sets `tokens_from_chunks: true`. HTTP errors (including 429 backpressure) are recorded as failures
-with their status and error code, and are never retried.
+with their status and error code, and are never retried. An error event inside the stream (`{"error": {...}}`, the
+format vLLM uses) also fails the request. `chunks_per_token` in the summary is content chunks per server-counted
+token; ITL equals inter-token latency only when it is 1.
+
+The same request body goes to every server, so exports from ExpertFlow, vLLM or any other engine with this API
+subset are scored the same way. Before comparing engines, run
+`python -m expertflow.bench.crosscheck A.json B.json`: it checks that the workload hash, arrival settings, sampling,
+per-request budgets and server-reported prompt token counts agree. See [baselines.md](baselines.md).
 
 ## Metrics
 
@@ -98,6 +112,7 @@ All latencies are reported in milliseconds with `count`, `mean`, `p50`, `p90`, `
 | TTFT | First token (HTTP: first non-empty content chunk) minus the scheduled arrival time |
 | ITL | Gap between consecutive tokens of a request (HTTP: between content chunks; one chunk per token on ExpertFlow) |
 | TPOT | (last token - first token) / (output tokens - 1), for requests with at least 2 output tokens |
+| TPOT_end | (end of stream - first token) / (output tokens - 1): robust when the last tokens decode to no text and send no chunk |
 | E2E | Completion time minus scheduled arrival |
 | Queue | Time the request was handed to the engine or sent, minus scheduled arrival (client side) |
 | Output tok/s | Output tokens of successful requests / elapsed wall time |

@@ -97,6 +97,7 @@ python -m pytest -m "not gpu"      # unit, model-equivalence and distributed (gl
 | Command line | [docs/cli.md](docs/cli.md) |
 | OpenAI-compatible server | [docs/server.md](docs/server.md) |
 | Benchmarking | [docs/benchmarking.md](docs/benchmarking.md) |
+| External baselines (method) | [docs/baselines.md](docs/baselines.md) |
 | Configuration and environment variables | [docs/configuration.md](docs/configuration.md) |
 | Supported models and memory | [docs/models.md](docs/models.md) |
 | Tested hardware | [docs/hardware.md](docs/hardware.md) |
