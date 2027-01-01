@@ -3,7 +3,8 @@
 
 \begin{itemize}
 \item \textbf{One hardware configuration.} All timings come from MIG 2g.48gb slices of one card type
-on one node, where slices lack peer-to-peer access. NVLink or PCIe peer-to-peer change the balance
+on one node, where slices lack peer-to-peer access (CUDA reported it for one of 28 pairs in the V2
+allocation). NVLink or PCIe peer-to-peer change the balance
 between communication, synchronization and compute, and multi-node deployments add a much slower
 link; none is measured.
 \item \textbf{Two models, one precision.} Qwen3-30B-A3B and Mixtral-8x7B in bfloat16; no shared

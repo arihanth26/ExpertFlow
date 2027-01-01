@@ -46,13 +46,14 @@ numerical equivalence rules with exact Poisson bounds, and a fresh held-out prom
 (Sections~\ref{sec:method} and \ref{sec:stats}).
 \item A set of measured negative findings on one hardware configuration, with their mechanism:
 better token balance did not translate into faster serving, because decision cost, extra slot
-activation and the synchronization around the count exchange outweighed it
+activation and, in our reading of the phase profile, synchronization around the count exchange
+outweighed it
 (Sections~\ref{sec:results} and \ref{sec:negative}).
 \end{enumerate}
 
 We do not claim a speedup. Every timed result in this draft comes from one single-node
-configuration with MIG slices that have no peer-to-peer path, and the V2 and V3 evaluations that
-could change the conclusion are still running. Where a measurement does not exist yet, the draft
+configuration of MIG slices that, with one exception among 28 pairs, lack peer-to-peer access, and
+the V2 and V3 evaluations that could change the conclusion are still pending. Where a measurement does not exist yet, the draft
 says so in a marked box.
 
 \paragraph{Naming.} Two unrelated MoE inference systems published as preprints also use the name

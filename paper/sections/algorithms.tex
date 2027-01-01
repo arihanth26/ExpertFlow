@@ -12,7 +12,8 @@ Each V1 policy has a NumPy reference with exact semantics and a vectorized on-de
 \item[primary] $j_i = 0$: every assignment goes to the primary copy. Replicas are unused, no
 decision work, and the fewest active slots.
 \item[hash] $j_i = h(\tau_i) \bmod |H_{e_i}|$ with $h$ a Knuth multiplicative hash of the token's
-local index $\tau_i$, the stateless rule used by vLLM's native expert parallelism.
+local index $\tau_i$, a stateless rule that the code documents as modeled on vLLM's native replica
+choice (we have not checked this against vLLM).
 \item[round\_robin] $j_i = (o_i + \text{step} + \sigma_i) \bmod |H_{e_i}|$, where $o_i$ is the
 occurrence index of the assignment among same-expert assignments of the same source.
 \item[local] the local copy when $\sigma_i \in H_{e_i}$, otherwise round robin.
