@@ -658,7 +658,7 @@ def gen_evidence(site):
         f'{"Complete" if st == "ok" else "In progress"}</span></p><h3>V2 dispatch research</h3>'
         '<p>V2 measures where the time of one MoE layer goes and tests cheaper dispatch decisions against the '
         'fastest simple policy. '
-        + ('Development profiles are committed; ' if prof.get("status") == "ok" else '')
+        + ('Development profiles are committed. ' if prof.get("status") == "ok" else '')
         + (esc(ps.get("reason", "")) if st != "ok" else 'See Results.') + '</p></div>')
     if "wf_imb" in vals and "wf_ratio" in vals:
         cards.append(
