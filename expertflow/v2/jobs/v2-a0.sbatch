@@ -37,7 +37,7 @@ step selftest_torch_gpu bash -c "CUDA_VISIBLE_DEVICES=${DEVS[0]:-0} '$PY' -m exp
 step pytest_gpu bash -c "CUDA_VISIBLE_DEVICES=${DEVS[0]:-0} '$PY' -m pytest -q -p no:cacheprovider tests/test_kernels.py tests/test_dispatch_v2.py -k 'not through_ep_layer' > '$OUT/pytest_gpu.log' 2>&1"
 # 3. topology: static (all GPUs in one process), then NCCL collectives with one process per GPU; 3-5 min
 step topo_static "$PY" -m expertflow.v2.topology static --out "$OUT/topo_static.json"
-step topo_nccl srun --ntasks="$NGPU" --ntasks-per-node="$NGPU" --kill-on-bad-exit=1 \
+step topo_nccl srun --ntasks="$NGPU" --ntasks-per-node="$NGPU" --cpus-per-task=$(( SLURM_CPUS_ON_NODE / NGPU )) --kill-on-bad-exit=1 \
   bash -c 'IFS=, read -ra D <<< "${CUDA_VISIBLE_DEVICES:-}"; if [[ "${D[0]:-}" == MIG-* ]]; then export CUDA_VISIBLE_DEVICES="${D[$SLURM_LOCALID]}" LOCAL_RANK=0; else export LOCAL_RANK=$SLURM_LOCALID; fi; export RANK=$SLURM_PROCID WORLD_SIZE=$SLURM_NTASKS MASTER_ADDR=$(hostname) MASTER_PORT=$(( 21000 + SLURM_JOB_ID % 20000 )); exec "$0" -m expertflow.v2.topology nccl --out "$1"' \
   "$PY" "$OUT/topo_nccl.json"
 # 4. microbench: token sizes split over GPUs, one process per GPU in parallel; 10-20 min
