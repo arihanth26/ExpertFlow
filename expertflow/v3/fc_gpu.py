@@ -53,6 +53,30 @@ def _weights(E, H, I, seed=0, scale=None):
             torch.randn(E, H, generator=g) / np.sqrt(H))
 
 
+def _sync(dev, free=False):
+    if dev.type == "cuda":
+        torch.cuda.synchronize()
+        if free:
+            torch.cuda.empty_cache()
+
+
+class _Ev:
+    """CUDA event, or a host clock when running the CPU dry run."""
+
+    def __init__(self, dev):
+        self.e = torch.cuda.Event(enable_timing=True) if dev.type == "cuda" else None
+        self.t = None
+
+    def record(self):
+        if self.e is not None:
+            self.e.record()
+        else:
+            self.t = time.perf_counter()
+
+    def elapsed_time(self, other):
+        return self.e.elapsed_time(other.e) if self.e is not None else (other.t - self.t) * 1e3
+
+
 def _maxdiff(a, b):
     return float((a.float() - b.float()).abs().max()) if a.numel() else 0.0
 
@@ -172,10 +196,11 @@ def _pct(v):
                 mean=float(v.mean()), n=int(len(v)))
 
 
-def bench(ctx, Ts=(1, 4, 16, 64), iters=200, warm=20, depth=8, extra=16):
+def bench(ctx, Ts=(1, 4, 16, 64), iters=200, warm=20, depth=8, extra=16, small=False):
     dev, R, rank = ctx.device, ctx.world, ctx.rank
-    E, H, I, k = 128, 2048, 768, 8
-    dt = torch.bfloat16
+    E, H, I, k = (16, 64, 32, 4) if small else (128, 2048, 768, 8)
+    extra = R if small else extra
+    dt = torch.bfloat16 if dev.type == "cuda" else torch.float32
     W13, W2, Wg = _weights(E, H, I, seed=3)
     load = np.random.default_rng(2).gamma(0.5, size=E) + 0.01
     p = pl.greedy_replicate(load, R, extra) if (E + extra) % R == 0 else pl.uniform(E, R, 0)
@@ -191,9 +216,9 @@ def bench(ctx, Ts=(1, 4, 16, 64), iters=200, warm=20, depth=8, extra=16):
             except Exception as e:
                 rowT[name] = dict(error=f"{type(e).__name__}: {e}")
             del m
-            torch.cuda.empty_cache()
+            _sync(dev, free=True)
         # fixedcap primary and lookup replayed from one CUDA graph of `depth` layer calls
-        for name, pol in (("fc-primary-graph", "primary"), ("fc-lookup-graph", "lookup")):
+        for name, pol in ((("fc-primary-graph", "primary"), ("fc-lookup-graph", "lookup")) if dev.type == "cuda" else ()):
             try:
                 m = _layer(ctx, p, W13, W2, Wg, k, pol, "fixedcap", dt, stats=False)
                 g, xg, _, _ = capture(ctx, [m] * depth, T, H, dt)
@@ -202,7 +227,7 @@ def bench(ctx, Ts=(1, 4, 16, 64), iters=200, warm=20, depth=8, extra=16):
                 rowT[name] = dict(error=f"{type(e).__name__}: {e}")
             finally:
                 ctx.fc_rows, ctx.fc_step = None, None
-            torch.cuda.empty_cache()
+            _sync(dev, free=True)
         out["T"][str(T)] = rowT
         if rank == 0:
             print(f"bench T={T}", json.dumps({a: {kk: v.get(kk) for kk in ("gpu_ms", "wall_ms")} if "gpu_ms" in v else v
@@ -217,15 +242,15 @@ def _time_arm(ctx, layers, xs, iters, warm, use_rows, T):
         for it in range(warm + iters):
             x = xs[it % len(xs)]
             dist.barrier()
-            torch.cuda.synchronize()
-            a, b = torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True)
+            _sync(ctx.device)
+            a, b = _Ev(ctx.device), _Ev(ctx.device)
             t0 = time.perf_counter()
             a.record()
             for m in layers:
                 m(x)
             te = time.perf_counter()  # host enqueue time (the default path blocks inside on its host sync)
             b.record()
-            torch.cuda.synchronize()
+            _sync(ctx.device)
             t1 = time.perf_counter()
             if it >= warm:
                 gpu.append(a.elapsed_time(b) / len(layers))
@@ -281,21 +306,29 @@ def main():
     ap.add_argument("--quick", action="store_true", help="fewer iterations (CI smoke)")
     ap.add_argument("--skip", default="", help="comma list of sections to skip: equivalence,graph,bench")
     ap.add_argument("--Ts", default="1,4,16,64")
+    ap.add_argument("--cpu", action="store_true", help="dry run on CPU with gloo and small shapes (no graph section)")
     a = ap.parse_args()
     rank, world = int(os.environ["RANK"]), int(os.environ["WORLD_SIZE"])
     local = int(os.environ.get("LOCAL_RANK", "0"))
-    torch.cuda.set_device(local)
-    dev = torch.device("cuda", local)
-    dist.init_process_group("nccl", rank=rank, world_size=world, device_id=dev)
+    if a.cpu:
+        dev = torch.device("cpu")
+        dist.init_process_group("gloo", rank=rank, world_size=world)
+    else:
+        torch.cuda.set_device(local)
+        dev = torch.device("cuda", local)
+        dist.init_process_group("nccl", rank=rank, world_size=world, device_id=dev)
     ctx = EPContext(rank, world, dev)
     skip = set(filter(None, a.skip.split(",")))
-    res = dict(world=world, device=torch.cuda.get_device_name(dev), torch=torch.__version__,
-               cuda_visible=os.environ.get("CUDA_VISIBLE_DEVICES", ""), nccl=".".join(map(str, torch.cuda.nccl.version())))
+    res = dict(world=world, device=torch.cuda.get_device_name(dev) if not a.cpu else "cpu", torch=torch.__version__,
+               cuda_visible=os.environ.get("CUDA_VISIBLE_DEVICES", ""),
+               nccl=".".join(map(str, torch.cuda.nccl.version())) if not a.cpu else None)
+    if a.cpu:
+        skip.add("graph")
     t0 = time.time()
     with torch.inference_mode():
         for sec, fn in (("equivalence", lambda: equivalence(ctx)), ("graph", lambda: graph_check(ctx)),
                         ("bench", lambda: bench(ctx, Ts=tuple(int(t) for t in a.Ts.split(",")),
-                                                iters=50 if a.quick else 200, warm=10 if a.quick else 20))):
+                                                iters=50 if a.quick else 200, warm=10 if a.quick else 20, small=a.cpu))):
             if sec in skip:
                 continue
             ts = time.time()
