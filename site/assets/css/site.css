@@ -358,9 +358,10 @@ html:not(.js) .info:hover .info-tip[hidden], html:not(.js) .info:focus-within .i
 @media (max-width: 560px) { .math.display .katex-display > .katex { font-size: .92em; } .math.display { margin-left: -4px; margin-right: -4px; } }
 
 /* ---------------------------------------------------------------- home: explainer, evidence, engine player */
-.hero-facts .facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: .95rem; }
+.hero-facts .facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; margin: 0; font-size: .95rem; }
 .hero-facts dt { font-weight: 650; color: var(--ink-2); }
-.hero-facts dd { margin: 0; }
+.hero-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.hero-facts .badge { white-space: normal; }
 .explain { align-items: center; }
 .illus { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
 .illus svg { display: block; width: 100%; height: auto; }
