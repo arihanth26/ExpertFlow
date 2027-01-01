@@ -376,3 +376,28 @@ def test_walltime_estimates(tmp_path):
     with contextlib.redirect_stdout(buf):
         WT.main(["--dir", str(tmp_path), "--n", "10", "--out-len", "6", "--concurrency", "1"])
     assert int(buf.getvalue()) >= 30
+
+
+# ------------------------------------------------------------------------------------------------ campaign collect
+def test_collect_campaign(tmp_path):
+    from expertflow.bench.collect import collect  # noqa: PLC0415
+    from expertflow.bench.collect import main as collect_main  # noqa: PLC0415
+    info = tmp_path / "i.json"
+    info.write_text(json.dumps({"gpu_name": "G", "gpu_count": 1, "version": "v", "dtype": "bfloat16",
+                                "model_revision": "r", "tokenizer_sha256": "t"}))
+    for eng in ("vllm", "expertflow"):
+        (tmp_path / "out" / eng).mkdir(parents=True)
+        (tmp_path / "out" / eng / "engine.json").write_text(info.read_text())
+        with serving(fake_vllm([])) as url:
+            run_bench(url, tmp_path / "out" / eng / "closed-c2", "--engine-info", str(info), engine=eng)
+    (tmp_path / "out" / "env-1").mkdir()
+    (tmp_path / "out" / "env-1" / "versions.json").write_text("{}")
+    rep = crosscheck([str(tmp_path / "out" / e / "closed-c2.json") for e in ("vllm", "expertflow")])
+    (tmp_path / "out" / "crosscheck-closed-c2.json").write_text(json.dumps(rep))
+    rows = collect(str(tmp_path / "out"))
+    assert sorted(r["engine"] for r in rows) == ["expertflow", "vllm"]
+    assert all(r["crosscheck"] == "comparable" and r["setting"] == "closed-c2" and r["completed"] == 8 for r in rows)
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        collect_main([str(tmp_path / "out")])
+    assert len(list(csv.DictReader(io.StringIO(buf.getvalue())))) == 2

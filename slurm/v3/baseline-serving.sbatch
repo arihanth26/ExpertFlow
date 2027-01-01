@@ -310,8 +310,12 @@ for ENGINE in $ENGINES; do
 done
 
 # ----------------------------------------------------------------------------------------------- cross-engine checks
-for S in $SETTINGS; do
-  files=(); for ENGINE in $ENGINES; do [ -f "$OUT/$ENGINE/$S.json" ] && files+=("$OUT/$ENGINE/$S.json"); done
-  [ ${#files[@]} -ge 2 ] && "$PY" -m expertflow.bench.crosscheck "${files[@]}" --json > "$OUT/crosscheck-$S.json"
+# over every engine in OUT (engines may have run in earlier jobs of the campaign)
+for S in $(ls "$OUT"/*/*.json 2>/dev/null | xargs -n1 basename | sed 's/\.json$//' | grep -v -E '^(engine|probe|models-|engine-)|\.failed-' | sort -u); do
+  files=(); for E in vllm expertflow hf-reference sglang; do [ -f "$OUT/$E/$S.json" ] && files+=("$OUT/$E/$S.json"); done
+  if [ ${#files[@]} -ge 2 ]; then
+    "$PY" -m expertflow.bench.crosscheck "${files[@]}" --json > "$OUT/crosscheck-$S.json"
+  fi
 done
+"$PY" -m expertflow.bench.collect "$OUT" > "$OUT/summary.csv" 2>> "$LOG"
 note "\"state\": \"job_done\", \"remaining_s\": $(remaining)"

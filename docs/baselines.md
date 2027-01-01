@@ -123,6 +123,8 @@ OUT/
   <engine>/<setting>.targets.csv   rescored at 250/25, 500/50 and 1000/100 ms (TTFT/TPOT)
   <engine>/server-<id>.log     server log
   crosscheck-<setting>.json    matching report across the engines that finished the setting
+  summary.csv                  python -m expertflow.bench.collect OUT: one row per engine and setting, with the
+                               crosscheck verdict of the setting on every row
 ```
 
 ## What is and is not comparable
