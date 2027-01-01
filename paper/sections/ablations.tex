@@ -1,0 +1,34 @@
+\section{Ablations}
+\label{sec:ablations}
+
+The V2 design isolates one mechanism per comparison. Each row below names the pair of arms and the
+question it answers. Single-seed development data exist for some rows
+(Section~\ref{sec:res-v2}); none has the repeats that a conclusion needs.
+
+\begin{table}[h]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}p{0.29\linewidth}p{0.38\linewidth}p{0.25\linewidth}@{}}
+\toprule
+comparison & question & status \\
+\midrule
+V2 primary vs.\ V1 primary & cost or gain of the fused pipeline alone & screening\devnote, repeats pending \\
+V2 wf-local vs.\ wf-global & value of fresh global counts vs.\ the extra all-gather & screening\devnote, repeats pending \\
+remap vs.\ split & splitting an expert (more active slots) vs.\ whole-expert choice & screening\devnote, repeats pending \\
+remap vs.\ remap\_local & locality refinement & screening\devnote, repeats pending \\
+adaptive vs.\ fallback & does the gate open when it should & gate-open counts pending \\
+compute loop vs.\ auto & padded batched GEMM vs.\ per-slot loop & screening\devnote, repeats pending \\
+budget 0, 8, 16, 32, 64 & replica budget vs.\ KV capacity & one seed per budget\devnote \\
+lookup, whole-expert vs.\ local & count-free choices on GPU & CPU replay only \\
+V3 fixed-capacity vs.\ V2 & removing the per-layer host sync & not implemented \\
+Triton vs.\ torch backend & backend choice by token count & microbenchmark\devnote only \\
+\bottomrule
+\end{tabular}
+\caption{Planned ablations and their status.}
+\label{tab:ablations}
+\end{table}
+
+\pending{Ablation results with at least the registered expansion seeds per scenario, reported as
+paired ratios with bootstrap intervals over sets, and the adaptive gate's open and closed counts per
+layer under measured costs.}

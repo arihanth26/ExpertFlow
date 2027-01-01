@@ -1,0 +1,64 @@
+\section{Background and related work}
+\label{sec:background}
+
+\paragraph{Sparse expert models.} Sparsely gated MoE layers \citep{shazeer2017outrageously} were
+scaled by GShard \citep{lepikhin2021gshard}, which introduced expert capacity and automatic
+sharding, and by Switch Transformer \citep{fedus2022switch}, GLaM \citep{du2022glam} and ST-MoE
+\citep{zoph2022stmoe}; \citet{fedus2022review} survey the design space. Recent open models such as
+Mixtral \citep{jiang2024mixtral}, Qwen3 \citep{qwen3report} and DeepSeek-V3 \citep{deepseekv3} use
+top-$k$ routing over 8 to 256 experts. We use Qwen3-30B-A3B (128 experts, top 8) and
+Mixtral-8x7B (8 experts, top 2).
+
+\paragraph{Expert-parallel training systems.} DeepSpeed-MoE \citep{rajbhandari2022deepspeedmoe},
+Tutel \citep{hwang2023tutel} and MegaBlocks \citep{gale2023megablocks} provide expert-parallel
+execution, adaptive parallelism and dropless block-sparse kernels. FasterMoE
+\citep{he2022fastermoe} models the cost of MoE training and replicates (shadows) popular experts on
+every worker; SmartMoE \citep{zhai2023smartmoe} and FlexMoE \citep{nie2023flexmoe} adjust
+parallelization or device placement of experts during training in response to load. Lina
+\citep{li2023lina} addresses the all-to-all bottleneck in training and, for inference, schedules
+resources from expert popularity. These works establish that load skew and all-to-all traffic
+dominate MoE cost; \EF{} studies the same tension at inference time, where batches are small and
+decisions must be cheap.
+
+\paragraph{MoE inference.} DeepSpeed-Inference \citep{aminabadi2022deepspeedinference} and
+\citet{huang2023towards} characterize MoE deployment and propose expert buffering and load
+balancing. ExFlow \citep{yao2024exflow} and MoETuner \citep{go2025moetuner} place experts using
+inter-layer routing affinity to reduce communication; \citet{bambhaniya2026multinode} place experts
+to maximize token locality across nodes. Pre-gated MoE \citep{hwang2024pregated}, SiDA-MoE
+\citep{du2024sida} and MoE-Lightning \citep{cao2025moelightning} target memory-constrained serving
+with prediction, offloading and pipelining; the two unrelated ExpertFlow systems
+\citep{he2024expertflow,shen2025expertflow} belong to this group. Lynx \citep{gupta2024lynx} and
+capacity-aware inference \citep{he2026capacity} change the routing itself (remapping or dropping
+assignments) and accept a small accuracy cost; \EF{} never changes routing. MoEShard
+\citep{balmau2025moeshard} avoids replication by sharding every expert over all GPUs. MegaScale-Infer
+\citep{zhu2025megascaleinfer} disaggregates attention and experts.
+
+\paragraph{Replication and replica selection.} The DeepSeek-V3 report \citep{deepseekv3} describes
+redundant experts for high-load experts, and the open EPLB tool \citep{eplb} computes replication and
+packing plans from estimated loads; DeepEP \citep{deepep2025} is a communication library with
+all-to-all kernels for expert-parallel training and inference. Closest to our setting are works that choose
+among existing replicas per token. GRACE-MoE \citep{han2025grace} combines affinity grouping,
+dynamic replication and locality-aware replica routing. METRO \citep{ma2025metro} observes that in
+the memory-bound regime balancing token counts increases the number of activated experts and
+degrades performance, and balances activated experts instead. PROBE \citep{zhu2026probe} predicts
+next-layer activation to plan replication and token assignment off the critical path, and
+EasyBalance \citep{wu2026easybalance} balances across layers without changing the placement.
+
+\paragraph{Serving systems.} Orca \citep{yu2022orca} introduced iteration-level scheduling, vLLM
+\citep{kwon2023vllm} paged KV-cache management, SGLang \citep{zheng2024sglang} prefix reuse and a
+structured runtime, and Sarathi-Serve \citep{agrawal2024sarathi} and DistServe
+\citep{zhong2024distserve} the management of prefill and decode interference. \EF's research engine
+uses static batching so that every compared arm receives identical work; it is not a competitor to
+these schedulers, and comparisons with vLLM and SGLang are pending (Section~\ref{sec:res-external}).
+
+\paragraph{Position of this work.} Replica selection, locality preference and activated-expert
+awareness all appear in prior work, several of them in 2025 and 2026 preprints
+\citep{han2025grace,ma2025metro,zhu2026probe}. We do not claim these ideas as new. What we add is
+(i) an open engine in which all of these choices execute the same logical function and are checked
+against the stock model, (ii) exact offline bounds that say how far any replica choice is from the
+best possible peak load and traffic on recorded routes, (iii) a cost decomposition that includes the
+decision and synchronization overheads that end-to-end speedup reports tend to fold into one number,
+and (iv) a predeclared evaluation that reports negative results on the tested hardware. Our
+observation that primary dispatch, which activates the fewest slots, beat token-balancing policies
+is consistent with the memory-bound argument of METRO \citep{ma2025metro}, measured independently
+on different hardware.

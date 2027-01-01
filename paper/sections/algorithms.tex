@@ -1,0 +1,95 @@
+\section{Scheduling algorithms}
+\label{sec:algorithms}
+
+All policies choose a replica index $j_i \in \{0, \dots, |H_{e_i}|-1\}$ in rank order, where index 0
+is the primary copy. None changes $e_i$ or $w_i$.
+
+\subsection{V1 dispatch policies}
+\label{sec:v1-policies}
+Each V1 policy has a NumPy reference with exact semantics and a vectorized on-device version
+(\artifact{expertflow/dispatch.py}).
+\begin{description}
+\item[primary] $j_i = 0$: every assignment goes to the primary copy. Replicas are unused, no
+decision work, and the fewest active slots.
+\item[hash] $j_i = h(\tau_i) \bmod |H_{e_i}|$ with $h$ a Knuth multiplicative hash of the token's
+local index $\tau_i$, the stateless rule used by vLLM's native expert parallelism.
+\item[round\_robin] $j_i = (o_i + \text{step} + \sigma_i) \bmod |H_{e_i}|$, where $o_i$ is the
+occurrence index of the assignment among same-expert assignments of the same source.
+\item[local] the local copy when $\sigma_i \in H_{e_i}$, otherwise round robin.
+\item[waterfill] a bounded parallel best-response allocation: each expert starts from an even split
+and, for a fixed number of rounds, moves toward the water-filling split against the load the other
+experts place on its replica ranks; integer allocations come from largest-remainder rounding, and
+assignments are mapped to replicas by their global position. It uses fresh global counts (one
+all-gather per layer), local counts only, or the previous step's counts (\emph{stale}).
+\item[greedy] an exact sequential greedy reference: single-copy assignments are counted first, then
+every flexible assignment goes to its least-loaded copy. It runs on the host and pays a host round
+trip per layer; it is a reference, not a serving policy.
+\end{description}
+
+\subsection{V2 dispatch modes}
+\label{sec:v2-modes}
+V2 (\artifact{expertflow/v2/core.py}) replaces the V1 decide and pack chain with two fused kernels
+(Section~\ref{sec:impl}) and adds modes that use only information every rank already holds.
+\begin{description}
+\item[fused primary] the V1 primary decision on the fused pipeline, which isolates pipeline effects
+from decision effects.
+\item[waterfill (local or global)] a one-pass integer allocation. A water level over ranks is found
+for the flexible demand, each replica receives weight proportional to its rank's integer headroom,
+optional multiplicative correction rounds use $2^{16}$ fixed-point ratios, and cumulative floor
+rounding gives an allocation whose last column equals the expert's count exactly. A guard falls back
+to primary weights whenever the integer allocation would make the busiest rank worse than primary.
+\emph{Global} adds one all-gather of $[R, E]$ counts; \emph{local} uses the rank's own counts only.
+\item[remap] a host-computed table per layer, refreshed every few steps from counts that ride along
+the existing count all-to-all (previous step or an exponential moving average). Each flexible expert,
+busiest first, is assigned whole to the replica rank with the lowest resulting cost under
+Equation~\eqref{eq:cost}; no expert is split, so no extra slot is activated.
+\item[remap\_local] remap plus a communication-aware refinement: a source keeps its assignments on a
+local copy when the saved transfer $2ch$ exceeds the added compute $bh + a$ and the local rank stays
+below the layer's bottleneck.
+\item[split] a host table of headroom-proportional split fractions from exchanged counts.
+\item[adaptive] per layer and pass, fresh global water-filling only when the predicted
+critical-path saving exceeds a margin times the predicted gather and decide cost; otherwise a
+fallback mode. The gate uses only values identical on every rank (counts received through the
+all-to-all, applied in the same order, deterministic host arithmetic), so all ranks agree on whether
+the extra collective runs. The predicted saving uses the primary mode's busiest share plus a
+sampling term $\sqrt{2 \ln R}\,\sqrt{N s}$ for $N$ assignments and share $s$.
+\item[budgets] every mode runs with replica budgets $B \in \{0, 8, 16, 32, 64\}$; a budget adds
+$B/R$ slots per rank and trades KV-cache capacity for placement freedom
+(\artifact{expertflow/v2/budget.py}).
+\end{description}
+Cost coefficients for remap, split and adaptive come from a GPU profiling block; arms that cannot
+find a measured fit fall back to documented priors and record which one they used.
+
+\subsection{V3: count-free choices}
+\label{sec:v3-countfree}
+Two V3 prototypes need neither exchanged counts nor a sort at dispatch time.
+\begin{description}
+\item[local-first lookup] a table $[\text{phase}, e] \to j$ built once per placement and source rank
+(\artifact{expertflow/replica_lookup.py}): the local copy if one exists, otherwise a rotation
+among remote copies offset by a hash of the expert and the source rank, indexed by
+$(\tau_i + \text{step}) \bmod 8$. It replaces the occurrence-index sort of round robin with a table
+read.
+\item[whole-expert maps] a fixed map from each expert to one of its copies
+(\artifact{expertflow/whole_expert.py}), built by placing flexible experts, heaviest first, on the
+least-loaded eligible rank under a uniform prior or calibration-only activation frequencies. Like
+remap it never splits an expert; unlike remap it needs no runtime counts.
+\end{description}
+Both are opt-in and change no engine default; they are evaluated by CPU replay in
+Section~\ref{sec:res-replay} and their GPU timing is pending.
+
+\subsection{V3 direction: synchronization-free fixed-capacity execution}
+\label{sec:v3}
+The development profile (Section~\ref{sec:res-v2}) shows that the count exchange and the host
+synchronization that sizes the token all-to-all cost far more per layer than the count collective
+itself. V3 therefore targets execution without a per-layer host synchronization: each
+(source, destination) pair exchanges a fixed-capacity buffer sized from calibration, so the token
+all-to-all can be issued without reading counts on the host, in the spirit of expert capacity in
+GShard \citep{lepikhin2021gshard} but without dropping tokens. Assignments that overflow a buffer
+must still be executed exactly, for example by a second exchange that runs only when an overflow
+flag is set, so that the computed function is unchanged. The design fixes, before measurement, that
+overflow handling may not alter routing and that the equivalence rules of Section~\ref{sec:method}
+apply unchanged.
+
+\pending{V3 synchronization-free execution path: implementation, exact-equivalence tests, overflow
+rate on calibration traffic, and per-layer phase profile on the same hardware as V2. No code for
+this path is in the measured releases.}

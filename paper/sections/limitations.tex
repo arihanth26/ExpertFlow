@@ -1,0 +1,28 @@
+\section{Limitations}
+\label{sec:limitations}
+
+\begin{itemize}
+\item \textbf{One hardware configuration.} All timings come from MIG 2g.48gb slices of one card type
+on one node, where slices lack peer-to-peer access. NVLink or PCIe peer-to-peer change the balance
+between communication, synchronization and compute, and multi-node deployments add a much slower
+link; none is measured.
+\item \textbf{Two models, one precision.} Qwen3-30B-A3B and Mixtral-8x7B in bfloat16; no shared
+experts, no quantized expert formats, no models with hundreds of experts per layer.
+\item \textbf{Research serving loop.} Timed results use static batching per rank with fixed output
+lengths and greedy decoding, chosen so arms get identical work. Continuous batching, chunked prefill
+and prefix caching \citep{yu2022orca,kwon2023vllm,agrawal2024sarathi} change batch composition and
+are not part of the measured loop. The public runtime has not been benchmarked on GPUs.
+\item \textbf{No tensor or pipeline parallelism}; every rank holds the non-expert weights, which
+limits the budget for replicas and KV cache.
+\item \textbf{Kernels.} Expert computation uses per-slot PyTorch GEMMs or padded batched GEMMs;
+optimized grouped GEMM and communication kernels such as those in MegaBlocks or DeepEP
+\citep{gale2023megablocks,deepep2025} would shrink compute and collective time and could change
+which overhead dominates.
+\item \textbf{Replay scope.} The replay traces are small (21 requests, 4 of 48 layers) and come from
+one demonstration block; routing is fixed, so effects of dispatch on later routing are absent by
+construction, and no time is measured.
+\item \textbf{Development statistics.} Stage D and M use 3 sets per class; V2 screening one seed per
+scenario. Only the sealed V1 stage and the pending V2-C stage are confirmatory.
+\item \textbf{Equivalence.} bfloat16 equivalence is statistical (flip counts and KL), not exact;
+Mixtral was not compared with a stock reference.
+\end{itemize}

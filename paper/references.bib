@@ -1,0 +1,486 @@
+% ExpertFlow paper bibliography.
+% Every entry was checked against the page named in the "% verified:" line above it
+% (arXiv metadata via the arXiv API or abstract page, publisher or proceedings pages).
+% Venues are given only where a proceedings or publisher page confirmed them; otherwise the
+% entry cites the arXiv preprint. Checked 2027-01-01.
+
+% ==== MoE models and training
+% verified: https://arxiv.org/abs/1701.06538
+@inproceedings{shazeer2017outrageously,
+  title     = {Outrageously Large Neural Networks: The Sparsely-Gated Mixture-of-Experts Layer},
+  author    = {Shazeer, Noam and Mirhoseini, Azalia and Maziarz, Krzysztof and Davis, Andy and Le, Quoc and Hinton, Geoffrey and Dean, Jeff},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2017},
+  eprint    = {1701.06538},
+  archivePrefix = {arXiv}
+}
+
+% verified: https://arxiv.org/abs/2006.16668 and https://iclr.cc/virtual/2021/poster/3196
+@inproceedings{lepikhin2021gshard,
+  title     = {{GShard}: Scaling Giant Models with Conditional Computation and Automatic Sharding},
+  author    = {Lepikhin, Dmitry and Lee, HyoukJoong and Xu, Yuanzhong and Chen, Dehao and Firat, Orhan and Huang, Yanping and Krikun, Maxim and Shazeer, Noam and Chen, Zhifeng},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2021},
+  eprint    = {2006.16668},
+  archivePrefix = {arXiv}
+}
+
+% verified: https://arxiv.org/abs/2101.03961 (arXiv comment: JMLR)
+@article{fedus2022switch,
+  title   = {Switch Transformers: Scaling to Trillion Parameter Models with Simple and Efficient Sparsity},
+  author  = {Fedus, William and Zoph, Barret and Shazeer, Noam},
+  journal = {Journal of Machine Learning Research},
+  year    = {2022},
+  eprint  = {2101.03961},
+  archivePrefix = {arXiv}
+}
+
+% verified: https://arxiv.org/abs/2112.06905 (arXiv comment: Accepted to ICML 2022)
+@inproceedings{du2022glam,
+  title     = {{GLaM}: Efficient Scaling of Language Models with Mixture-of-Experts},
+  author    = {Du, Nan and Huang, Yanping and Dai, Andrew M. and Tong, Simon and Lepikhin, Dmitry and Xu, Yuanzhong and Krikun, Maxim and Zhou, Yanqi and Yu, Adams Wei and Firat, Orhan and Zoph, Barret and Fedus, Liam and Bosma, Maarten and Zhou, Zongwei and Wang, Tao and Wang, Yu Emma and Webster, Kellie and Pellat, Marie and Robinson, Kevin and Meier-Hellstern, Kathleen and Duke, Toju and Dixon, Lucas and Zhang, Kun and Le, Quoc V. and Wu, Yonghui and Chen, Zhifeng and Cui, Claire},
+  booktitle = {International Conference on Machine Learning (ICML)},
+  year      = {2022},
+  eprint    = {2112.06905},
+  archivePrefix = {arXiv}
+}
+
+% verified: https://arxiv.org/abs/2202.08906
+@misc{zoph2022stmoe,
+  title  = {{ST-MoE}: Designing Stable and Transferable Sparse Expert Models},
+  author = {Zoph, Barret and Bello, Irwan and Kumar, Sameer and Du, Nan and Huang, Yanping and Dean, Jeff and Shazeer, Noam and Fedus, William},
+  year   = {2022},
+  howpublished = {arXiv preprint arXiv:2202.08906},
+  eprint = {2202.08906},
+  archivePrefix = {arXiv}
+}
+
+% verified: https://arxiv.org/abs/2209.01667
+@misc{fedus2022review,
+  title  = {A Review of Sparse Expert Models in Deep Learning},
+  author = {Fedus, William and Dean, Jeff and Zoph, Barret},
+  year   = {2022},
+  howpublished = {arXiv preprint arXiv:2209.01667},
+  eprint = {2209.01667},
+  archivePrefix = {arXiv}
+}
+
+% verified: https://arxiv.org/abs/2401.04088
+@misc{jiang2024mixtral,
+  title  = {Mixtral of Experts},
+  author = {Jiang, Albert Q. and Sablayrolles, Alexandre and Roux, Antoine and Mensch, Arthur and Savary, Blanche and Bamford, Chris and Chaplot, Devendra Singh and de las Casas, Diego and Bou Hanna, Emma and Bressand, Florian and others},
+  year   = {2024},
+  howpublished = {arXiv preprint arXiv:2401.04088},
+  eprint = {2401.04088},
+  archivePrefix = {arXiv}
+}
+
+% verified: https://arxiv.org/abs/2505.09388
+@misc{qwen3report,
+  title  = {Qwen3 Technical Report},
+  author = {Yang, An and Li, Anfeng and Yang, Baosong and Zhang, Beichen and Hui, Binyuan and Zheng, Bo and Yu, Bowen and Gao, Chang and Huang, Chengen and Lv, Chenxu and others},
+  year   = {2025},
+  howpublished = {arXiv preprint arXiv:2505.09388},
+  eprint = {2505.09388},
+  archivePrefix = {arXiv}
+}
+
+% verified: https://arxiv.org/abs/2412.19437
+@misc{deepseekv3,
+  title  = {{DeepSeek-V3} Technical Report},
+  author = {{DeepSeek-AI}},
+  year   = {2024},
+  howpublished = {arXiv preprint arXiv:2412.19437},
+  eprint = {2412.19437},
+  archivePrefix = {arXiv}
+}
+
+% ==== MoE systems: training and inference
+% verified: https://arxiv.org/abs/2201.05596 and https://proceedings.mlr.press/v162/rajbhandari22a
+@inproceedings{rajbhandari2022deepspeedmoe,
+  title     = {{DeepSpeed-MoE}: Advancing Mixture-of-Experts Inference and Training to Power Next-Generation {AI} Scale},
+  author    = {Rajbhandari, Samyam and Li, Conglong and Yao, Zhewei and Zhang, Minjia and Aminabadi, Reza Yazdani and Awan, Ammar Ahmad and Rasley, Jeff and He, Yuxiong},
+  booktitle = {International Conference on Machine Learning (ICML)},
+  year      = {2022},
+  eprint    = {2201.05596},
+  archivePrefix = {arXiv}
+}
+
+% verified: https://arxiv.org/abs/2207.00032 and https://sc22.supercomputing.org/proceedings/tech_paper/tech_paper_pages/pap307.html
+@inproceedings{aminabadi2022deepspeedinference,
+  title     = {{DeepSpeed} Inference: Enabling Efficient Inference of Transformer Models at Unprecedented Scale},
+  author    = {Aminabadi, Reza Yazdani and Rajbhandari, Samyam and Zhang, Minjia and Awan, Ammar Ahmad and Li, Cheng and Li, Du and Zheng, Elton and Rasley, Jeff and Smith, Shaden and Ruwase, Olatunji and He, Yuxiong},
+  booktitle = {International Conference for High Performance Computing, Networking, Storage and Analysis (SC22)},
+  year      = {2022},
+  eprint    = {2207.00032},
+  archivePrefix = {arXiv}
+}
+
+% verified: https://arxiv.org/abs/2206.03382 and https://proceedings.mlsys.org/paper_files/paper/2023/hash/5616d34cf8ff73942cfd5aa922842556-Abstract-mlsys2023.html
+@inproceedings{hwang2023tutel,
+  title     = {Tutel: Adaptive Mixture-of-Experts at Scale},
+  author    = {Hwang, Changho and Cui, Wei and Xiong, Yifan and Yang, Ziyue and Liu, Ze and Hu, Han and Wang, Zilong and Salas, Rafael and Jose, Jithin and Ram, Prabhat and Chau, Joe and Cheng, Peng and Yang, Fan and Yang, Mao and Xiong, Yongqiang},
+  booktitle = {Proceedings of Machine Learning and Systems (MLSys)},
+  volume    = {5},
+  year      = {2023},
+  eprint    = {2206.03382},
+  archivePrefix = {arXiv}
+}
+
+% verified: https://ppopp22.sigplan.org/details/PPoPP-2022-main-conference/20/FasterMoE-Modeling-and-Optimizing-Training-of-Large-Scale-Dynamic-Pre-Trained-Models
+@inproceedings{he2022fastermoe,
+  title     = {{FasterMoE}: Modeling and Optimizing Training of Large-Scale Dynamic Pre-Trained Models},
+  author    = {He, Jiaao and Zhai, Jidong and Antunes, Tiago and Wang, Haojie and Luo, Fuwen and Shi, Shangfeng and Li, Qin},
+  booktitle = {ACM SIGPLAN Symposium on Principles and Practice of Parallel Programming (PPoPP)},
+  pages     = {120--134},
+  year      = {2022},
+  doi       = {10.1145/3503221.3508418}
+}
+
+% verified: https://www.usenix.org/conference/atc23/presentation/zhai
+@inproceedings{zhai2023smartmoe,
+  title     = {{SmartMoE}: Efficiently Training Sparsely-Activated Models through Combining Offline and Online Parallelization},
+  author    = {Zhai, Mingshu and He, Jiaao and Ma, Zixuan and Zong, Zan and Zhang, Runqing and Zhai, Jidong},
+  booktitle = {USENIX Annual Technical Conference (USENIX ATC)},
+  pages     = {961--975},
+  year      = {2023}
+}
+
+% verified: https://arxiv.org/abs/2304.03946 (journal_ref: Proc. ACM Manag. Data 1(1), Article 110, 2023; DOI 10.1145/3588964)
+@article{nie2023flexmoe,
+  title   = {{FlexMoE}: Scaling Large-scale Sparse Pre-trained Model Training via Dynamic Device Placement},
+  author  = {Nie, Xiaonan and Miao, Xupeng and Wang, Zilong and Yang, Zichao and Xue, Jilong and Ma, Lingxiao and Cao, Gang and Cui, Bin},
+  journal = {Proceedings of the ACM on Management of Data},
+  volume  = {1},
+  number  = {1},
+  pages   = {110},
+  year    = {2023},
+  doi     = {10.1145/3588964}
+}
+
+% verified: https://arxiv.org/abs/2210.17223 and https://www.usenix.org/node/288706 (USENIX ATC 2023)
+@inproceedings{li2023lina,
+  title     = {Accelerating Distributed {MoE} Training and Inference with {Lina}},
+  author    = {Li, Jiamin and Jiang, Yimin and Zhu, Yibo and Wang, Cong and Xu, Hong},
+  booktitle = {USENIX Annual Technical Conference (USENIX ATC)},
+  year      = {2023},
+  eprint    = {2210.17223},
+  archivePrefix = {arXiv}
+}
+
+% verified: https://arxiv.org/abs/2211.15841 and https://proceedings.mlsys.org/paper_files/paper/2023/hash/5a54f79333768effe7e8927bcccffe40-Abstract-mlsys2023.html
+@inproceedings{gale2023megablocks,
+  title     = {{MegaBlocks}: Efficient Sparse Training with Mixture-of-Experts},
+  author    = {Gale, Trevor and Narayanan, Deepak and Young, Cliff and Zaharia, Matei},
+  booktitle = {Proceedings of Machine Learning and Systems (MLSys)},
+  volume    = {5},
+  year      = {2023},
+  eprint    = {2211.15841},
+  archivePrefix = {arXiv}
+}
+
+% verified: https://arxiv.org/abs/2303.06182
+@misc{huang2023towards,
+  title  = {Towards {MoE} Deployment: Mitigating Inefficiencies in Mixture-of-Expert ({MoE}) Inference},
+  author = {Huang, Haiyang and Ardalani, Newsha and Sun, Anna and Ke, Liu and Lee, Hsien-Hsin S. and Sridhar, Anjali and Bhosale, Shruti and Wu, Carole-Jean and Lee, Benjamin},
+  year   = {2023},
+  howpublished = {arXiv preprint arXiv:2303.06182},
+  eprint = {2303.06182},
+  archivePrefix = {arXiv}
+}
+
+% verified: https://arxiv.org/abs/2401.08383
+@misc{yao2024exflow,
+  title  = {Exploiting Inter-Layer Expert Affinity for Accelerating Mixture-of-Experts Model Inference},
+  author = {Yao, Jinghan and Anthony, Quentin and Shafi, Aamir and Subramoni, Hari and Panda, Dhabaleswar K.},
+  year   = {2024},
+  howpublished = {arXiv preprint arXiv:2401.08383},
+  eprint = {2401.08383},
+  archivePrefix = {arXiv}
+}
+
+% verified: https://arxiv.org/abs/2308.12066 and https://www.microsoft.com/en-us/research/uploads/prodnew/2024/05/isca24_pregated_moe_camera_ready.pdf
+@inproceedings{hwang2024pregated,
+  title     = {Pre-gated {MoE}: An Algorithm-System Co-Design for Fast and Scalable Mixture-of-Expert Inference},
+  author    = {Hwang, Ranggi and Wei, Jianyu and Cao, Shijie and Hwang, Changho and Tang, Xiaohu and Cao, Ting and Yang, Mao},
+  booktitle = {ACM/IEEE International Symposium on Computer Architecture (ISCA)},
+  year      = {2024},
+  eprint    = {2308.12066},
+  archivePrefix = {arXiv}
+}
+
+% verified: https://arxiv.org/abs/2310.18859 (arXiv comment: Published on MLSys24)
+@inproceedings{du2024sida,
+  title     = {{SiDA-MoE}: Sparsity-Inspired Data-Aware Serving for Efficient and Scalable Large Mixture-of-Experts Models},
+  author    = {Du, Zhixu and Li, Shiyu and Wu, Yuhao and Jiang, Xiangyu and Sun, Jingwei and Zheng, Qilin and Wu, Yongkai and Li, Ang and Li, Hai and Chen, Yiran},
+  booktitle = {Proceedings of Machine Learning and Systems (MLSys)},
+  year      = {2024},
+  eprint    = {2310.18859},
+  archivePrefix = {arXiv}
+}
+
+% verified: https://arxiv.org/abs/2411.08982
+@misc{gupta2024lynx,
+  title  = {Lynx: Enabling Efficient {MoE} Inference through Dynamic Batch-Aware Expert Selection},
+  author = {Gupta, Vima and Ju, Jae Hyung and Sinha, Kartik and Gavrilovska, Ada and Iyer, Anand Padmanabha},
+  year   = {2024},
+  howpublished = {arXiv preprint arXiv:2411.08982},
+  eprint = {2411.08982},
+  archivePrefix = {arXiv}
+}
+
+% verified: https://arxiv.org/abs/2411.11217 and https://dblp.uni-trier.de/rec/conf/asplos/CaoLGSL0GZS25.html
+@inproceedings{cao2025moelightning,
+  title     = {{MoE-Lightning}: High-Throughput {MoE} Inference on Memory-constrained {GPUs}},
+  author    = {Cao, Shiyi and Liu, Shu and Griggs, Tyler and Schafhalter, Peter and Liu, Xiaoxuan and Sheng, Ying and Gonzalez, Joseph E. and Zaharia, Matei and Stoica, Ion},
+  booktitle = {ACM International Conference on Architectural Support for Programming Languages and Operating Systems (ASPLOS)},
+  pages     = {715--730},
+  year      = {2025},
+  eprint    = {2411.11217},
+  archivePrefix = {arXiv}
+}
+
+% verified: https://github.com/deepseek-ai/DeepEP (citation block in README)
+@misc{deepep2025,
+  title        = {{DeepEP}: an efficient expert-parallel communication library},
+  author       = {Zhao, Chenggang and Zhou, Shangyan and Zhang, Liyue and Deng, Chengqi and Xu, Zhean and Liu, Yuxuan and Yu, Kuai and Li, Jiashi and Zhao, Liang},
+  year         = {2025},
+  howpublished = {\url{https://github.com/deepseek-ai/DeepEP}}
+}
+
+% verified: https://github.com/deepseek-ai/EPLB (no citation block or year on the page; cited as software)
+@misc{eplb,
+  title        = {{EPLB}: Expert Parallelism Load Balancer},
+  author       = {{DeepSeek-AI}},
+  howpublished = {\url{https://github.com/deepseek-ai/EPLB}},
+  note         = {Software repository, accessed 2027-01-01}
+}
+
+% verified: https://arxiv.org/abs/2502.06643
+@misc{go2025moetuner,
+  title  = {{MoETuner}: Optimized Mixture of Expert Serving with Balanced Expert Placement and Token Routing},
+  author = {Go, Seokjin and Mahajan, Divya},
+  year   = {2025},
+  howpublished = {arXiv preprint arXiv:2502.06643},
+  eprint = {2502.06643},
+  archivePrefix = {arXiv}
+}
+
+% verified: https://arxiv.org/abs/2504.02263
+@misc{zhu2025megascaleinfer,
+  title  = {{MegaScale-Infer}: Serving Mixture-of-Experts at Scale with Disaggregated Expert Parallelism},
+  author = {Zhu, Ruidong and Jiang, Ziheng and Jin, Chao and Wu, Peng and Stuardo, Cesar A. and Wang, Dongyang and Zhang, Xinlei and Zhou, Huaping and Wei, Haoran and Cheng, Yang and others},
+  year   = {2025},
+  howpublished = {arXiv preprint arXiv:2504.02263},
+  eprint = {2504.02263},
+  archivePrefix = {arXiv}
+}
+
+% verified: https://arxiv.org/abs/2503.05066 (arXiv comment: ICLR 2026)
+@inproceedings{he2026capacity,
+  title     = {Capacity-Aware Inference: Mitigating the Straggler Effect in Mixture of Experts},
+  author    = {He, Shwai and Cai, Weilin and Huang, Jiayi and Li, Ang},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2026},
+  eprint    = {2503.05066},
+  archivePrefix = {arXiv}
+}
+
+% verified: https://arxiv.org/abs/2503.08467 (DOI 10.1145/3721146.3721938; EuroMLSys 2025)
+@inproceedings{balmau2025moeshard,
+  title     = {Accelerating {MoE} Model Inference with Expert Sharding},
+  author    = {Balmau, Oana and Kermarrec, Anne-Marie and Pires, Rafael and Esp{\'i}rito Santo, Andr{\'e} Loureiro and de Vos, Martijn and Vujasinovic, Milos},
+  booktitle = {Workshop on Machine Learning and Systems (EuroMLSys)},
+  year      = {2025},
+  doi       = {10.1145/3721146.3721938},
+  eprint    = {2503.08467},
+  archivePrefix = {arXiv}
+}
+
+% verified: https://arxiv.org/abs/2509.25041
+@misc{han2025grace,
+  title  = {{GRACE-MoE}: Grouping and Replication with Locality-Aware Routing for Efficient Distributed {MoE} Inference},
+  author = {Han, Yu and Pan, Lehan and Peng, Jie and Tao, Ziyang and Zhu, Hanqi and Zhang, Wuyang and Zhang, Yanyong},
+  year   = {2025},
+  howpublished = {arXiv preprint arXiv:2509.25041},
+  eprint = {2509.25041},
+  archivePrefix = {arXiv}
+}
+
+% verified: https://arxiv.org/abs/2512.09277
+@misc{ma2025metro,
+  title  = {Efficient {MoE} Serving in the Memory-Bound Regime: Balance Activated Experts, Not Tokens},
+  author = {Ma, Haiyue and Yu, Yanpeng and Agarwal, Krish and Oswald, Nicolai and Huang, Qijing and Linsenmaier, Hugo and Mei, Chunhui and Zhao, Ritchie and Borkar, Ritika and Rouhani, Bita Darvish and Nellans, David and Krashinsky, Ronny and Khandelwal, Anurag},
+  year   = {2025},
+  howpublished = {arXiv preprint arXiv:2512.09277},
+  eprint = {2512.09277},
+  archivePrefix = {arXiv}
+}
+
+% verified: https://arxiv.org/abs/2602.00509
+@misc{zhu2026probe,
+  title  = {{PROBE}: Co-Balancing Computation and Communication in {MoE} Inference via Real-Time Predictive Prefetching},
+  author = {Zhu, Qianchao and Ye, Xucheng and Liu, Yuliang and Ouyang, Haodong and Song, Chengru},
+  year   = {2026},
+  howpublished = {arXiv preprint arXiv:2602.00509},
+  eprint = {2602.00509},
+  archivePrefix = {arXiv}
+}
+
+% verified: https://arxiv.org/abs/2604.23150
+@misc{bambhaniya2026multinode,
+  title  = {Scaling Multi-Node Mixture-of-Experts Inference Using Expert Activation Patterns},
+  author = {Bambhaniya, Abhimanyu and Jeong, Geonhwa and Park, Jason and Yu, Jiecao and Lee, Jaewon and Wang, Pengchao and Kim, Changkyu and Tang, Chunqiang and Krishna, Tushar},
+  year   = {2026},
+  howpublished = {arXiv preprint arXiv:2604.23150},
+  eprint = {2604.23150},
+  archivePrefix = {arXiv}
+}
+
+% verified: https://arxiv.org/abs/2608.07964 (arXiv comment: ICML 2026; cited as preprint)
+@misc{wu2026easybalance,
+  title  = {{EasyBalance}: Cross-Layer Load Balancing in Distributed {MoE} Inference},
+  author = {Wu, Yize and Gao, Ke and Li, Ling and Wu, Yanjun},
+  year   = {2026},
+  howpublished = {arXiv preprint arXiv:2608.07964},
+  eprint = {2608.07964},
+  archivePrefix = {arXiv}
+}
+
+% verified: https://arxiv.org/abs/2410.17954 (arXiv comment: Accepted in DAC'26; DOI 10.1145/3770743.3804292)
+@misc{he2024expertflow,
+  title  = {{ExpertFlow}: Efficient Mixture-of-Experts Inference via Predictive Expert Caching and Token Scheduling},
+  author = {He, Xin and Zhang, Shunkang and Tang, Kaijie and Shi, Shaohuai and Wang, Yuxin and Zeng, Zihao and Tang, Zhenheng and Chu, Xiaowen and Yin, Haiyan and Tsang, Ivor W. and Ong, Yew Soon},
+  year   = {2024},
+  howpublished = {arXiv preprint arXiv:2410.17954},
+  eprint = {2410.17954},
+  archivePrefix = {arXiv},
+  note   = {Unrelated system with the same name}
+}
+
+% verified: https://arxiv.org/abs/2510.26730
+@misc{shen2025expertflow,
+  title  = {{ExpertFlow}: Adaptive Expert Scheduling and Memory Coordination for Efficient {MoE} Inference},
+  author = {Shen, Zixu and Chu, Kexin and Zhang, Yifan and Xiang, Dawei and Wu, Runxin and Zhang, Wei},
+  year   = {2025},
+  howpublished = {arXiv preprint arXiv:2510.26730},
+  eprint = {2510.26730},
+  archivePrefix = {arXiv},
+  note   = {Unrelated system with the same name}
+}
+
+% ==== LLM serving
+% verified: https://www.usenix.org/conference/osdi22/presentation/yu
+@inproceedings{yu2022orca,
+  title     = {Orca: A Distributed Serving System for Transformer-Based Generative Models},
+  author    = {Yu, Gyeong-In and Jeong, Joo Seong and Kim, Geon-Woo and Kim, Soojeong and Chun, Byung-Gon},
+  booktitle = {USENIX Symposium on Operating Systems Design and Implementation (OSDI)},
+  pages     = {521--538},
+  year      = {2022}
+}
+
+% verified: https://arxiv.org/abs/2309.06180 (arXiv comment: SOSP 2023)
+@inproceedings{kwon2023vllm,
+  title     = {Efficient Memory Management for Large Language Model Serving with {PagedAttention}},
+  author    = {Kwon, Woosuk and Li, Zhuohan and Zhuang, Siyuan and Sheng, Ying and Zheng, Lianmin and Yu, Cody Hao and Gonzalez, Joseph E. and Zhang, Hao and Stoica, Ion},
+  booktitle = {ACM Symposium on Operating Systems Principles (SOSP)},
+  year      = {2023},
+  eprint    = {2309.06180},
+  archivePrefix = {arXiv}
+}
+
+% verified: https://arxiv.org/abs/2312.07104 and https://proceedings.neurips.cc/paper_files/paper/2024/hash/724be4472168f31ba1c9ac630f15dec8-Abstract.html
+@inproceedings{zheng2024sglang,
+  title     = {{SGLang}: Efficient Execution of Structured Language Model Programs},
+  author    = {Zheng, Lianmin and Yin, Liangsheng and Xie, Zhiqiang and Sun, Chuyue and Huang, Jeff and Yu, Cody Hao and Cao, Shiyi and Kozyrakis, Christos and Stoica, Ion and Gonzalez, Joseph E. and Barrett, Clark and Sheng, Ying},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  volume    = {37},
+  year      = {2024},
+  eprint    = {2312.07104},
+  archivePrefix = {arXiv}
+}
+
+% verified: https://arxiv.org/abs/2403.02310 and https://www.usenix.org/conference/osdi24/presentation/agrawal
+@inproceedings{agrawal2024sarathi,
+  title     = {Taming Throughput-Latency Tradeoff in {LLM} Inference with {Sarathi-Serve}},
+  author    = {Agrawal, Amey and Kedia, Nitin and Panwar, Ashish and Mohan, Jayashree and Kwatra, Nipun and Gulavani, Bhargav S. and Tumanov, Alexey and Ramjee, Ramachandran},
+  booktitle = {USENIX Symposium on Operating Systems Design and Implementation (OSDI)},
+  year      = {2024},
+  eprint    = {2403.02310},
+  archivePrefix = {arXiv}
+}
+
+% verified: https://arxiv.org/abs/2401.09670 (arXiv comment: OSDI 2024)
+@inproceedings{zhong2024distserve,
+  title     = {{DistServe}: Disaggregating Prefill and Decoding for Goodput-optimized Large Language Model Serving},
+  author    = {Zhong, Yinmin and Liu, Shengyu and Chen, Junda and Hu, Jianbo and Zhu, Yibo and Liu, Xuanzhe and Jin, Xin and Zhang, Hao},
+  booktitle = {USENIX Symposium on Operating Systems Design and Implementation (OSDI)},
+  year      = {2024},
+  eprint    = {2401.09670},
+  archivePrefix = {arXiv}
+}
+
+% ==== tools, hardware, mathematics, statistics
+% verified: https://pldi19.sigplan.org/details/mapl-2019-papers/1/Triton-An-Intermediate-Language-and-Compiler-for-Tiled-Neural-Network-Computations
+@inproceedings{tillet2019triton,
+  title     = {Triton: An Intermediate Language and Compiler for Tiled Neural Network Computations},
+  author    = {Tillet, Philippe and Kung, H. T. and Cox, David},
+  booktitle = {ACM SIGPLAN International Workshop on Machine Learning and Programming Languages (MAPL)},
+  pages     = {10--19},
+  year      = {2019},
+  doi       = {10.1145/3315508.3329973}
+}
+
+% verified: https://docs.nvidia.com/datacenter/tesla/mig-user-guide/
+@misc{nvidiamig,
+  title        = {{NVIDIA} Multi-Instance {GPU} User Guide},
+  author       = {{NVIDIA}},
+  howpublished = {\url{https://docs.nvidia.com/datacenter/tesla/mig-user-guide/}},
+  note         = {Accessed 2027-01-01}
+}
+
+% verified: https://portal.mardi4nfdi.de/wiki/Publication:2611401 (J. London Math. Soc. 10 (1935) 26--30)
+@article{hall1935representatives,
+  title   = {On Representatives of Subsets},
+  author  = {Hall, Philip},
+  journal = {Journal of the London Mathematical Society},
+  volume  = {s1-10},
+  pages   = {26--30},
+  year    = {1935},
+  doi     = {10.1112/jlms/s1-10.37.26}
+}
+
+% verified: https://projecteuclid.org/euclid.aos/1176344552
+@article{efron1979bootstrap,
+  title   = {Bootstrap Methods: Another Look at the Jackknife},
+  author  = {Efron, Bradley},
+  journal = {The Annals of Statistics},
+  volume  = {7},
+  number  = {1},
+  pages   = {1--26},
+  year    = {1979},
+  doi     = {10.1214/aos/1176344552}
+}
+
+% verified: https://jhanley.biostat.mcgill.ca/bios601/Intensity-Rate/Garwood1936.pdf (Biometrika 28(3-4):437--442)
+@article{garwood1936fiducial,
+  title   = {Fiducial Limits for the {Poisson} Distribution},
+  author  = {Garwood, F.},
+  journal = {Biometrika},
+  volume  = {28},
+  number  = {3-4},
+  pages   = {437--442},
+  year    = {1936},
+  doi     = {10.1093/biomet/28.3-4.437}
+}
+
+% verified: https://en.wikipedia.org/wiki/Holm%E2%80%93Bonferroni_method (JSTOR 4615733)
+@article{holm1979simple,
+  title   = {A Simple Sequentially Rejective Multiple Test Procedure},
+  author  = {Holm, Sture},
+  journal = {Scandinavian Journal of Statistics},
+  volume  = {6},
+  number  = {2},
+  pages   = {65--70},
+  year    = {1979}
+}

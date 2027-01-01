@@ -1,0 +1,76 @@
+\section{Problem formulation}
+\label{sec:formulation}
+
+\paragraph{Expert parallelism with replicated slots.} A model has $L$ MoE layers with $E$ experts
+each and routes every token to $k$ experts. $R$ ranks (GPUs or MIG slices) each hold $S$ expert
+slots per layer, with $RS = E + B$ for a replica budget of $B$ extra slots. A \emph{placement} maps
+every slot to a logical expert; every expert has one primary copy and possibly replicas, no rank
+holds two copies of one expert, and $H_e \subseteq \{1,\dots,R\}$ denotes the set of ranks that
+hold a copy of expert $e$. Attention is data parallel: each rank serves its own requests, so every
+token has a \emph{source} rank $\sigma$.
+
+\paragraph{Assignments.} In one layer step the router produces a multiset of assignments
+$i = (t_i, e_i, w_i)$: token $t_i$ on source rank $\sigma_i$ must be processed by expert $e_i$ and
+the result scaled by gate weight $w_i$. A dispatch policy chooses a destination rank
+$d_i \in H_{e_i}$ for each assignment. Because all copies of an expert hold identical weights, the
+choice of $d_i$ does not change the function the layer computes; it changes only where the work runs
+and how many bytes cross ranks. For a choice $d$ and rank $r$ define
+\begin{align*}
+n_r &= |\{i : d_i = r\}| & &\text{(assignments executed on } r)\\
+s_r &= |\{e : \exists i,\ d_i = r,\ e_i = e\}| & &\text{(active slots on } r)\\
+\mathit{in}_r &= |\{i : d_i = r \neq \sigma_i\}|, & \mathit{out}_r &= |\{i : \sigma_i = r \neq d_i\}|.
+\end{align*}
+
+\paragraph{Cost model.} We model the critical path of one layer step as
+\begin{equation}
+T_{\text{layer}} = \max_r \big( a\, s_r + b\, n_r + c\,(\mathit{in}_r + \mathit{out}_r) \big)
+ + T_{\text{decide}} + T_{\text{info}} + T_{\text{fixed}},
+\label{eq:cost}
+\end{equation}
+where $a$ covers the weight reads and kernel launches of one active slot (dominant for small decode
+batches), $b$ the per-assignment compute, $c$ the per-assignment transfer, $T_{\text{decide}}$ the
+device work of the dispatch decision, $T_{\text{info}}$ any extra exchange of load information (for
+example an all-gather of per-expert counts), and $T_{\text{fixed}}$ the router, the count
+all-to-all that sizes the variable-length token exchange, the host synchronization that reads those
+sizes, and collective latency. This is the form implemented by \artifact{CostParams} in
+\artifact{expertflow/v2/core.py}; Section~\ref{sec:res-v2} reports the fitted coefficients. The
+V1 placement controller uses a coarser two-term model, $C = c_0 + c_1 \max_r n_r$ and
+$N = n_0 + n_1 \max_r \mathit{in}_r$ with $t = C + N - \rho \min(C, N)$
+(\artifact{expertflow/controller.py}).
+
+Equation~\eqref{eq:cost} makes the trade-off explicit. Spreading an expert's assignments over more
+copies lowers $\max_r n_r$ but can raise $s_r$ on the receiving ranks and, unless the copy is local,
+raises traffic; a load-aware decision adds $T_{\text{decide}}$ and, if it needs fresh global
+counts, $T_{\text{info}}$. Redistribution pays only when the reduction of the first term exceeds
+the increase of all others.
+
+\paragraph{Exact lower bounds.} For offline evaluation on recorded routes we compute the best
+achievable values of the load and traffic terms over all replica choices. Let
+$D(X) = |\{i : H_{e_i} \subseteq X\}|$ be the number of assignments that can only run inside a rank
+subset $X$.
+
+\begin{proposition}[minimum peak load]
+\label{prop:peak}
+The minimum over all feasible choices $d$ of $\max_r n_r$ equals
+$P^\star = \max_{\emptyset \neq X \subseteq [R]} \lceil D(X)/|X| \rceil$.
+\end{proposition}
+\begin{proof}
+Lower bound: the $D(X)$ assignments confined to $X$ must run on the $|X|$ ranks of $X$, so one of
+them receives at least $\lceil D(X)/|X|\rceil$. Achievability: give each rank $P^\star$ unit
+capacities and form the bipartite graph between assignments and (rank, unit) pairs, joining $i$ to
+all units of ranks in $H_{e_i}$. For any set $Y$ of assignments let $X = \bigcup_{i \in Y} H_{e_i}$;
+its neighbourhood has $P^\star |X| \geq D(X) \geq |Y|$ units. By Hall's theorem
+\citep{hall1935representatives} a matching saturates all assignments, which is a choice $d$ with
+$\max_r n_r \leq P^\star$.
+\end{proof}
+
+$D(X)$ for all $2^R$ subsets follows from a subset-sum (zeta) transform of the counts of assignments
+per eligible set in $O(R\, 2^R)$ time, which is practical for $R \le 12$
+(\artifact{peak_floor} in \artifact{expertflow/dispatch_audit.py}). An assignment can be local
+only if $\sigma_i \in H_{e_i}$, and every such assignment can be local at once, so the minimum remote
+traffic is $M^\star = |\{i : \sigma_i \notin H_{e_i}\}|$. Replacing $H_{e_i}$ by $\{\sigma_i\}$
+whenever $\sigma_i \in H_{e_i}$ and applying Proposition~\ref{prop:peak} gives the minimum peak load
+among choices that attain $M^\star$, written $P^\star_{M}$. The audit checks every policy's choice
+against these bounds and fails if any value falls below them. The bounds cover the $n_r$ and
+traffic terms separately; the joint minimum of Equation~\eqref{eq:cost}, with its slot term, is an
+integer program that we do not solve.

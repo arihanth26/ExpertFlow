@@ -1,0 +1,92 @@
+\section{Experimental methodology}
+\label{sec:method}
+
+\paragraph{Principles.} Every decision rule was written and committed before the data it judges
+existed. The unit of independence is a \emph{matched set}: one workload sample (prompts, arrival
+times and output lengths) served by every compared arm, in randomized arm order inside the set.
+Tokens, layers and steps inside a set are never treated as independent observations. Arms receive
+identical work: output lengths are fixed and decoding is greedy. Development data choose
+configurations; a sealed split judges them once.
+
+\paragraph{Models and data.} Qwen3-30B-A3B-Instruct-2507 (revision \texttt{0d7cf23991f4}, 48 layers,
+128 experts, top 8) and Mixtral-8x7B-Instruct-v0.1 (revision \texttt{602298b38fe3}, 8 experts,
+top 2), bfloat16. Prompts come from Dolly, the GSM8K training split and the MBPP training and
+validation splits, pinned by revision and hash and split by a salted hash into calibration,
+development and sealed test partitions (\artifact{data/manifest.json}). Workload scenarios
+(\artifact{expertflow/workloads.py}) are \emph{fixed} (all requests at time zero, so the metric is
+fixed-work completion time), \emph{stable}, \emph{shift}, \emph{burst} and \emph{reversal} with
+open-loop arrivals at a fraction of measured capacity (for example \emph{cap80}, 80 percent), with
+256 requests per set for Qwen, 128 for Mixtral, and at most 16 requests per rank per batch.
+
+\paragraph{V1 stages.} Calibration measures capacity, routing counts, phase timings and the cost
+model. Stage D compares dispatch policies on a prefix-fit placement at budgets 16 and 32 against the
+hash policy as reference (3 seeds per scenario; greedy on fixed work only). Stage Z checks that all
+dispatchers agree when there are no replicas, stage R the number of water-filling rounds, stage M
+placements and controllers under the selected dispatcher, stage A controller sensitivity, and
+stage J the joint static or adaptive placement with baseline or selected dispatch. A development
+quality block follows. The freeze rule (\artifact{expertflow/select.py}) qualifies an arm when its
+mean fixed-work time saving is positive with a 95 percent paired bootstrap lower bound above zero,
+the upper 95 percent bounds of p95 and p99 inter-token latency degradation are at most 2 percent,
+no class slows down by more than 5 percent on average, and there is no correctness or memory
+failure; the fastest qualifying arm is selected, and within one percentage point the simpler one.
+If nothing qualifies, the static baseline is kept and the sealed evaluation runs a labeled
+diagnostic challenger that must differ from the baseline.
+
+\paragraph{Sealed evaluation and gate.} The sealed stage runs baseline and challenger on 30 sets
+(fixed, stable and shift, 10 each) from the test partition, plus final-split quality: MMLU (11,229
+items), HellaSwag, GSM8K (1,035) and WikiText-2 perplexity (298,646 tokens), with non-inferiority
+margins of $-1$, $-1$ and $-2$ percentage points and a relative perplexity increase of at most
+0.01. The gate script (\artifact{gate.py}, included unchanged from the original protocol) returns
+\emph{reject\_invalid} if any pair has a failed correctness or memory flag; otherwise
+\emph{inconclusive} if a class has fewer than 10 pairs or any sample or quality flag fails;
+otherwise \emph{qualifies} if the mean time saving is at least 1 percent, its stratified bootstrap
+lower bound is above 0, the upper bounds of p95 and p99 degradation are at most 2 percent and the
+worst class saving is at least $-5$ percent; and \emph{retain\_baseline} otherwise. Bootstrap:
+10,000 resamples, stratified by class, seed 20261229, percentile intervals
+\citep{efron1979bootstrap}.
+
+\paragraph{Numerical equivalence.} The V1 equivalence block compares teacher-forced next-token
+logits of the expert-parallel model with the stock Hugging Face model on 8 calibration prompts
+truncated to 256 tokens (1,014 valid positions). A top-1 disagreement counts only when the top-2
+margin exceeds a near-tie threshold of 0.05. The allowed number of such flips is the exact
+97.5 percent Poisson upper limit \citep{garwood1936fiducial} of a noise floor measured as the same
+engine's batch-of-one against batched execution; the KL allowance is twice the noise-floor KL. A
+separate correctness diagnostic, with its decision procedure committed before any of its jobs ran
+(\artifact{docs/correctness.md}), compares stock float32 (the ground truth), stock bfloat16 and
+the engine in float32 and bfloat16, free running and teacher forced per layer and per MoE block. Its
+rules separate harness validity (H1 to H5), implementation defects in float32 (D1 to D5) and
+reference methodology in bfloat16 (M1 to M4). The V2 reference is stock float32; a bfloat16
+configuration passes if its flips are at most the Poisson upper limit of stock bfloat16's flips
+against float32 and its KL is at most twice stock bfloat16's.
+
+\paragraph{V2 development and held-out evaluation.} V2 development (Waves A and B) uses only
+calibration and development prompts: a GPU kernel self-test, equivalence of every V2 arm against
+the V1 primary path, decode and prefill phase profiles that fit the cost coefficients, single-seed
+screening of 11 arms over 9 scenarios at budget 16, and sweeps of batch size, prompt shape, arrival
+rate and budget (\artifact{expertflow/v2/JOBS.md}). The freeze rule for V2
+(\artifact{expertflow/v2/PREREGISTRATION.md}) was registered before any Wave B result existed:
+eligible arms have zero non-near-tie flips and KL at most twice the V1 batch-composition noise floor
+plus $10^{-4}$; among eligible arms whose worst fixed-work ratio to V1 primary is at most 1.02, the
+lowest geometric-mean ratio wins, with ties within 0.005 broken toward the simpler mechanism. The
+held-out evaluation V2-C uses a fresh prompt pool built after the freeze from sources that never
+fed the V1 data (OpenAssistant oasst2 English root prompts, AQuA-RAT test and validation, the MBPP
+test split), with exact and 8-gram near-duplicate removal against all earlier prompts, a new split
+salt, and a code guard that refuses the pool unless the block carries the hash of the frozen
+configuration. The single primary comparison is the geometric mean over 10 sets of
+elapsed(candidate)/elapsed(V1 primary) on fixed work with a 95 percent percentile bootstrap interval
+(10,000 resamples, seed 20270104), read as \emph{faster} if the upper bound is below 1.00,
+\emph{slower} if the lower bound is above 1.00, \emph{not slower (within 2 percent)} if the interval
+contains 1.00 and its upper bound is below 1.02, and \emph{inconclusive} otherwise. Four secondary
+comparisons use Holm's adjustment \citep{holm1979simple}.
+
+\paragraph{Offline replay.} The CPU replay (\artifact{expertflow/replay_screen.py},
+\artifact{expertflow/dispatch_audit.py}) re-dispatches the router choices recorded during the V1
+demonstration block (\artifact{site/data/replay}) under every policy and counts assignments per
+rank, remote assignments and active slots per layer step. It first checks that it reconstructs
+every recorded destination of the recorded hash arm exactly. It does not rerun the model, so routing
+does not react to the policy, and it measures no time.
+
+\paragraph{Noise floors.} Three noise floors are used: batch-composition noise of logits (above),
+run-to-run timing noise between identical arms (the A/A sealed blocks archived after an earlier
+selection defect, Section~\ref{sec:negative}; not yet summarized), and for V2 the V1 primary batch-of-one
+agreement measured inside the equivalence block.

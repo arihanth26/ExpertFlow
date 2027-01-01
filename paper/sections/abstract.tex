@@ -1,0 +1,25 @@
+\begin{abstract}
+Expert parallelism spreads the experts of a Mixture-of-Experts (MoE) model over several GPUs, so the
+busiest GPU in each layer sets the pace. A common remedy is to replicate busy experts and to choose,
+for every token, which copy does the work. We ask when this redistribution pays for the cost of
+deciding, communicating and executing it. \EF{} is an open-source expert-parallel inference engine
+for Qwen3-MoE and Mixtral checkpoints that keeps the logical routing of the model unchanged and varies
+only where each (token, expert) assignment executes. It provides six V1 replica dispatch policies,
+a fused V2 dispatch pipeline with Triton kernels whose integer outputs match a NumPy reference
+exactly, a migration controller with a measured cost model, exact offline lower bounds on per-rank
+load and remote traffic derived from Hall's theorem, and an evaluation pipeline with predeclared
+rules, a sealed test split and paired bootstrap statistics.
+On one configuration (NVIDIA RTX PRO 6000 Blackwell split into MIG 2g.48gb slices, single node,
+Qwen3-30B-A3B on 8 slices), no redistribution policy made serving faster. Water-filling dispatch
+reduced the busiest-rank load ratio by up to 18.9 percent but roughly doubled fixed-work completion
+time; routing every assignment to the primary copy, which activates fewer expert slots, was the
+fastest V1 policy. The sealed comparison of a round-robin challenger against the static baseline was
+rejected as invalid by its predeclared correctness rule; descriptively the challenger was slower in
+27 of 30 matched sets (geometric-mean time ratio 1.081). A later predeclared diagnostic attributes
+the correctness failure to the bfloat16 reference, not to the engine: in float32 the engine matches
+the stock model with zero top-1 flips. On recorded routing traces, exact bounds show that dispatch
+choices that need no exchanged counts reach the minimum remote traffic, while load-aware choices come
+within 0.8 percent of the minimum peak load; these are replay counts, not timings. V2 screening,
+the V3 synchronization-free execution path, external baselines and other hardware are pending and
+are marked as such.
+\end{abstract}
