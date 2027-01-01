@@ -6,12 +6,12 @@ const W = 1000;
 
 const VIEWS = {
   engine: {
-    h: 590,
+    h: 602,
     zones: [
       { x: 10, y: 10, w: 980, h: 160, label: 'Request path on rank 0 (other ranks follow its step commands)' },
       { x: 10, y: 185, w: 980, h: 160, label: 'EPMoE layer (expertflow/ep.py): every MoE layer, on all GPUs at once' },
       { x: 10, y: 360, w: 980, h: 100, label: 'Placement, copies and cost model' },
-      { x: 10, y: 475, w: 980, h: 105, label: 'Measurement and evaluation' },
+      { x: 10, y: 475, w: 980, h: 117, label: 'Measurement and evaluation' },
     ],
     nodes: [
       { id: 'http', x: 20, y: 30, w: 150, label: 'HTTP server', sub: '/v1/chat/completions', code: 'expertflow/server/app.py',
@@ -210,7 +210,7 @@ function edgePath(a, b, mode) {
   }
   if (mode === 'under') {
     const x1 = ca.x, y1 = a.y + sa.h, x2 = cb.x, y2 = b.y + sb.h;
-    return `M${x1} ${y1} C ${x1} ${y1 + 30}, ${x2} ${y2 + 30}, ${x2} ${y2 + 2}`;
+    return `M${x1} ${y1} C ${x1} ${y1 + 24}, ${x2} ${y2 + 24}, ${x2} ${y2 + 2}`;
   }
   if (mode === 'back') {
     const x1 = a.x, y1 = ca.y, x2 = cb.x - 20, y2 = b.y + sb.h;
@@ -239,8 +239,8 @@ function draw() {
       if (mode === 'back') { lx = A.x - 150; ly = A.y + 96; }
       if (mode === 'over') { ly = Math.min(A.y, B.y) - 26; }
       if (mode === 'under') { ly = Math.max(A.y + size(A).h, B.y + size(B).h) + 20; }
-      if (pos) { [lx, ly] = pos; }
       if (mode === 'up') { lx = ca.x + 26; ly = (A.y + B.y + size(B).h) / 2; }
+      if (pos) { [lx, ly] = pos; }
       lab = `<text class="edge-label" x="${lx}" y="${ly}" text-anchor="middle">${esc(label)}</text>`;
     }
     return `<path class="edge ${kind}" d="${d}" marker-end="${marker}"/>${lab}`;

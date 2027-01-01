@@ -392,8 +392,8 @@ html:not(.js) .info:hover .info-tip[hidden], html:not(.js) .info:focus-within .i
 .ep-grid + .ep-panel { margin-top: 14px; }
 .ep-panel h3 { font-size: 1rem; }
 .ep-sub { font-size: .92rem; margin: 12px 0 4px; }
-.ep-reqs { display: grid; gap: 6px; max-height: 360px; overflow-y: auto; }
-.ep-req { text-align: left; border: 1px solid var(--line-2); background: var(--surface); border-radius: 8px; padding: 6px 9px; font: inherit; font-size: .84rem; cursor: pointer; display: grid; gap: 2px; color: var(--ink); }
+.ep-reqs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; max-height: 360px; overflow-y: auto; }
+.ep-req { text-align: left; min-width: 0; width: 100%; border: 1px solid var(--line-2); background: var(--surface); border-radius: 8px; padding: 6px 9px; font: inherit; font-size: .84rem; cursor: pointer; display: grid; gap: 2px; color: var(--ink); }
 .ep-req[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 .ep-req.future { opacity: .55; }
 .ep-req.queued { background: var(--warn-bg); border-color: var(--warn-line); }
