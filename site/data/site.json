@@ -1,6 +1,6 @@
 {
  "schema": "expertflow-site/1",
- "generated": "2026-12-31",
+ "generated": "2027-01-01",
  "runs": {
   "mixtral-554eff0839c67293": {
    "run": "mixtral-554eff0839c67293",
@@ -134,7 +134,8 @@
     ],
     "n_seqs": 4,
     "seq_len": 256,
-    "stock_device": null
+    "stock_device": null,
+    "diagnostic": null
    },
    "calibration": {
     "status": "ok",
@@ -208,6 +209,8 @@
       "combine": 0.0476
      }
     ],
+    "bytes_per_remote_assignment": 8192.0,
+    "remote_fraction_primary": 0.7533,
     "cost": {
      "c0": 1.716785254518732,
      "c1": 0.0014146862692158613,
@@ -1551,7 +1554,9 @@
    "quality_ok": true,
    "world": 8,
    "sealed": {
-    "status": "ok",
+    "status": "rejected",
+    "decision": "reject_invalid",
+    "reason": "The original correctness check failed. Timing is descriptive only.",
     "progress": {
      "sets_summarized": 34,
      "quality_blocks": 4,
@@ -2468,7 +2473,21 @@
     ],
     "n_seqs": 8,
     "seq_len": 256,
-    "stock_device": "cpu"
+    "stock_device": "cpu",
+    "diagnostic": {
+     "status": "ok",
+     "outcome": "M2 (V1 reference methodology inadequate; no EP defect)",
+     "harness_ok": true,
+     "positions": 1014,
+     "fp32_flips": 0,
+     "fp32_kl": 5.7791206928138814e-11,
+     "bf16_ep_flips": 17,
+     "bf16_stock_flips": 27,
+     "bf16_ep_kl": 0.002128,
+     "bf16_stock_kl": 0.00223,
+     "stock_backend_flips": 19,
+     "v1_replication_flips": 15
+    }
    },
    "calibration": {
     "status": "ok",
@@ -2542,6 +2561,8 @@
       "combine": 0.1154
      }
     ],
+    "bytes_per_remote_assignment": 4096.0,
+    "remote_fraction_primary": 0.8762,
     "cost": {
      "c0": 1.0546699485838655,
      "c1": -7.9593749150188e-05,
@@ -8176,7 +8197,125 @@
      "note": "Allocated slice-hours over successful output tokens."
     }
    ],
-   "headline_sealed": null
+   "headline_sealed": null,
+   "sealed_v1": {
+    "status": "ok",
+    "descriptive_only": true,
+    "decision": "reject_invalid",
+    "baseline": {
+     "name": "baseline",
+     "placement": "uniform",
+     "extra": 16,
+     "policy": "primary"
+    },
+    "candidate": {
+     "name": "candidate",
+     "placement": "uniform",
+     "extra": 16,
+     "policy": "round_robin"
+    },
+    "n_pairs": 30,
+    "ratio_mean": 1.0835,
+    "ratio_median": 1.0929,
+    "candidate_slower": 27,
+    "classes": [
+     {
+      "workload": "fixed",
+      "n": 10,
+      "time_metric": "elapsed time for fixed work (s)",
+      "baseline_mean": 54.3518,
+      "candidate_mean": 59.3092,
+      "ratio_mean": 1.0922,
+      "ratio_median": 1.089,
+      "ratio_min": 1.0327,
+      "ratio_max": 1.1696,
+      "candidate_slower": 10,
+      "itl_p95_ratio_mean": 1.1105
+     },
+     {
+      "workload": "stable",
+      "n": 10,
+      "time_metric": "mean request latency (ms)",
+      "baseline_mean": 26937.3086,
+      "candidate_mean": 29021.9744,
+      "ratio_mean": 1.0817,
+      "ratio_median": 1.0912,
+      "ratio_min": 0.9301,
+      "ratio_max": 1.277,
+      "candidate_slower": 8,
+      "itl_p95_ratio_mean": 1.0715
+     },
+     {
+      "workload": "shift",
+      "n": 10,
+      "time_metric": "mean request latency (ms)",
+      "baseline_mean": 25854.1573,
+      "candidate_mean": 27725.3436,
+      "ratio_mean": 1.0766,
+      "ratio_median": 1.0929,
+      "ratio_min": 0.9031,
+      "ratio_max": 1.1161,
+      "candidate_slower": 9,
+      "itl_p95_ratio_mean": 1.0929
+     }
+    ],
+    "quality": [
+     {
+      "task": "MMLU accuracy",
+      "key": "mmlu_acc_pp",
+      "n": 11229,
+      "base": 81.886,
+      "cand": 82.055,
+      "diff_pp": 0.169,
+      "ci": [
+       -0.018,
+       0.365
+      ],
+      "margin": -1.0,
+      "verdict": "noninferior"
+     },
+     {
+      "task": "HellaSwag accuracy",
+      "key": "hellaswag_acc_pp",
+      "n": 7685,
+      "base": 60.664,
+      "cand": 60.612,
+      "diff_pp": -0.052,
+      "ci": [
+       -0.247,
+       0.143
+      ],
+      "margin": -1.0,
+      "verdict": "noninferior"
+     },
+     {
+      "task": "GSM8K exact match",
+      "key": "gsm8k_em_pp",
+      "n": 1035,
+      "base": 91.401,
+      "cand": 91.691,
+      "diff_pp": 0.29,
+      "ci": [
+       -0.58,
+       1.159
+      ],
+      "margin": -2.0,
+      "verdict": "noninferior"
+     },
+     {
+      "task": "WikiText-2 perplexity",
+      "key": "wikitext2_ppl_rel",
+      "n": 298646,
+      "base": 7.6236,
+      "cand": 7.6243,
+      "rel_pct": 0.0086,
+      "margin": 0.01,
+      "verdict": "noninferior"
+     }
+    ],
+    "quality_complete": true,
+    "note": "Candidate time divided by baseline time per sealed pair; above 1 means the candidate took longer."
+   }
   }
  },
  "replay": {
@@ -8362,7 +8501,12 @@
   "a2a_dispatch": "Send tokens",
   "compute": "Expert compute",
   "a2a_combine": "Return results",
-  "combine": "Weighted combine"
+  "combine": "Weighted combine",
+  "host_sync": "Host sync (size the transfer)",
+  "recv_perm": "Reorder received tokens",
+  "plan": "Plan (V2)",
+  "assign": "Assign (V2)",
+  "gather": "Gather counts (V2)"
  },
  "policy_labels": {
   "primary": "Primary (ignore copies)",
@@ -8382,6 +8526,1392 @@
   "ctl-conservative": "Controller (conservative)",
   "ctl-speed": "Controller (speed)",
   "ctl-smoothed": "Controller (smoothed)"
+ },
+ "policy_replay": {
+  "status": "ok",
+  "schema": "expertflow-policy-replay/1",
+  "method": "Destinations are recomputed from the recorded router choices of the hash run with the NumPy reference policies in expertflow/dispatch.py (dispatch_np) and the recorded copy map, as in expertflow/replay_screen.py. The hash recomputation must reproduce the recorded destinations exactly. Values are token-expert assignment counts per GPU and per source and destination GPU; no policy other than hash has a timing in this recording.",
+  "policies": [
+   {
+    "id": "primary",
+    "label": "Primary (ignore copies)"
+   },
+   {
+    "id": "hash",
+    "label": "Hash (vLLM-style, recorded)"
+   },
+   {
+    "id": "round_robin",
+    "label": "Round robin"
+   },
+   {
+    "id": "local",
+    "label": "Local first"
+   },
+   {
+    "id": "waterfill",
+    "label": "Water-fill (global counts)"
+   }
+  ],
+  "scenarios": [
+   {
+    "id": "single",
+    "file": "policies-single.json",
+    "bytes": 29414,
+    "totals": {
+     "primary": {
+      "peak_sum": 502,
+      "remote": 1540,
+      "assignments": 1760,
+      "layer_steps": 160
+     },
+     "hash": {
+      "peak_sum": 489,
+      "remote": 1559,
+      "assignments": 1760,
+      "layer_steps": 160
+     },
+     "round_robin": {
+      "peak_sum": 492,
+      "remote": 1591,
+      "assignments": 1760,
+      "layer_steps": 160
+     },
+     "local": {
+      "peak_sum": 487,
+      "remote": 1540,
+      "assignments": 1760,
+      "layer_steps": 160
+     },
+     "waterfill": {
+      "peak_sum": 417,
+      "remote": 1582,
+      "assignments": 1760,
+      "layer_steps": 160
+     }
+    },
+    "checks": {
+     "hash_assignments": 1760,
+     "hash_equal": 1760,
+     "work_steps": 160,
+     "work_equal": 160,
+     "token_steps": 160,
+     "token_equal": 160,
+     "waterfill_vs_recorded_gpu_run": {
+      "assignments": 1760,
+      "equal": 1760
+     }
+    },
+    "n_steps": 40,
+    "n_layers": 48,
+    "world": 8,
+    "top_k": 8,
+    "experts": 128
+   },
+   {
+    "id": "burst",
+    "file": "policies-burst.json",
+    "bytes": 71629,
+    "totals": {
+     "primary": {
+      "peak_sum": 1646,
+      "remote": 6493,
+      "assignments": 7424,
+      "layer_steps": 192
+     },
+     "hash": {
+      "peak_sum": 1587,
+      "remote": 6524,
+      "assignments": 7424,
+      "layer_steps": 192
+     },
+     "round_robin": {
+      "peak_sum": 1556,
+      "remote": 6590,
+      "assignments": 7424,
+      "layer_steps": 192
+     },
+     "local": {
+      "peak_sum": 1569,
+      "remote": 6310,
+      "assignments": 7424,
+      "layer_steps": 192
+     },
+     "waterfill": {
+      "peak_sum": 1320,
+      "remote": 6579,
+      "assignments": 7424,
+      "layer_steps": 192
+     }
+    },
+    "checks": {
+     "hash_assignments": 7424,
+     "hash_equal": 7424,
+     "work_steps": 192,
+     "work_equal": 192,
+     "token_steps": 192,
+     "token_equal": 192,
+     "waterfill_vs_recorded_gpu_run": {
+      "assignments": 7424,
+      "equal": 7421
+     }
+    },
+    "n_steps": 48,
+    "n_layers": 48,
+    "world": 8,
+    "top_k": 8,
+    "experts": 128
+   },
+   {
+    "id": "stream",
+    "file": "policies-stream.json",
+    "bytes": 244056,
+    "totals": {
+     "primary": {
+      "peak_sum": 6077,
+      "remote": 25487,
+      "assignments": 28992,
+      "layer_steps": 360
+     },
+     "hash": {
+      "peak_sum": 5746,
+      "remote": 25483,
+      "assignments": 28992,
+      "layer_steps": 360
+     },
+     "round_robin": {
+      "peak_sum": 5511,
+      "remote": 25431,
+      "assignments": 28992,
+      "layer_steps": 360
+     },
+     "local": {
+      "peak_sum": 5616,
+      "remote": 24420,
+      "assignments": 28992,
+      "layer_steps": 360
+     },
+     "waterfill": {
+      "peak_sum": 4647,
+      "remote": 25294,
+      "assignments": 28992,
+      "layer_steps": 360
+     }
+    },
+    "checks": {
+     "hash_assignments": 28992,
+     "hash_equal": 28992,
+     "work_steps": 360,
+     "work_equal": 360,
+     "token_steps": 360,
+     "token_equal": 360,
+     "waterfill_vs_recorded_gpu_run": {
+      "assignments": 28992,
+      "equal": 28990
+     }
+    },
+    "n_steps": 90,
+    "n_layers": 48,
+    "world": 8,
+    "top_k": 8,
+    "experts": 128
+   }
+  ]
+ },
+ "hardware": [
+  {
+   "stage": "V1",
+   "run": "mixtral-554eff0839c67293",
+   "model": "mistralai/Mixtral-8x7B-Instruct-v0.1",
+   "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition MIG 2g.48gb",
+   "gpu_model": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+   "mig": true,
+   "mig_profile": "2g.48gb",
+   "count": 4,
+   "source": "results/summary/index.json (gpu), plans/*.json (world)"
+  },
+  {
+   "stage": "V1",
+   "run": "qwen-779f909bdab24e00",
+   "model": "Qwen/Qwen3-30B-A3B-Instruct-2507",
+   "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition MIG 2g.48gb",
+   "gpu_model": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+   "mig": true,
+   "mig_profile": "2g.48gb",
+   "count": 8,
+   "source": "results/summary/index.json (gpu), plans/*.json (world)"
+  },
+  {
+   "stage": "V2 development",
+   "run": "v2-dev",
+   "model": "Qwen/Qwen3-30B-A3B-Instruct-2507",
+   "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition MIG 2g.48gb",
+   "gpu_model": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+   "mig": true,
+   "mig_profile": "2g.48gb",
+   "count": 8,
+   "source": "results/v2/dev/blocks/v2a-profile-decode.json (gpu, world)"
+  }
+ ],
+ "v2_topology": {
+  "status": "ok",
+  "source": "results/v2/dev/a0/topo_static.json, topo_nccl.json",
+  "devices": 8,
+  "mig": true,
+  "physical_cards": 7,
+  "memory_gb": [
+   47.38
+  ],
+  "sm": [
+   94
+  ],
+  "peer_pairs": 1,
+  "gpu_pairs": 28,
+  "nccl": "2.30.7",
+  "world": 8,
+  "ops": [
+   {
+    "name": "a2a_counts",
+    "op": "a2a",
+    "bytes_per_rank": 1152,
+    "ms": 0.0354,
+    "algbw_GBps": 0.03
+   },
+   {
+    "name": "a2a_counts_piggyback",
+    "op": "a2a",
+    "bytes_per_rank": 9344,
+    "ms": 0.0215,
+    "algbw_GBps": 0.406
+   },
+   {
+    "name": "allgather_counts",
+    "op": "ag",
+    "bytes_per_rank": 1024,
+    "ms": 0.0357,
+    "algbw_GBps": 0.027
+   },
+   {
+    "name": "allreduce_flag",
+    "op": "ar",
+    "bytes_per_rank": 4,
+    "ms": 0.0209,
+    "algbw_GBps": 0.0
+   },
+   {
+    "name": "a2a_tokens_16rows",
+    "op": "a2a",
+    "bytes_per_rank": 65536,
+    "ms": 0.0306,
+    "algbw_GBps": 1.995
+   },
+   {
+    "name": "a2a_tokens_128rows",
+    "op": "a2a",
+    "bytes_per_rank": 524288,
+    "ms": 0.1021,
+    "algbw_GBps": 4.781
+   },
+   {
+    "name": "a2a_tokens_1024rows",
+    "op": "a2a",
+    "bytes_per_rank": 4194304,
+    "ms": 0.4798,
+    "algbw_GBps": 8.141
+   },
+   {
+    "name": "a2a_tokens_8192rows",
+    "op": "a2a",
+    "bytes_per_rank": 33554432,
+    "ms": 3.0827,
+    "algbw_GBps": 10.137
+   },
+   {
+    "name": "a2a_tokens_65536rows",
+    "op": "a2a",
+    "bytes_per_rank": 268435456,
+    "ms": 21.7059,
+    "algbw_GBps": 11.518
+   }
+  ]
+ },
+ "v2_profile": {
+  "status": "ok",
+  "scope": "development measurement, single profiled run",
+  "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition MIG 2g.48gb",
+  "world": 8,
+  "model": {
+   "experts": 128,
+   "repo": "Qwen/Qwen3-30B-A3B-Instruct-2507",
+   "revision": "0d7cf23991f4",
+   "top_k": 8
+  },
+  "scenario": "natural",
+  "split": "development",
+  "n_requests": 128,
+  "reference_arm": "B16-v1-primary",
+  "unit": "ms of GPU time per MoE layer call (CUDA events), call-weighted mean over ranks",
+  "source": "results/v2/dev/blocks/v2a-profile-decode.json",
+  "arms": [
+   {
+    "arm": "B16-v1-hash",
+    "buckets": [
+     {
+      "bucket": "idle",
+      "calls": 240,
+      "tokens_per_call": 0.0,
+      "phases": {
+       "router": 0.04485,
+       "info": 0.01235,
+       "decide": 0.05022,
+       "pack": 0.05224,
+       "a2a_counts": 1.84401,
+       "host_sync": 0.03958,
+       "a2a_dispatch": 0.16338,
+       "recv_perm": 0.07718,
+       "compute": 0.2633,
+       "a2a_combine": 0.07493,
+       "combine": 0.04844
+      },
+      "total_ms": 2.67048
+     },
+     {
+      "bucket": "t1-16",
+      "calls": 38928,
+      "tokens_per_call": 11.61,
+      "phases": {
+       "router": 0.11733,
+       "info": 0.01544,
+       "decide": 0.12698,
+       "pack": 0.17913,
+       "a2a_counts": 0.66091,
+       "host_sync": 0.05206,
+       "a2a_dispatch": 0.2594,
+       "recv_perm": 0.09211,
+       "compute": 0.81363,
+       "a2a_combine": 0.39603,
+       "combine": 0.03437
+      },
+      "total_ms": 2.74739
+     },
+     {
+      "bucket": "t17-256",
+      "calls": 384,
+      "tokens_per_call": 93.75,
+      "phases": {
+       "router": 0.13235,
+       "info": 0.01612,
+       "decide": 0.19854,
+       "pack": 0.17088,
+       "a2a_counts": 0.63088,
+       "host_sync": 0.05593,
+       "a2a_dispatch": 0.39129,
+       "recv_perm": 0.04973,
+       "compute": 0.8309,
+       "a2a_combine": 0.5246,
+       "combine": 0.03674
+      },
+      "total_ms": 3.03796
+     },
+     {
+      "bucket": "t257-2k",
+      "calls": 384,
+      "tokens_per_call": 1173.88,
+      "phases": {
+       "router": 0.13462,
+       "info": 0.0162,
+       "decide": 0.12923,
+       "pack": 24.40709,
+       "a2a_counts": 6.38006,
+       "host_sync": 0.04936,
+       "a2a_dispatch": 4.22915,
+       "recv_perm": 0.15019,
+       "compute": 1.30147,
+       "a2a_combine": 3.95794,
+       "combine": 0.6202
+      },
+      "total_ms": 41.37551
+     }
+    ]
+   },
+   {
+    "arm": "B16-v1-primary",
+    "buckets": [
+     {
+      "bucket": "idle",
+      "calls": 240,
+      "tokens_per_call": 0.0,
+      "phases": {
+       "router": 0.0456,
+       "info": 0.01261,
+       "decide": 0.05076,
+       "pack": 0.05326,
+       "a2a_counts": 1.74517,
+       "host_sync": 0.0395,
+       "a2a_dispatch": 0.14941,
+       "recv_perm": 0.07697,
+       "compute": 0.26557,
+       "a2a_combine": 0.07686,
+       "combine": 0.04914
+      },
+      "total_ms": 2.56485
+     },
+     {
+      "bucket": "t1-16",
+      "calls": 38928,
+      "tokens_per_call": 11.61,
+      "phases": {
+       "router": 0.11693,
+       "info": 0.01535,
+       "decide": 0.09683,
+       "pack": 0.18012,
+       "a2a_counts": 0.70474,
+       "host_sync": 0.05112,
+       "a2a_dispatch": 0.26195,
+       "recv_perm": 0.09177,
+       "compute": 0.73584,
+       "a2a_combine": 0.44492,
+       "combine": 0.03335
+      },
+      "total_ms": 2.73292
+     },
+     {
+      "bucket": "t17-256",
+      "calls": 384,
+      "tokens_per_call": 93.75,
+      "phases": {
+       "router": 0.13171,
+       "info": 0.01591,
+       "decide": 0.09897,
+       "pack": 0.17289,
+       "a2a_counts": 0.43267,
+       "host_sync": 0.05637,
+       "a2a_dispatch": 0.38817,
+       "recv_perm": 0.05537,
+       "compute": 0.73401,
+       "a2a_combine": 0.56832,
+       "combine": 0.0368
+      },
+      "total_ms": 2.69119
+     },
+     {
+      "bucket": "t257-2k",
+      "calls": 384,
+      "tokens_per_call": 1173.88,
+      "phases": {
+       "router": 0.13226,
+       "info": 0.01579,
+       "decide": 0.09651,
+       "pack": 0.23904,
+       "a2a_counts": 4.67638,
+       "host_sync": 0.04911,
+       "a2a_dispatch": 4.20682,
+       "recv_perm": 0.15067,
+       "compute": 1.24039,
+       "a2a_combine": 3.99766,
+       "combine": 0.61798
+      },
+      "total_ms": 15.42261
+     }
+    ]
+   },
+   {
+    "arm": "B16-v1-waterfill-global",
+    "buckets": [
+     {
+      "bucket": "idle",
+      "calls": 240,
+      "tokens_per_call": 0.0,
+      "phases": {
+       "router": 0.04683,
+       "count": 0.02875,
+       "info": 1.6396,
+       "decide": 0.00193,
+       "pack": 0.00282,
+       "a2a_counts": 3.71091,
+       "host_sync": 0.03906,
+       "a2a_dispatch": 0.16261,
+       "recv_perm": 0.06625,
+       "compute": 0.27812,
+       "a2a_combine": 0.08532,
+       "combine": 0.04909
+      },
+      "total_ms": 6.11129
+     },
+     {
+      "bucket": "t1-16",
+      "calls": 38928,
+      "tokens_per_call": 11.61,
+      "phases": {
+       "router": 0.11878,
+       "count": 0.10392,
+       "info": 0.61539,
+       "decide": 2.50001,
+       "pack": 0.16692,
+       "a2a_counts": 1.17189,
+       "host_sync": 0.05685,
+       "a2a_dispatch": 0.22012,
+       "recv_perm": 0.09033,
+       "compute": 0.82066,
+       "a2a_combine": 0.37846,
+       "combine": 0.03487
+      },
+      "total_ms": 6.2782
+     },
+     {
+      "bucket": "t17-256",
+      "calls": 384,
+      "tokens_per_call": 93.75,
+      "phases": {
+       "router": 0.13354,
+       "count": 0.09806,
+       "info": 0.50104,
+       "decide": 84.86373,
+       "pack": 0.17238,
+       "a2a_counts": 5.71898,
+       "host_sync": 0.05688,
+       "a2a_dispatch": 0.39094,
+       "recv_perm": 0.04405,
+       "compute": 0.83516,
+       "a2a_combine": 0.49694,
+       "combine": 0.04198
+      },
+      "total_ms": 93.35368
+     },
+     {
+      "bucket": "t257-2k",
+      "calls": 384,
+      "tokens_per_call": 1173.88,
+      "phases": {
+       "router": 0.13255,
+       "count": 0.09749,
+       "info": 4.47174,
+       "decide": 1.16954,
+       "pack": 0.19879,
+       "a2a_counts": 1.87136,
+       "host_sync": 0.04734,
+       "a2a_dispatch": 4.08496,
+       "recv_perm": 0.14906,
+       "compute": 1.28758,
+       "a2a_combine": 3.8869,
+       "combine": 0.61945
+      },
+      "total_ms": 18.01676
+     }
+    ]
+   },
+   {
+    "arm": "B16-v1-waterfill-stale",
+    "buckets": [
+     {
+      "bucket": "idle",
+      "calls": 240,
+      "tokens_per_call": 0.0,
+      "phases": {
+       "router": 0.04704,
+       "count": 0.02882,
+       "info": 1.65175,
+       "decide": 0.00198,
+       "pack": 0.00289,
+       "a2a_counts": 4.22397,
+       "host_sync": 0.03894,
+       "a2a_dispatch": 0.15934,
+       "recv_perm": 0.07063,
+       "compute": 0.27239,
+       "a2a_combine": 0.08727,
+       "combine": 0.05013
+      },
+      "total_ms": 6.63515
+     },
+     {
+      "bucket": "t1-16",
+      "calls": 38928,
+      "tokens_per_call": 11.61,
+      "phases": {
+       "router": 0.11898,
+       "count": 0.10343,
+       "info": 0.59585,
+       "decide": 2.96717,
+       "pack": 0.15195,
+       "a2a_counts": 1.20197,
+       "host_sync": 0.05573,
+       "a2a_dispatch": 0.23221,
+       "recv_perm": 0.09243,
+       "compute": 0.80509,
+       "a2a_combine": 0.41521,
+       "combine": 0.03456
+      },
+      "total_ms": 6.77458
+     },
+     {
+      "bucket": "t17-256",
+      "calls": 384,
+      "tokens_per_call": 93.75,
+      "phases": {
+       "router": 0.13103,
+       "count": 0.09703,
+       "info": 0.43819,
+       "decide": 16.88819,
+       "pack": 0.15067,
+       "a2a_counts": 23.02685,
+       "host_sync": 0.05484,
+       "a2a_dispatch": 0.40198,
+       "recv_perm": 0.04399,
+       "compute": 0.84454,
+       "a2a_combine": 0.47047,
+       "combine": 0.03701
+      },
+      "total_ms": 42.58479
+     },
+     {
+      "bucket": "t257-2k",
+      "calls": 384,
+      "tokens_per_call": 1173.88,
+      "phases": {
+       "router": 0.13221,
+       "count": 0.09708,
+       "info": 4.49896,
+       "decide": 1.73448,
+       "pack": 0.21269,
+       "a2a_counts": 1.67471,
+       "host_sync": 0.04665,
+       "a2a_dispatch": 4.22815,
+       "recv_perm": 0.14971,
+       "compute": 1.26799,
+       "a2a_combine": 3.94485,
+       "combine": 0.61885
+      },
+      "total_ms": 18.60633
+     }
+    ]
+   },
+   {
+    "arm": "B16-v2-adaptive",
+    "buckets": [
+     {
+      "bucket": "idle",
+      "calls": 240,
+      "tokens_per_call": 0.0,
+      "phases": {
+       "router": 0.05147,
+       "count": 0.03073,
+       "gather": 0.00997,
+       "plan": 0.09696,
+       "assign": 0.01801,
+       "pack": 0.01793,
+       "a2a_counts": 1.82865,
+       "host_sync": 0.1037,
+       "a2a_dispatch": 0.22204,
+       "recv_perm": 0.08093,
+       "compute": 0.2667,
+       "a2a_combine": 0.08722,
+       "combine": 0.05288
+      },
+      "total_ms": 2.86719
+     },
+     {
+      "bucket": "t1-16",
+      "calls": 38928,
+      "tokens_per_call": 11.61,
+      "phases": {
+       "router": 0.12394,
+       "count": 0.10171,
+       "gather": 0.01138,
+       "plan": 0.10766,
+       "assign": 0.05533,
+       "pack": 0.03229,
+       "a2a_counts": 0.78113,
+       "host_sync": 0.14241,
+       "a2a_dispatch": 0.38043,
+       "recv_perm": 0.07253,
+       "compute": 0.74086,
+       "a2a_combine": 0.54078,
+       "combine": 0.03093
+      },
+      "total_ms": 3.12138
+     },
+     {
+      "bucket": "t17-256",
+      "calls": 384,
+      "tokens_per_call": 93.75,
+      "phases": {
+       "router": 0.15216,
+       "count": 0.0953,
+       "gather": 0.0114,
+       "plan": 0.10143,
+       "assign": 0.05996,
+       "pack": 0.03237,
+       "a2a_counts": 0.53034,
+       "host_sync": 0.10923,
+       "a2a_dispatch": 0.40076,
+       "recv_perm": 0.05328,
+       "compute": 0.77687,
+       "a2a_combine": 0.62212,
+       "combine": 0.03041
+      },
+      "total_ms": 2.97563
+     },
+     {
+      "bucket": "t257-2k",
+      "calls": 384,
+      "tokens_per_call": 1173.88,
+      "phases": {
+       "router": 0.14251,
+       "count": 0.0997,
+       "gather": 4.24423,
+       "plan": 21.11101,
+       "assign": 0.15795,
+       "pack": 0.0318,
+       "a2a_counts": 1.36001,
+       "host_sync": 0.10927,
+       "a2a_dispatch": 4.10135,
+       "recv_perm": 0.1508,
+       "compute": 1.28258,
+       "a2a_combine": 3.85784,
+       "combine": 0.57704
+      },
+      "total_ms": 37.22609
+     }
+    ]
+   },
+   {
+    "arm": "B16-v2-primary",
+    "buckets": [
+     {
+      "bucket": "idle",
+      "calls": 240,
+      "tokens_per_call": 0.0,
+      "phases": {
+       "router": 0.04748,
+       "count": 0.02826,
+       "gather": 0.00978,
+       "plan": 0.08953,
+       "assign": 0.018,
+       "pack": 0.01705,
+       "a2a_counts": 1.73239,
+       "host_sync": 0.04825,
+       "a2a_dispatch": 0.18387,
+       "recv_perm": 0.0748,
+       "compute": 0.27369,
+       "a2a_combine": 0.07994,
+       "combine": 0.04937
+      },
+      "total_ms": 2.65241
+     },
+     {
+      "bucket": "t1-16",
+      "calls": 38928,
+      "tokens_per_call": 11.61,
+      "phases": {
+       "router": 0.11732,
+       "count": 0.10144,
+       "gather": 0.0112,
+       "plan": 0.10269,
+       "assign": 0.15038,
+       "pack": 0.03287,
+       "a2a_counts": 0.75649,
+       "host_sync": 0.1121,
+       "a2a_dispatch": 0.48378,
+       "recv_perm": 0.10473,
+       "compute": 0.73814,
+       "a2a_combine": 0.56963,
+       "combine": 0.03219
+      },
+      "total_ms": 3.31296
+     },
+     {
+      "bucket": "t17-256",
+      "calls": 384,
+      "tokens_per_call": 93.75,
+      "phases": {
+       "router": 0.15381,
+       "count": 0.09616,
+       "gather": 0.01135,
+       "plan": 0.10525,
+       "assign": 13.08109,
+       "pack": 0.0337,
+       "a2a_counts": 13.60041,
+       "host_sync": 0.07352,
+       "a2a_dispatch": 0.40787,
+       "recv_perm": 0.05039,
+       "compute": 0.75216,
+       "a2a_combine": 0.57595,
+       "combine": 0.0305
+      },
+      "total_ms": 28.97216
+     },
+     {
+      "bucket": "t257-2k",
+      "calls": 384,
+      "tokens_per_call": 1173.88,
+      "phases": {
+       "router": 0.1336,
+       "count": 0.09588,
+       "gather": 0.01105,
+       "plan": 0.10478,
+       "assign": 0.19563,
+       "pack": 0.03238,
+       "a2a_counts": 4.58757,
+       "host_sync": 0.05309,
+       "a2a_dispatch": 4.22331,
+       "recv_perm": 0.15047,
+       "compute": 1.22452,
+       "a2a_combine": 3.99267,
+       "combine": 0.57491
+      },
+      "total_ms": 15.37986
+     }
+    ]
+   },
+   {
+    "arm": "B16-v2-primary-auto",
+    "buckets": [
+     {
+      "bucket": "idle",
+      "calls": 240,
+      "tokens_per_call": 0.0,
+      "phases": {
+       "router": 0.04796,
+       "count": 0.02859,
+       "gather": 0.00984,
+       "plan": 0.08987,
+       "assign": 0.01775,
+       "pack": 0.01696,
+       "a2a_counts": 1.72909,
+       "host_sync": 0.04828,
+       "a2a_dispatch": 0.16995,
+       "recv_perm": 0.07611,
+       "compute": 0.27896,
+       "a2a_combine": 0.08318,
+       "combine": 0.04984
+      },
+      "total_ms": 2.64638
+     },
+     {
+      "bucket": "t1-16",
+      "calls": 38928,
+      "tokens_per_call": 11.61,
+      "phases": {
+       "router": 0.11698,
+       "count": 0.10089,
+       "gather": 0.01112,
+       "plan": 0.10261,
+       "assign": 0.05537,
+       "pack": 0.03252,
+       "a2a_counts": 0.76492,
+       "host_sync": 0.07636,
+       "a2a_dispatch": 0.32221,
+       "recv_perm": 0.10008,
+       "compute": 0.74568,
+       "a2a_combine": 0.47554,
+       "combine": 0.03891
+      },
+      "total_ms": 2.94319
+     },
+     {
+      "bucket": "t17-256",
+      "calls": 384,
+      "tokens_per_call": 93.75,
+      "phases": {
+       "router": 0.15318,
+       "count": 0.09601,
+       "gather": 0.0115,
+       "plan": 0.1043,
+       "assign": 0.06052,
+       "pack": 0.03202,
+       "a2a_counts": 0.4915,
+       "host_sync": 0.07241,
+       "a2a_dispatch": 0.38511,
+       "recv_perm": 0.05202,
+       "compute": 0.77672,
+       "a2a_combine": 0.59098,
+       "combine": 0.03044
+      },
+      "total_ms": 2.85671
+     },
+     {
+      "bucket": "t257-2k",
+      "calls": 384,
+      "tokens_per_call": 1173.88,
+      "phases": {
+       "router": 0.13367,
+       "count": 0.0957,
+       "gather": 0.011,
+       "plan": 0.10453,
+       "assign": 0.18898,
+       "pack": 0.03238,
+       "a2a_counts": 4.58449,
+       "host_sync": 0.05308,
+       "a2a_dispatch": 4.22276,
+       "recv_perm": 0.15046,
+       "compute": 1.22998,
+       "a2a_combine": 3.99831,
+       "combine": 0.57484
+      },
+      "total_ms": 15.38018
+     }
+    ]
+   },
+   {
+    "arm": "B16-v2-remap-ema",
+    "buckets": [
+     {
+      "bucket": "idle",
+      "calls": 240,
+      "tokens_per_call": 0.0,
+      "phases": {
+       "router": 0.0488,
+       "count": 0.0292,
+       "gather": 0.00961,
+       "plan": 0.09569,
+       "assign": 0.01784,
+       "pack": 0.01694,
+       "a2a_counts": 1.78207,
+       "host_sync": 0.10624,
+       "a2a_dispatch": 0.21517,
+       "recv_perm": 0.07688,
+       "compute": 0.27312,
+       "a2a_combine": 0.08472,
+       "combine": 0.05246
+      },
+      "total_ms": 2.80874
+     },
+     {
+      "bucket": "t1-16",
+      "calls": 38928,
+      "tokens_per_call": 11.61,
+      "phases": {
+       "router": 0.11924,
+       "count": 0.10099,
+       "gather": 0.01124,
+       "plan": 0.10868,
+       "assign": 0.05567,
+       "pack": 0.03192,
+       "a2a_counts": 0.76775,
+       "host_sync": 0.13495,
+       "a2a_dispatch": 0.35745,
+       "recv_perm": 0.07816,
+       "compute": 0.73449,
+       "a2a_combine": 0.55899,
+       "combine": 0.03192
+      },
+      "total_ms": 3.09145
+     },
+     {
+      "bucket": "t17-256",
+      "calls": 384,
+      "tokens_per_call": 93.75,
+      "phases": {
+       "router": 0.15501,
+       "count": 0.0965,
+       "gather": 0.01135,
+       "plan": 0.10508,
+       "assign": 0.06093,
+       "pack": 0.03235,
+       "a2a_counts": 0.54918,
+       "host_sync": 0.11956,
+       "a2a_dispatch": 0.38129,
+       "recv_perm": 0.0728,
+       "compute": 0.79459,
+       "a2a_combine": 0.64154,
+       "combine": 0.03082
+      },
+      "total_ms": 3.051
+     },
+     {
+      "bucket": "t257-2k",
+      "calls": 384,
+      "tokens_per_call": 1173.88,
+      "phases": {
+       "router": 0.13644,
+       "count": 0.09678,
+       "gather": 0.01109,
+       "plan": 0.11087,
+       "assign": 0.18913,
+       "pack": 0.03237,
+       "a2a_counts": 4.44056,
+       "host_sync": 0.11608,
+       "a2a_dispatch": 4.25301,
+       "recv_perm": 0.15074,
+       "compute": 1.23503,
+       "a2a_combine": 3.94466,
+       "combine": 0.57629
+      },
+      "total_ms": 15.29305
+     }
+    ]
+   },
+   {
+    "arm": "B16-v2-remap_local",
+    "buckets": [
+     {
+      "bucket": "idle",
+      "calls": 240,
+      "tokens_per_call": 0.0,
+      "phases": {
+       "router": 0.04918,
+       "count": 0.02961,
+       "gather": 0.0098,
+       "plan": 0.09618,
+       "assign": 0.01786,
+       "pack": 0.0172,
+       "a2a_counts": 1.83921,
+       "host_sync": 0.10374,
+       "a2a_dispatch": 0.22023,
+       "recv_perm": 0.0774,
+       "compute": 0.27177,
+       "a2a_combine": 0.08703,
+       "combine": 0.05322
+      },
+      "total_ms": 2.87243
+     },
+     {
+      "bucket": "t1-16",
+      "calls": 38928,
+      "tokens_per_call": 11.61,
+      "phases": {
+       "router": 0.11928,
+       "count": 0.10025,
+       "gather": 0.01128,
+       "plan": 0.10738,
+       "assign": 0.05567,
+       "pack": 0.03193,
+       "a2a_counts": 0.82696,
+       "host_sync": 0.13041,
+       "a2a_dispatch": 0.33439,
+       "recv_perm": 0.07751,
+       "compute": 0.74874,
+       "a2a_combine": 0.5675,
+       "combine": 0.04098
+      },
+      "total_ms": 3.15228
+     },
+     {
+      "bucket": "t17-256",
+      "calls": 384,
+      "tokens_per_call": 93.75,
+      "phases": {
+       "router": 0.1523,
+       "count": 0.09517,
+       "gather": 0.01135,
+       "plan": 0.10214,
+       "assign": 0.06055,
+       "pack": 0.03225,
+       "a2a_counts": 0.57548,
+       "host_sync": 0.10851,
+       "a2a_dispatch": 0.40335,
+       "recv_perm": 0.05459,
+       "compute": 0.7796,
+       "a2a_combine": 0.64325,
+       "combine": 0.03075
+      },
+      "total_ms": 3.04929
+     },
+     {
+      "bucket": "t257-2k",
+      "calls": 384,
+      "tokens_per_call": 1173.88,
+      "phases": {
+       "router": 0.13472,
+       "count": 0.09524,
+       "gather": 0.01102,
+       "plan": 0.10814,
+       "assign": 0.18804,
+       "pack": 0.0322,
+       "a2a_counts": 4.4514,
+       "host_sync": 0.11187,
+       "a2a_dispatch": 4.26777,
+       "recv_perm": 0.15085,
+       "compute": 1.23127,
+       "a2a_combine": 3.94533,
+       "combine": 0.5764
+      },
+      "total_ms": 15.30425
+     }
+    ]
+   },
+   {
+    "arm": "B16-v2-split-ema",
+    "buckets": [
+     {
+      "bucket": "idle",
+      "calls": 240,
+      "tokens_per_call": 0.0,
+      "phases": {
+       "router": 0.04845,
+       "count": 0.02906,
+       "gather": 0.00978,
+       "plan": 0.09308,
+       "assign": 0.01769,
+       "pack": 0.01709,
+       "a2a_counts": 1.77016,
+       "host_sync": 0.1038,
+       "a2a_dispatch": 0.22284,
+       "recv_perm": 0.07962,
+       "compute": 0.27393,
+       "a2a_combine": 0.08353,
+       "combine": 0.0516
+      },
+      "total_ms": 2.80063
+     },
+     {
+      "bucket": "t1-16",
+      "calls": 38928,
+      "tokens_per_call": 11.61,
+      "phases": {
+       "router": 0.11878,
+       "count": 0.10028,
+       "gather": 0.01125,
+       "plan": 0.10517,
+       "assign": 0.05551,
+       "pack": 0.03215,
+       "a2a_counts": 0.8247,
+       "host_sync": 0.14158,
+       "a2a_dispatch": 0.40491,
+       "recv_perm": 0.07372,
+       "compute": 0.78015,
+       "a2a_combine": 0.49477,
+       "combine": 0.04515
+      },
+      "total_ms": 3.18812
+     },
+     {
+      "bucket": "t17-256",
+      "calls": 384,
+      "tokens_per_call": 93.75,
+      "phases": {
+       "router": 0.15274,
+       "count": 0.0954,
+       "gather": 0.01136,
+       "plan": 0.10223,
+       "assign": 0.06016,
+       "pack": 0.03256,
+       "a2a_counts": 0.55576,
+       "host_sync": 0.10888,
+       "a2a_dispatch": 0.39352,
+       "recv_perm": 0.05374,
+       "compute": 0.7818,
+       "a2a_combine": 0.63627,
+       "combine": 0.03052
+      },
+      "total_ms": 3.01494
+     },
+     {
+      "bucket": "t257-2k",
+      "calls": 384,
+      "tokens_per_call": 1173.88,
+      "phases": {
+       "router": 0.13454,
+       "count": 0.09513,
+       "gather": 0.01113,
+       "plan": 0.10521,
+       "assign": 0.18888,
+       "pack": 0.03232,
+       "a2a_counts": 4.49023,
+       "host_sync": 0.10615,
+       "a2a_dispatch": 4.23115,
+       "recv_perm": 0.15156,
+       "compute": 1.26186,
+       "a2a_combine": 3.94812,
+       "combine": 0.57607
+      },
+      "total_ms": 15.33235
+     }
+    ]
+   },
+   {
+    "arm": "B16-v2-waterfill-global",
+    "buckets": [
+     {
+      "bucket": "idle",
+      "calls": 240,
+      "tokens_per_call": 0.0,
+      "phases": {
+       "router": 0.04885,
+       "count": 0.02904,
+       "gather": 1.6394,
+       "plan": 0.01832,
+       "assign": 0.00046,
+       "pack": 0.00046,
+       "a2a_counts": 0.36879,
+       "host_sync": 0.05299,
+       "a2a_dispatch": 0.16329,
+       "recv_perm": 0.08709,
+       "compute": 0.2892,
+       "a2a_combine": 0.08502,
+       "combine": 0.05177
+      },
+      "total_ms": 2.83468
+     },
+     {
+      "bucket": "t1-16",
+      "calls": 38928,
+      "tokens_per_call": 11.61,
+      "phases": {
+       "router": 0.11855,
+       "count": 0.10167,
+       "gather": 0.68408,
+       "plan": 0.04662,
+       "assign": 0.02555,
+       "pack": 0.01312,
+       "a2a_counts": 0.3989,
+       "host_sync": 0.07241,
+       "a2a_dispatch": 0.24675,
+       "recv_perm": 0.10395,
+       "compute": 0.84134,
+       "a2a_combine": 0.45732,
+       "combine": 0.03379
+      },
+      "total_ms": 3.14405
+     },
+     {
+      "bucket": "t17-256",
+      "calls": 384,
+      "tokens_per_call": 93.75,
+      "phases": {
+       "router": 0.15398,
+       "count": 0.09619,
+       "gather": 0.54497,
+       "plan": 0.04541,
+       "assign": 0.03064,
+       "pack": 0.01377,
+       "a2a_counts": 0.30936,
+       "host_sync": 0.0712,
+       "a2a_dispatch": 0.38132,
+       "recv_perm": 0.06467,
+       "compute": 0.86253,
+       "a2a_combine": 0.54478,
+       "combine": 0.03073
+      },
+      "total_ms": 3.14955
+     },
+     {
+      "bucket": "t257-2k",
+      "calls": 384,
+      "tokens_per_call": 1173.88,
+      "phases": {
+       "router": 0.13411,
+       "count": 0.09558,
+       "gather": 4.42293,
+       "plan": 0.02863,
+       "assign": 0.1522,
+       "pack": 0.0312,
+       "a2a_counts": 0.22605,
+       "host_sync": 0.05266,
+       "a2a_dispatch": 4.08785,
+       "recv_perm": 0.14921,
+       "compute": 1.27721,
+       "a2a_combine": 3.86828,
+       "combine": 0.57687
+      },
+      "total_ms": 15.10278
+     }
+    ]
+   },
+   {
+    "arm": "B16-v2-waterfill-local",
+    "buckets": [
+     {
+      "bucket": "idle",
+      "calls": 240,
+      "tokens_per_call": 0.0,
+      "phases": {
+       "router": 0.0474,
+       "count": 0.02845,
+       "gather": 0.00974,
+       "plan": 0.09125,
+       "assign": 0.01771,
+       "pack": 0.01692,
+       "a2a_counts": 1.73321,
+       "host_sync": 0.04876,
+       "a2a_dispatch": 0.18769,
+       "recv_perm": 0.07018,
+       "compute": 0.28527,
+       "a2a_combine": 0.08279,
+       "combine": 0.04986
+      },
+      "total_ms": 2.66923
+     },
+     {
+      "bucket": "t1-16",
+      "calls": 38928,
+      "tokens_per_call": 11.61,
+      "phases": {
+       "router": 0.11814,
+       "count": 0.10168,
+       "gather": 0.01114,
+       "plan": 0.10399,
+       "assign": 0.05565,
+       "pack": 0.03275,
+       "a2a_counts": 0.78537,
+       "host_sync": 0.07772,
+       "a2a_dispatch": 0.2912,
+       "recv_perm": 0.10493,
+       "compute": 0.83558,
+       "a2a_combine": 0.53185,
+       "combine": 0.04969
+      },
+      "total_ms": 3.09969
+     },
+     {
+      "bucket": "t17-256",
+      "calls": 384,
+      "tokens_per_call": 93.75,
+      "phases": {
+       "router": 0.15287,
+       "count": 0.09582,
+       "gather": 0.01121,
+       "plan": 0.10567,
+       "assign": 0.06033,
+       "pack": 0.03154,
+       "a2a_counts": 0.48528,
+       "host_sync": 0.07203,
+       "a2a_dispatch": 0.38717,
+       "recv_perm": 0.05191,
+       "compute": 0.86249,
+       "a2a_combine": 0.53428,
+       "combine": 0.03119
+      },
+      "total_ms": 2.88179
+     },
+     {
+      "bucket": "t257-2k",
+      "calls": 384,
+      "tokens_per_call": 1173.88,
+      "phases": {
+       "router": 0.1343,
+       "count": 0.09605,
+       "gather": 0.01102,
+       "plan": 0.10655,
+       "assign": 0.18931,
+       "pack": 0.03218,
+       "a2a_counts": 4.41579,
+       "host_sync": 0.05327,
+       "a2a_dispatch": 4.23824,
+       "recv_perm": 0.14935,
+       "compute": 1.28073,
+       "a2a_combine": 3.91215,
+       "combine": 0.57698
+      },
+      "total_ms": 15.19592
+     }
+    ]
+   }
+  ]
+ },
+ "pending_studies": {
+  "dispatch": {
+   "status": "pending",
+   "reason": "The V2 dispatch study is still running (more seeds). Development screens are not results and are not shown.",
+   "title": "V2 dispatch study",
+   "path": "results/v2/dispatch/summary.json"
+  },
+  "external": {
+   "status": "pending",
+   "reason": "Other serving systems have not been run on this hardware yet.",
+   "title": "External baselines",
+   "path": "results/external/summary.json"
+  }
  },
  "data_issues": [
   "qwen-779f909bdab24e00: correctness against the stock model not verified (exceeds noise floor: ep_primary_vs_stock_hf).",
@@ -9348,7 +10878,7 @@
     }
    ],
    "title": "Next-token agreement on identical inputs (teacher-forced)",
-   "takeaway": "Every copy-choosing policy stayed within the bound set from the measured bf16 batching noise. The distributed Qwen path against the stock model did not (21 flips, bound 17.08), so that check is reported as not verified while it is investigated.",
+   "takeaway": "Every copy-choosing policy stayed within the bound set from the measured bf16 batching noise. The distributed Qwen path against the stock model did not (21 flips, bound 17.08), so that check is reported as not verified; a later diagnostic explains why without changing that result.",
    "alt": "Horizontal bars of non-tie top-1 flips per comparison with the bound 17.08 marked. Qwen: distributed primary versus stock model 21 (over the bound); replica policies 6 to 10. Mixtral: replica policies 4 to 7.",
    "source": "results/summary/<run>/equivalence.json verdict.checks",
    "units": "count of positions where the top-1 token differs and is not a near-tie",
