@@ -110,7 +110,8 @@ def main(argv=None):
     import pyarrow.parquet as pq
     from huggingface_hub import HfApi, hf_hub_download
     api = HfApi()
-    pool = [json.loads(line)["prompt"] for line in Path(a.prepared, "prompts.jsonl").read_text().splitlines() if line.strip()]
+    from ..io import read_jsonl  # newline-only split: prompts contain U+2028 and similar separators
+    pool = [r["prompt"] for r in read_jsonl(Path(a.prepared, "prompts.jsonl"))]
     man = dict(salt=SALT, sources={}, prepared_prompts_sha256=hashlib.sha256(Path(a.prepared, "prompts.jsonl").read_bytes()).hexdigest())
     cands = []
     for name, (repo, pat, lic, _) in SOURCES.items():

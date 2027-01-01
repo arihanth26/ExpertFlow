@@ -65,3 +65,9 @@ Every defect that affected a run, a result file or a published artifact, with it
   queue time. Fix: the V2 launchers now ask the OS for a free port in the batch step (`EF_MASTER_PORT`). The rerun
   (job 8158307) uses release `v2-dispatch-9eef361-p1`, a copy of the release the other B jobs used in which only
   `slurm/run.sbatch` changed; the Python code is byte-identical.
+- The first V2-C preparation job (8158695) wrote the freeze draft, then failed while building the fresh pool: the
+  pool builder read the prepared prompts with `str.splitlines()`, which also splits on U+2028 and similar separators
+  that occur inside some prompts, so a JSON record was cut. The engine's own loader (`expertflow/io.py`) splits on
+  newlines only and was unaffected, so no V1 or V2 workload was misread. Fix: the builder uses the same loader. The
+  freeze draft was kept as written (selection made before the failure); the rerun uses release
+  `v2-dispatch-655a027-p2`, which differs from `-p1` only in `expertflow/v2/fresh_data.py`.
