@@ -218,7 +218,7 @@ def row_layout(H: int, elem: int, k: int):
     return HW, HW + 2 * k
 
 
-def pack(x, valid, dst, slot, topw, C: int, R: int):
+def pack(x, valid, dst, slot, topw, C: int, R: int, base=None):
     """Fixed-size dispatch buffer [R, C, RW] int32 for this rank's T <= C tokens.
 
     Row (d, t) carries token t's hidden state for every destination d (the buffer is sent whole
@@ -234,19 +234,39 @@ def pack(x, valid, dst, slot, topw, C: int, R: int):
         if (H * x.element_size()) % 4:
             xs = F.pad(xs.view(torch.uint8), (0, 4 - (H * x.element_size()) % 4))
         buf[:, :T, :HW] = xs.view(torch.int32)
-        flat = buf.view(R * C, RW)
-        tok = torch.arange(T, device=x.device).repeat_interleave(k)
-        j = torch.arange(k, device=x.device).repeat(T)
-        row = dst.long() * C + tok
+        if base is None:
+            base = row_base(T, k, RW, HW, x.device)
+        lin = dst.long() * (C * RW) + base  # flat word index of column j in row (dst, t)
         s1 = slot.to(torch.int32) + 1
         w = topw.reshape(-1).float()
         if valid is not None:
             vr = valid.repeat_interleave(k)
             s1 = torch.where(vr, s1, torch.zeros_like(s1))
             w = torch.where(vr, w, torch.zeros_like(w))
-        flat[row, HW + j] = w.view(torch.int32)
-        flat[row, HW + k + j] = s1
+        flat = buf.view(-1)
+        flat.scatter_(0, lin, w.view(torch.int32))  # indices are unique: one cell per (token, choice)
+        flat.scatter_(0, lin + k, s1)
     return buf
+
+
+def row_base(T: int, k: int, RW: int, HW: int, device):
+    """Flat word offset of (token t, choice j) inside destination block 0: t * RW + HW + j."""
+    tok = torch.arange(T, device=device).repeat_interleave(k)
+    return tok * RW + HW + torch.arange(k, device=device).repeat(T)
+
+
+def _indices(m, N: int, k: int, x):
+    """(token index per assignment, pack row base) for N rows, cached per shape on the layer. Not cached while a
+    CUDA graph is being captured (graph-private memory must not outlive its graph in a cache)."""
+    HW, RW = row_layout(x.shape[1], x.element_size(), k)
+    key = (N, k, RW, x.device)
+    cache = m.__dict__.setdefault("_fc_idx", {})
+    if key in cache:
+        return cache[key]
+    v = (torch.arange(N, device=x.device).repeat_interleave(k), row_base(N, k, RW, HW, x.device))
+    if not (x.is_cuda and torch.cuda.is_current_stream_capturing()):
+        cache[key] = v
+    return v
 
 
 def _elem(dtype) -> int:
@@ -257,11 +277,11 @@ def unpack(rows, H: int, dtype, k: int):
     """rows [P, RW] int32 -> (x [P, H] model dtype, w [P, k] fp32, s1 [P, k] int32 slot + 1)."""
     HW = (H * _elem(dtype) + 3) // 4
     xr = rows[:, :HW]
-    if xr.is_contiguous():
+    try:  # strided views, no copies (GEMMs accept a row stride larger than the width)
         x = xr.view(dtype)[:, :H]
-    else:
+    except RuntimeError:
         x = xr.contiguous().view(dtype)[:, :H]
-    w = rows[:, HW:HW + k].contiguous().view(torch.float32)
+    w = rows[:, HW:HW + k].view(torch.float32)
     s1 = rows[:, HW + k:HW + 2 * k]
     return x, w, s1
 
@@ -338,11 +358,11 @@ def forward(m, hidden):
         else:
             m.count_acc += torch.bincount(ids, weights=valid.repeat_interleave(k).to(torch.float32), minlength=m.E).long()
     tm.mark("info")
-    tok = torch.arange(N, device=x.device).repeat_interleave(k)
+    tok, base = _indices(m, N, k, x)
     step = ctx.fc_step if ctx.fc_step is not None else ctx.step
     dst, slot, _ = m.disp.choose(ids, ctx.rank, step, None, token_index=tok)
     tm.mark("decide")
-    send = pack(x, valid, dst, slot, topw, C, R)
+    send = pack(x, valid, dst, slot, topw, C, R, base)
     tm.mark("pack")
     tm.mark("a2a_counts")  # no count exchange: zero-length, kept so phase tables stay comparable
     if R > 1:
