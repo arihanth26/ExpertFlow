@@ -111,7 +111,7 @@ python -m pytest -m "not gpu"      # unit, model-equivalence and distributed (gl
 All measurements come from one configuration: NVIDIA RTX PRO 6000 Blackwell Server Edition cards split into MIG
 2g.48gb slices (48 GB each), single node, 8 slices for Qwen3-30B-A3B-Instruct-2507 (128 experts, top 8, revision
 `0d7cf23991f4`) and 4 slices for Mixtral-8x7B-Instruct-v0.1 (8 experts, top 2, revision `602298b38fe3`), bf16. MIG
-slices have no peer-to-peer path, so cross-GPU traffic goes through host shared memory. Results describe this setup
+slices generally have no peer-to-peer path (CUDA reported peer access for 1 of 28 slice pairs in the recorded topology), so cross-GPU traffic mostly goes through host memory. Results describe this setup
 only.
 
 - **Development stage (complete).** GPU water-fill dispatch reduced MoE load imbalance by about 2 to 19 percent, but

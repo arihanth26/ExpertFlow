@@ -31,7 +31,7 @@ placement help, with the measurement and statistics tooling to answer that hones
 ## Hardware coverage
 
 - One GPU configuration: NVIDIA RTX PRO 6000 Blackwell cards split into MIG 2g.48gb slices, single node. Slices have
-  no peer-to-peer path, so all-to-all traffic goes through host memory. Faster interconnects (NVLink, PCIe
+  generally no peer-to-peer path (peer access reported for 1 of 28 slice pairs), so all-to-all traffic mostly goes through host memory. Faster interconnects (NVLink, PCIe
   peer-to-peer) change the balance between dispatch overhead and load imbalance, and may change the conclusions.
 - No multi-node measurements.
 - No measurements on full GPUs, AMD or other accelerators. See [hardware.md](hardware.md).
@@ -48,7 +48,7 @@ placement help, with the measurement and statistics tooling to answer that hones
   so the research results do not describe it. See [api.md](api.md).
 - **Attention:** data parallel only. Tensor parallelism and pipeline parallelism are not implemented; every rank must
   fit the full non-expert weights.
-- **Kernels:** expert compute uses PyTorch operations per slot. There are no fused dispatch or grouped-GEMM kernels yet.
+- **Kernels:** V2 adds Triton kernels for dispatch decisions (exactly equal to the reference) and an optional batched expert compute; the default V1 path runs expert compute as PyTorch operations per slot. There is no grouped-GEMM kernel yet.
 - **Topology:** placement and dispatch are aware of ranks, not of nodes or link bandwidths.
 - **Dispatch information:** global water-fill needs one small all-gather of expert counts per layer; the `greedy`
   reference policy adds a host round trip per layer and is not meant for serving.

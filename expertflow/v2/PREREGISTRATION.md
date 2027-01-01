@@ -77,3 +77,17 @@ TPOT p50 and TTFT p50 ratios at 80 percent of measured capacity (natural, 5 sets
 What would not be claimed: production readiness; speedups on other hardware, models or batch sizes
 than measured; any effect from V2-B development numbers (those are selection data, biased upward by
 selection).
+
+## Amendment A1 (2027-01-01 00:20 US Eastern, before the freeze ran and before any V2-C data existed)
+
+No rule, threshold, arm, scenario or statistic changes. Two factual corrections:
+
+1. Hardware. V2-A and all V2-B blocks ran on 8 RTX PRO 6000 Blackwell MIG 2g.48gb slices (the scheduler started them
+   there; the wave was pinned to one GPU type). "The same GPU type as V2-B" therefore means these slices, and V2-C is
+   submitted with that constraint. The parenthetical "8 x H100 or H200" was a planning assumption. Full-GPU runs are a
+   separate hardware-generalization study and are not part of this evaluation.
+2. Equivalence coverage. In `v2a-equiv`, the remap, remap_local, split and adaptive arms ran under prior costs with
+   little table use (adaptive's gate stayed closed; remap used tables in 47 of 96 calls), so their agreement of zero
+   does not exercise every table-driven path. The eligibility rule is applied as written. The candidate's own
+   equivalence block on the V2-C calibration split (`v2c-equiv`, measured costs) remains the deciding correctness
+   check, with the consequence stated above if it fails.
