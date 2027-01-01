@@ -211,7 +211,6 @@ def bench(ctx, Ts=(1, 4, 16, 64), iters=200, warm=20, depth=8, extra=16):
 
 
 def _time_arm(ctx, layers, xs, iters, warm, use_rows, T):
-    dev = ctx.device
     ctx.fc_rows = T if use_rows else None  # the serving loops agree on rows once per step
     gpu, wall = [], []
     try:
