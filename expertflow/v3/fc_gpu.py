@@ -147,7 +147,7 @@ def capture(ctx, layers, T, H, dtype):
     torch.cuda.synchronize()
     dist.barrier()
     g = torch.cuda.CUDAGraph()
-    with torch.cuda.graph(g):
+    with torch.cuda.graph(g, capture_error_mode="thread_local"):  # the NCCL watchdog thread keeps querying events
         y = xs
         for m in layers:
             y = m(y)
@@ -212,7 +212,7 @@ def bench(ctx, Ts=(1, 4, 16, 64), iters=200, warm=20, depth=8, extra=16):
 
 def _time_arm(ctx, layers, xs, iters, warm, use_rows, T):
     ctx.fc_rows = T if use_rows else None  # the serving loops agree on rows once per step
-    gpu, wall = [], []
+    gpu, wall, enq = [], [], []
     try:
         for it in range(warm + iters):
             x = xs[it % len(xs)]
@@ -223,12 +223,14 @@ def _time_arm(ctx, layers, xs, iters, warm, use_rows, T):
             a.record()
             for m in layers:
                 m(x)
+            te = time.perf_counter()  # host enqueue time (the default path blocks inside on its host sync)
             b.record()
             torch.cuda.synchronize()
             t1 = time.perf_counter()
             if it >= warm:
                 gpu.append(a.elapsed_time(b) / len(layers))
                 wall.append((t1 - t0) * 1e3 / len(layers))
+                enq.append((te - t0) * 1e3 / len(layers))
             for m in layers:
                 m.stats.clear()
         # phase breakdown with detail timers (separate pass: the timers add events and host timestamps)
@@ -246,7 +248,7 @@ def _time_arm(ctx, layers, xs, iters, warm, use_rows, T):
             gp.setdefault(kk, []).append(v)
         for kk, v in d.get("host", {}).items():
             hp.setdefault(kk, []).append(v)
-    return dict(gpu_ms=_pct(gpu), wall_ms=_pct(wall), syncs_per_call=syncs / max(len(sink), 1),
+    return dict(gpu_ms=_pct(gpu), wall_ms=_pct(wall), enqueue_ms=_pct(enq), syncs_per_call=syncs / max(len(sink), 1),
                 phases_gpu_ms={kk: float(np.mean(v)) for kk, v in gp.items()},
                 phases_host_ms={kk: float(np.mean(v)) for kk, v in hp.items()})
 
