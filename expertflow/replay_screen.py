@@ -65,7 +65,9 @@ def features(dst, src, top, p):
     return int(load.max()), int(max(send.max(), recv.max())), int(remote.sum())
 
 
-def screen(data):
+def screen(data, fast=False):
+    if fast:
+        from .fast_predict import Predictor, route_fast
     if data["schema"] != "expertflow-replay/1":
         raise ValueError("unknown replay format")
     arm = data["arms"]["baseline"]
@@ -80,6 +82,8 @@ def screen(data):
         tables = [build_lookup(p, rank) for rank in range(world)]
         padded = padded_tables(p)
         history = []
+        states = {n: Predictor(n, world) for n in ("ema25", "ema75", "mean4", "mean16")} if fast else {}
+        decide = route_fast if fast else redirect
         for i, tokens in enumerate(steps):
             if not tokens:
                 continue
@@ -122,12 +126,14 @@ def screen(data):
                 peak, port, remote = features(dst, src, top, p)
                 yield dict(**base, policy=kind, peak=peak, port=port, remote=remote, tv=None)
             for name in FORECAST:
-                pred = forecast(history, name, len(src), world)
+                pred = states[name].prediction if name in states else forecast(history, name, len(src), world)
                 tv = float(np.abs(pred - actual).sum() / 2)
                 for suffix, margin, bias in (("load", 0, 0), ("guard", 0.05, 0.10)):
-                    dst = redirect(top, src, p, pred, margin, bias)
+                    dst = decide(top, src, p, pred, margin, bias)
                     peak, port, remote = features(dst, src, top, p)
                     yield dict(**base, policy=f"{name}_{suffix}", peak=peak, port=port, remote=remote, tv=tv)
+            for state in states.values():
+                state.observe(actual)
             history.append((len(src), actual))
 
 
@@ -160,13 +166,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--replay", type=Path, default=Path("site/data/replay"))
     parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--fast", action="store_true", help="Use incremental predictors and optional CPU kernels")
     args = parser.parse_args()
     rows = []
     for name in ("single", "burst", "stream"):
         data = json.loads((args.replay / f"{name}.json").read_text(encoding="utf-8"))
         if data["scenario"] != name:
             raise ValueError("mismatched scenario")
-        rows.extend(screen(data))
+        rows.extend(screen(data, fast=args.fast))
     args.out.mkdir(parents=True, exist_ok=True)
     write_rows(args.out / "screen.csv", list(aggregate(rows)))
     write_rows(args.out / "steps.csv", rows)

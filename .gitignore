@@ -21,3 +21,7 @@ site/qa/qa-report.json
 
 # accidental local rsync targets (user@host directories)
 *@*/
+
+# V3 optional native CPU predictor build outputs and scratch
+expertflow/_predict_cpu*.so
+scratch/
