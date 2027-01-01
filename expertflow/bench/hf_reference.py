@@ -185,33 +185,31 @@ class HFReferenceEngine:
         e = getattr(gc, "eos_token_id", None)
         if e is not None:
             eos = set(e if isinstance(e, (list, tuple)) else [e])
-        n = 0
+        n, finished = 0, False
         try:
-            pending = q.get()
-            while pending is not _DONE:
-                nxt = q.get()
-                last = nxt is _DONE
-                delta, _ = tracker.add(pending)
+            # every token is yielded as soon as generate produces it (no look-ahead, which would delay each token
+            # by one decode step); the last one is marked finished when that is known at that point (budget
+            # reached or an end-of-sequence token), otherwise a closing non-token event carries the finish reason
+            while True:
+                tok = q.get()
+                if tok is _DONE:
+                    break
                 n += 1
-                if last:
+                delta, _ = tracker.add(tok)
+                known_last = n >= cfg.max_new_tokens or (not cfg.ignore_eos and tok in eos)
+                if known_last:
                     delta += tracker.flush()
-                if last and not err and cfg.ignore_eos and n < cfg.max_new_tokens and not cancel.is_set():
-                    err.append(RuntimeError(f"ignore_eos was not honored: {n} of {cfg.max_new_tokens} tokens"))
-                if last and not err:
-                    if cancel.is_set():
-                        finish = "cancelled"
-                    elif n >= cfg.max_new_tokens or cfg.ignore_eos:
-                        finish = "length"
-                    else:
-                        finish = "stop" if pending in eos or not eos else "length"
-                    yield TokenEvent(rid, pending, delta, n - 1, True, finish)
-                else:
-                    yield TokenEvent(rid, pending, delta, n - 1)
-                pending = nxt
-            if err:
-                raise err[0]
-            if n == 0:
-                yield TokenEvent(rid, -1, "", 0, True, "cancelled" if cancel.is_set() else "stop")
+                    finished = True
+                    yield TokenEvent(rid, tok, delta, n - 1, True, "length" if n >= cfg.max_new_tokens else "stop")
+                    break
+                yield TokenEvent(rid, tok, delta, n - 1)
+            if not finished:
+                th.join()
+                if err:
+                    raise err[0]
+                if cfg.ignore_eos and not cancel.is_set():
+                    raise RuntimeError(f"ignore_eos was not honored: {n} of {cfg.max_new_tokens} tokens")
+                yield TokenEvent(rid, -1, tracker.flush(), n, True, "cancelled" if cancel.is_set() else "stop")
         finally:
             cancel.set()
             th.join()
