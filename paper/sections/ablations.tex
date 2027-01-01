@@ -22,7 +22,7 @@ compute loop vs.\ auto & padded batched GEMM vs.\ per-slot loop & screening\devn
 budget 0, 8, 16, 32, 64 & replica budget vs.\ KV capacity & one seed per budget\devnote \\
 lookup, whole-expert vs.\ local & count-free choices on GPU & CPU replay only \\
 V3 fixed-capacity vs.\ V2 & removing the per-layer host sync & not implemented \\
-Triton vs.\ torch backend & backend choice by token count & microbenchmark\devnote only \\
+Triton vs.\ torch backend & backend choice by token count & micro\-bench\-mark\devnote{} only \\
 \bottomrule
 \end{tabular}\end{adjustbox}
 \caption{Planned ablations and their status.}

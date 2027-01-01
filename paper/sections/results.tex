@@ -236,7 +236,9 @@ Source: \artifact{results/v2/dev/blocks/v2a-profile-decode.json}.}
 \label{tab:profile}
 \end{table}
 
-Four observations follow.
+\input{sections/fig_profile}
+
+Four observations follow (see also Figure~\ref{fig:profile}).
 \emph{(i)} Expert compute and the two token all-to-alls are about half of a primary decode layer;
 the count all-to-all, which moves 1,152 bytes per rank, takes 0.71 ms although the same collective
 took 0.035 ms in isolation on this hardware (\artifact{results/v2/dev/a0/topo_nccl.json}), and a
