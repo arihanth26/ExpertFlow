@@ -10,6 +10,7 @@ import numpy as np
 
 from .dispatch import TorchDispatcher
 from .placement import Placement
+from .whole_expert import WholeDevice, tuple_table
 from .replica_lookup import DeviceLookup, build_lookup, choose_np
 
 
@@ -39,6 +40,9 @@ def main():
             ti = torch.arange(size, device="cuda").repeat_interleave(k)
             policies = {key: TorchDispatcher(p, "cuda", key) for key in ("primary", "hash", "local")}
             policies["lookup"] = DeviceLookup(p, rank, "cuda")
+            policies["whole_uniform"] = WholeDevice(p, "cuda")
+            values = policies["whole_uniform"].choose(ids, rank)
+            np.testing.assert_array_equal(torch.stack(values, -1).cpu().numpy(), tuple_table(p)[sample])
             for step in range(8):
                 dst, slot, idx = policies["lookup"].choose(ids, rank, step, token_index=ti)
                 expected = choose_np(build_lookup(p, rank), sample, np.arange(size * k) // k, step)

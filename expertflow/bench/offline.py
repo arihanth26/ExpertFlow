@@ -73,6 +73,8 @@ def run(engine, items: list[Item], mode: str = "stream", concurrency: int = 1, t
                     break
         except Exception as e:  # noqa: BLE001
             rec["error"] = f"{type(e).__name__}: {e}"[:300]
+        if rec["finish"] is None and rec["error"] is None:
+            rec["error"] = "incomplete stream: no finish reason"
         rec["end_s"] = time.perf_counter() - t0
         if rec["finish"] in ("cancelled", "error") and rec["error"] is None:
             rec["error"] = f"finish_reason={rec['finish']}"
@@ -125,10 +127,15 @@ def _run_batch(engine, items, prompts, n_prompt, temperature, top_p, seed):
         except Exception as e:  # noqa: BLE001
             resps, err = [None] * len(chunk), f"{type(e).__name__}: {e}"[:300]
         end = time.perf_counter() - t0
+        if len(resps) != len(chunk):
+            raise ValueError("batch response count differs from submitted request count")
         for i, r in zip(chunk, resps):
+            failure = err
+            if not r or not r.finish_reason or r.finish_reason in ("cancelled", "error"):
+                failure = err or "incomplete or failed batch response"
             records.append(dict(idx=items[i].idx, scheduled_s=0.0, sent_s=sent, token_times_s=[],
                                 n_out=r.usage.completion_tokens if r else 0,
                                 n_prompt=r.usage.prompt_tokens if r else n_prompt[i],
                                 ttft_engine_s=r.ttft_s if r else None,
-                                finish=r.finish_reason if r else None, error=err, end_s=end))
+                                finish=r.finish_reason if r else None, error=failure, end_s=end))
     return records, (time.perf_counter() - t0)

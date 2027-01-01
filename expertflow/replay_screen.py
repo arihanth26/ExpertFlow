@@ -65,7 +65,7 @@ def features(dst, src, top, p):
     return int(load.max()), int(max(send.max(), recv.max())), int(remote.sum())
 
 
-def screen(data, fast=False):
+def screen(data, fast=False, observer=None):
     if fast:
         from .fast_predict import Predictor, route_fast
     if data["schema"] != "expertflow-replay/1":
@@ -106,6 +106,8 @@ def screen(data, fast=False):
                 if policy == "hash" and not np.array_equal(dst, [r[4] for r in tokens]):
                     raise ValueError("hash reconstruction disagrees with recording")
                 peak, port, remote = features(dst, src, top, p)
+                if observer is not None:
+                    observer(base, policy, dst, src, top, p)
                 yield dict(**base, policy=policy, peak=peak, port=port, remote=remote, tv=None)
             dst = np.empty_like(top)
             for rank in np.unique(src):
@@ -115,6 +117,8 @@ def screen(data, fast=False):
                 idx = choose_np(tables[rank], ids, ti, i)
                 dst[mask] = table[ids, idx]
             peak, port, remote = features(dst, src, top, p)
+            if observer is not None:
+                observer(base, "lookup", dst, src, top, p)
             yield dict(**base, policy="lookup", peak=peak, port=port, remote=remote, tv=None)
             counts = np.zeros((world, experts), dtype=np.int64)
             np.add.at(counts, (src[:, None], top), 1)
@@ -124,6 +128,8 @@ def screen(data, fast=False):
                     ref = plan_ref(kind, top[mask].ravel(), rank, world, p.S, k, *padded, C=counts)
                     dst[mask] = ref["dst"].reshape(-1, k)
                 peak, port, remote = features(dst, src, top, p)
+                if observer is not None:
+                    observer(base, kind, dst, src, top, p)
                 yield dict(**base, policy=kind, peak=peak, port=port, remote=remote, tv=None)
             for name in FORECAST:
                 pred = states[name].prediction if name in states else forecast(history, name, len(src), world)
@@ -131,6 +137,8 @@ def screen(data, fast=False):
                 for suffix, margin, bias in (("load", 0, 0), ("guard", 0.05, 0.10)):
                     dst = decide(top, src, p, pred, margin, bias)
                     peak, port, remote = features(dst, src, top, p)
+                    if observer is not None:
+                        observer(base, f"{name}_{suffix}", dst, src, top, p)
                     yield dict(**base, policy=f"{name}_{suffix}", peak=peak, port=port, remote=remote, tv=tv)
             for state in states.values():
                 state.observe(actual)

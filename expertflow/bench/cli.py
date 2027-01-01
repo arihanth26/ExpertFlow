@@ -67,6 +67,8 @@ def build_parser() -> argparse.ArgumentParser:
     e.add_argument("--dispatch", default="primary",
                    help=f"comma-separated policies to compare: {','.join(POLICIES)}")
     e.add_argument("--placement", default="uniform", choices=["uniform", "prefix", "eplb", "peak"])
+    e.add_argument("--expert-load", help="calibration-only .npy counts for fitted placement")
+    e.add_argument("--preflight", action="store_true", help="check inputs and workload without loading the model")
     e.add_argument("--extra-slots", type=int, default=0)
     e.add_argument("--dtype", default="auto", choices=["auto", "bfloat16", "float16", "float32"])
     e.add_argument("--device", default="auto", choices=["auto", "cuda", "cpu"])
@@ -127,11 +129,11 @@ def _make_engine(a, policy: str):
         cfg = EngineConfig(model=FAKE_MODEL, device="cpu", max_batch_size=a.max_batch_size,
                            max_seq_len=a.max_seq_len, moe=MoEConfig(dispatch=policy))
         return FakeEngine(cfg, token_delay_s=a.fake_token_delay)
-    from ..server.serve import engine_factory  # noqa: PLC0415
+    from ..api import Engine  # noqa: PLC0415
     cfg = EngineConfig(model=a.model, revision=a.revision, dtype=a.dtype, device=a.device,
                        max_batch_size=a.max_batch_size, max_seq_len=a.max_seq_len,
                        moe=MoEConfig(dispatch=policy, placement=a.placement, extra_slots=a.extra_slots))
-    return engine_factory(cfg)()
+    return Engine.from_config(cfg, expert_load=a.expert_load)
 
 
 def _print(runs: list) -> None:
@@ -175,7 +177,37 @@ def _comparison(runs: list) -> dict:
                     "evidence (see lab/gate.py for paired statistics)", "policies": out}
 
 
-def run_offline(a, argv) -> dict:
+def _preflight(a, policies, items):
+    if not policies or len(set(policies)) != len(policies):
+        raise SystemExit("error: supply a nonempty list of distinct policies")
+    if a.extra_slots < 0 or a.warmup < 0 or min(a.max_batch_size, a.max_seq_len) < 1:
+        raise SystemExit("error: invalid slot, warmup or batch/sequence limits")
+    if a.exec_mode == "batch" and a.rate is not None:
+        raise SystemExit("error: batch mode ignores arrival times. Use --exec-mode stream with --rate")
+    if a.exec_mode == "batch" and len({it.max_tokens for it in items}) > 1:
+        raise SystemExit("error: mixed output budgets require --exec-mode stream")
+    if a.fake and (a.placement != "uniform" or a.extra_slots):
+        raise SystemExit("error: fake mode cannot evaluate placements")
+    if a.placement == "uniform" and a.expert_load:
+        raise SystemExit("error: uniform placement does not consume --expert-load")
+    if a.placement != "uniform":
+        if not a.expert_load:
+            raise SystemExit("error: fitted placement needs --expert-load from calibration only")
+        import numpy as np
+        try:
+            x = np.load(a.expert_load, mmap_mode="r", allow_pickle=False)
+            if (not isinstance(x, np.ndarray) or x.ndim not in ((2, 3) if a.placement == "peak" else (2,))
+                    or not x.size or x.dtype.kind not in "iuf" or not np.isfinite(x).all() or (x < 0).any()):
+                raise ValueError("need a finite, nonnegative counts array of the appropriate shape")
+        except (OSError, ValueError, EOFError) as exc:
+            raise SystemExit(f"error: invalid --expert-load: {exc}") from exc
+    if not a.fake and not a.extra_slots and any(p not in ("auto", "primary") for p in policies):
+        print("warning: no extra slots. Replica dispatch has no alternate copies", file=sys.stderr)
+    if len(items) < 100:
+        print("warning: fewer than 100 requests cannot support request p99", file=sys.stderr)
+
+
+def run_offline(a, argv) -> Optional[dict]:
     if not a.fake and not a.model:
         raise SystemExit("error: offline mode needs --model or --fake")
     policies = [p.strip() for p in a.dispatch.split(",") if p.strip()]
@@ -183,6 +215,11 @@ def run_offline(a, argv) -> dict:
     if bad:
         raise SystemExit(f"error: unknown dispatch policies {bad}; choose from {POLICIES}")
     items = _items(a)
+    _preflight(a, policies, items)
+    if a.preflight:
+        print(f"Input checks passed. Requests={len(items)} workload={W.workload_hash(items)} "
+              "Model, world size, placement compatibility and hardware still require runtime checks.")
+        return None
     runs = []
     eng, eng_policy = None, None
     try:
@@ -196,6 +233,9 @@ def run_offline(a, argv) -> dict:
                     if eng is not None:
                         eng.close()
                     eng, eng_policy = _make_engine(a, pol), pol
+                    if not getattr(eng, "is_main_process", True):
+                        # Engine.close in finally waits for rank zero and joins the worker.
+                        return None
                 if a.warmup:
                     OFF.run(eng, _warm_items(a), a.exec_mode, 1, a.temperature, a.top_p or 1.0, a.seed,
                             rid_prefix=f"warm-{pol}-{rep}")
@@ -268,6 +308,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if a.rate is not None and math.isinf(a.rate) is False and a.rate > 1e6:
         raise SystemExit("error: --rate too large; use inf for all-at-once")
     result = run_offline(a, argv) if a.mode == "offline" else run_http(a, argv)
+    if result is None:
+        return 0
     _print(result["runs"])
     if a.out:
         jp, cp = export(result, a.out)
