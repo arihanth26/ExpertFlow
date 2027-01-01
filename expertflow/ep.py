@@ -180,6 +180,7 @@ class EPMoE(nn.Module):
         self._prev_C = None
         self._fd = None
         self._fc_version = p.version
+        self.__dict__.pop("_fc_w2cat", None)  # fixedcap fold weight copy: stale after a migration commit
         if self.v2 is not None and self.ctx.v2state is not None:
             self.ctx.v2state.invalidate()
 

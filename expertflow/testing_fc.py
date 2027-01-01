@@ -123,6 +123,10 @@ def worker(rank, world, port, result_q):
                         assert int(tot[0]) == int(tot[1]), tot
                         for s in st:
                             assert s["recv"] == sum(s["slot_counts"]) and s["recv_remote"] <= s["recv"]
+                    for comp in ("fold",):  # other compute variants, same tolerances
+                        got = layer(ctx, p, W, k, "lookup", compute=comp)(x)
+                        torch.testing.assert_close(got.double(), want, rtol=1e-4, atol=1e-4)
+                        _close(got, base, 1e-5)
                     for key, o in outs.items():  # replica choice does not change the result
                         _close(o, outs[("primary", 0)], 1e-5)
                     checks.append(f"{pname}/k{k}/T{Ts}")
@@ -209,8 +213,9 @@ def worker(rank, world, port, result_q):
                     exp[int(np.flatnonzero(p.slots[rank] == e)[0])] += 1
             assert st["slot_counts"] == exp.tolist(), (pol, st["slot_counts"], exp)
         checks.append("decisions")
-        # placement change: stage + commit rebuilds the chooser tables; outputs unchanged
-        m = layer(ctx, p, W, k, "lookup")
+        # placement change: stage + commit rebuilds the chooser tables (and the fold weight copy); outputs unchanged
+        m = layer(ctx, p, W, k, "lookup", compute="fold")
+        torch.testing.assert_close(m(x).double(), want, rtol=1e-4, atol=1e-4)
         new = pl.align_slots(p, pl.greedy_replicate(np.roll(load, 3), world, world if world > 1 else 0).with_version(5))
         staged, info = m.stage(new)
         assert staged is not None and info["ok"]
@@ -247,9 +252,9 @@ def worker(rank, world, port, result_q):
         Wb = tuple(w.to(torch.bfloat16).double() for w in W)
         xb16 = x.to(torch.bfloat16)
         eb = layer(ctx, p, Wb, k, "primary", "ep", dtype=torch.bfloat16)(xb16)
-        for pol in ("primary", "lookup", "whole_uniform"):
+        for pol, comp in (("primary", "dense"), ("lookup", "dense"), ("whole_uniform", "dense"), ("lookup", "fold")):
             for cd in ("float32", "model"):
-                fb = layer(ctx, p, Wb, k, pol, dtype=torch.bfloat16, combine_dtype=cd)(xb16)
+                fb = layer(ctx, p, Wb, k, pol, dtype=torch.bfloat16, combine_dtype=cd, compute=comp)(xb16)
                 scale = float(eb.float().abs().max()) if eb.numel() else 1.0
                 _close(fb, eb, 4 * scale * 2 ** -7)
         checks.append("bf16")

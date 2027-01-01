@@ -108,7 +108,7 @@ def equivalence(ctx):
             split = torch.cat([ep(xx[:h]), ep(xx[h:])])  # noise floor: same tokens, other batch composition
             row[f"{dt_name}_noise_floor"] = _gmax(_maxdiff(base, split), dev)
             for pol in COUNT_FREE:
-                for comp in ("dense", "grouped"):
+                for comp in ("dense", "fold", "grouped"):
                     if comp == "grouped" and dt != torch.bfloat16:
                         continue
                     m = _layer(ctx, p, W13, W2, Wg, k, pol, "fixedcap", dt, compute=comp)
@@ -187,7 +187,8 @@ ARMS = [("ep-primary", "primary", "ep", {}), ("v2-primary-auto", "v2", "ep", {})
         ("fc-primary", "primary", "fixedcap", {}), ("fc-lookup", "lookup", "fixedcap", {}),
         ("fc-whole_uniform", "whole_uniform", "fixedcap", {}),
         ("fc-primary-grouped", "primary", "fixedcap", dict(compute="grouped")),
-        ("fc-lookup-grouped", "lookup", "fixedcap", dict(compute="grouped"))]
+        ("fc-lookup-grouped", "lookup", "fixedcap", dict(compute="grouped")),
+        ("fc-primary-fold", "primary", "fixedcap", dict(compute="fold")), ("fc-lookup-fold", "lookup", "fixedcap", dict(compute="fold"))]
 
 
 def _pct(v):
@@ -218,9 +219,10 @@ def bench(ctx, Ts=(1, 4, 16, 64), iters=200, warm=20, depth=8, extra=16, small=F
             del m
             _sync(dev, free=True)
         # fixedcap primary and lookup replayed from one CUDA graph of `depth` layer calls
-        for name, pol in ((("fc-primary-graph", "primary"), ("fc-lookup-graph", "lookup")) if dev.type == "cuda" else ()):
+        graphs = (("fc-primary-graph", "primary", "dense"), ("fc-lookup-graph", "lookup", "dense"), ("fc-lookup-fold-graph", "lookup", "fold"))
+        for name, pol, comp in (graphs if dev.type == "cuda" else ()):
             try:
-                m = _layer(ctx, p, W13, W2, Wg, k, pol, "fixedcap", dt, stats=False)
+                m = _layer(ctx, p, W13, W2, Wg, k, pol, "fixedcap", dt, stats=False, compute=comp)
                 g, xg, _, _ = capture(ctx, [m] * depth, T, H, dt)
                 rowT[name] = _time_graph(ctx, g, xg, xs, iters, warm, depth)
             except Exception as e:

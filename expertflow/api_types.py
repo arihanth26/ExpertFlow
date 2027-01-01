@@ -75,7 +75,7 @@ class MoEConfig:
     # "lookup", "whole_uniform"); steps with more than fixedcap_max_tokens rows per rank use the default path.
     execution: Literal["ep", "fixedcap"] = "ep"
     fixedcap_max_tokens: int = 64
-    fixedcap_compute: Literal["dense", "grouped"] = "dense"
+    fixedcap_compute: Literal["dense", "fold", "grouped"] = "dense"
 
 
 @dataclass(frozen=True)

@@ -61,7 +61,7 @@ from .whole_expert import WholeDevice
 EXECS = ("ep", "fixedcap")
 COUNT_FREE = ("primary", "hash", "round_robin", "local", "lookup", "whole_uniform")
 EXTRA_POLICIES = ("lookup", "whole_uniform")  # count-free choosers not implemented by TorchDispatcher
-COMPUTES = ("dense", "grouped")
+COMPUTES = ("dense", "fold", "grouped")
 ROUNDING = ("exact", "pow2")
 
 
@@ -77,7 +77,10 @@ class FixedCapConfig:
                    projection and an fp32 gate-weighted reduction (static shapes, computes every slot
                    for every row: cheap while decode is weight-bandwidth bound). "grouped": rows sorted
                    by slot and ``torch._grouped_mm`` with device offsets (compute proportional to real
-                   assignments; CUDA bf16 only, falls back to dense when unavailable).
+                   assignments; CUDA bf16 only, falls back to dense when unavailable). "fold": like dense,
+                   but the gate-weighted activations of all slots go through one GEMM against the
+                   concatenated down projections (cached copy, +1/3 slot memory), so the sum over slots
+                   happens inside the GEMM and no [slots, rows, hidden] intermediate exists.
     combine_dtype  dtype of returned partial sums: "float32" (default) or "model".
     stats          record per-call load statistics (device side, copied to host without a sync).
     phases         phase count of the ``lookup`` table.
@@ -159,15 +162,25 @@ class _HostStats:
 
 
 class LazyStat:
-    """A stats value that materializes on first use (``int()``, or ``ef_value()`` in ``read_stats``)."""
-    __slots__ = ("h", "i", "j")
+    """A stats value that materializes on first use (``int()``, or ``ef_value()`` in ``read_stats``).
 
-    def __init__(self, h: _HostStats, i: int, j: int | None = None):
-        self.h, self.i, self.j = h, i, j
+    The host vector is [tokens, sent_remote, rows received from this rank, bincount of slot + 1]; received
+    totals are derived on the host so the device computes as little as possible."""
+    __slots__ = ("h", "name")
+
+    def __init__(self, h: _HostStats, name: str):
+        self.h, self.name = h, name
 
     def ef_value(self):
-        b = self.h.get()
-        return b[self.i:self.j].tolist() if self.j is not None else int(b[self.i])
+        b = self.h.get().tolist()
+        sc = b[4:]
+        if self.name == "slot_counts":
+            return sc
+        if self.name == "recv":
+            return sum(sc)
+        if self.name == "recv_remote":
+            return sum(sc) - b[2]
+        return b[{"tokens": 0, "sent_remote": 1}[self.name]]
 
     def __int__(self):
         return int(self.ef_value())
@@ -301,6 +314,33 @@ def expert_dense(m, x, w, s1):
     return (yw * Wt.t()[..., None]).sum(0)
 
 
+def w2_concat(m):
+    """Down-projection weights of all local slots side by side, [H, S * I] (a copy, +1/3 of the slot memory),
+    cached until the next placement install (``set_placement``, which every migration commit calls after copying
+    weights) or until the weight tensor is replaced."""
+    key = (m.w2.data_ptr(), m._fc_version)
+    c = m.__dict__.get("_fc_w2cat")
+    if c is None or c[0] != key:
+        S, H, I = m.w2.shape
+        c = (key, m.w2.permute(1, 0, 2).reshape(H, S * I).contiguous())
+        m.__dict__["_fc_w2cat"] = c
+    return c[1]
+
+
+def expert_fold(m, x, w, s1):
+    """Two dense GEMMs: up projection over all slots, then the gate-weighted activations of all slots against the
+    concatenated down projections, so the sum over a row's slots happens inside the GEMM (fp32 accumulation)
+    and no [S, P, H] intermediate exists. Numerics differ from the default path by bf16 rounding: the
+    weighted activation and the per-destination sum are each rounded once to the model dtype."""
+    P, H = x.shape
+    S, I = m.S, m.I
+    Wt = torch.zeros(P, S + 1, dtype=torch.float32, device=x.device).scatter_(1, s1.long(), w)[:, 1:]
+    gu = F.linear(x, m.w13.reshape(S * 2 * I, H)).view(P, S, 2 * I)
+    act = F.silu(gu[..., :I]) * gu[..., I:]
+    a = torch.where((Wt != 0)[..., None], act.float() * Wt[..., None], torch.zeros((), dtype=torch.float32, device=x.device))
+    return F.linear(a.to(x.dtype).reshape(P, S * I), w2_concat(m)).float()
+
+
 def expert_grouped(m, x, w, s1):
     """Compact variant: (row, choice) pairs sorted by slot, grouped GEMMs with device-side offsets."""
     P, H = x.shape
@@ -383,6 +423,8 @@ def forward(m, hidden):
         except (RuntimeError, TypeError, NotImplementedError):
             m._fc_grouped_ok = False
             part = expert_dense(m, xr, wr, s1)
+    elif cfg.compute == "fold":
+        part, how = expert_fold(m, xr, wr, s1), "fold"
     else:
         part = expert_dense(m, xr, wr, s1)
     cd = torch.float32 if cfg.combine_dtype == "float32" else x.dtype
@@ -398,15 +440,15 @@ def forward(m, hidden):
     tm.mark("combine")
     st = dict(layer=m.layer, step=ctx.step, timer=tm, exec="fixedcap", cap=C, fc_compute=how)
     if cfg.stats:
-        sc = torch.bincount(s1.reshape(-1).long(), minlength=S + 1)[1:]
-        recv_n = sc.sum()
+        # device vector [tokens, sent_remote, own-rank rows received, slot counts (index 0 = unused)]; totals on host
+        sc = torch.bincount(s1.reshape(-1).long(), minlength=S + 1)
         own = (s1[ctx.rank * C:(ctx.rank + 1) * C] > 0).sum()
-        sentv = slot >= 0 if valid is None else valid.repeat_interleave(k)
-        sent_remote = (sentv & (dst != ctx.rank)).sum()
-        ntok = torch.full((), N, dtype=torch.long, device=x.device) if valid is None else valid.sum()
-        h = _HostStats(torch.cat([torch.stack([ntok.long(), recv_n, sent_remote, recv_n - own]), sc]))
-        st.update(tokens=LazyStat(h, 0), recv=LazyStat(h, 1), sent_remote=LazyStat(h, 2), recv_remote=LazyStat(h, 3),
-                  slot_counts=LazyStat(h, 4, 4 + S))
+        remote = dst != ctx.rank
+        sent_remote = (remote if valid is None else remote & valid.repeat_interleave(k)).sum()
+        ntok = valid.sum() if valid is not None else torch.full((), N, dtype=torch.long, device=x.device)
+        h = _HostStats(torch.cat([torch.stack([ntok, sent_remote, own]), sc]))
+        st.update(tokens=LazyStat(h, "tokens"), recv=LazyStat(h, "recv"), sent_remote=LazyStat(h, "sent_remote"),
+                  recv_remote=LazyStat(h, "recv_remote"), slot_counts=LazyStat(h, "slot_counts"))
     else:
         st.update(tokens=N, recv=0, sent_remote=0, recv_remote=0, slot_counts=[0] * S)
     if ctx.record_routes:  # same content as the existing path: real tokens only (this indexing syncs)
