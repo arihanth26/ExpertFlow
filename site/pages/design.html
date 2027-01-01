@@ -12,15 +12,16 @@
   <section class="section" style="padding-top:34px">
     <div class="wrap">
       <h1 style="font-size:clamp(1.8rem,3.4vw,2.5rem)">System Design</h1>
-      <p class="lead">Follow R1 through the system, then see how the slower placement decision works and how results reach this page. Click any box for its input, action, output, tradeoff and code.</p>
+      <p class="lead">The engine from request to token: the serving front end, the expert-parallel MoE layer with its pluggable dispatch decision, placement and copies, profiling and calibration, and the benchmark and gate that judge every result. Click or tab to any box for its input, action, output, tradeoff and source file.</p>
 
       <div class="scope-tabs" role="tablist" aria-label="Architecture view" id="arch-tabs">
-        <button role="tab" class="tab" id="v-req" data-view="request" aria-controls="arch-view" aria-selected="true">Request path</button>
+        <button role="tab" class="tab" id="v-engine" data-view="engine" aria-controls="arch-view" aria-selected="true">Engine architecture</button>
+        <button role="tab" class="tab" id="v-req" data-view="request" aria-controls="arch-view" aria-selected="false" tabindex="-1">Research engine: one request</button>
         <button role="tab" class="tab" id="v-place" data-view="placement" aria-controls="arch-view" aria-selected="false" tabindex="-1">Placement decisions</button>
         <button role="tab" class="tab" id="v-eval" data-view="evaluation" aria-controls="arch-view" aria-selected="false" tabindex="-1">Evaluation and website</button>
       </div>
       <div class="arch">
-        <div class="arch-canvas" role="tabpanel" id="arch-view" aria-labelledby="v-req">
+        <div class="arch-canvas" role="tabpanel" id="arch-view" aria-labelledby="v-engine">
           <div id="arch-svg"><p class="small muted">The diagram needs JavaScript. Every component is also listed below.</p></div>
           <div class="legend" aria-label="Diagram legend">
             <span><svg viewBox="0 0 34 12" aria-hidden="true"><path d="M1 6H33" stroke="#257de0" stroke-width="1.6"/></svg>token data (small, every layer)</span>
@@ -30,7 +31,7 @@
             <span><svg viewBox="0 0 34 12" aria-hidden="true"><rect x="1" y="1" width="32" height="10" rx="3" fill="none" stroke="#c9c9c4" stroke-dasharray="5 5"/></svg>where it runs / repeats</span>
           </div>
           <div class="btn-row" style="margin-top:10px">
-            <button type="button" class="btn btn-ghost" id="arch-follow">Follow R1 step by step</button>
+            <button type="button" class="btn btn-ghost" id="arch-follow">Walk through step by step</button>
             <span class="small muted" id="arch-follow-status" aria-live="polite"></span>
           </div>
         </div>

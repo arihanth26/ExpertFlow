@@ -44,12 +44,14 @@ async function main() {
       await page.goto(url, { waitUntil: 'networkidle' });
       if (p === 'inside.html') await page.waitForSelector('#rp-gpus .gpu-arm', { timeout: 10000 });
       if (p === 'design.html') await page.waitForSelector('#arch-svg svg');
+      if (p === 'index.html') await page.waitForSelector('#ep-a .ep-bars', { timeout: 10000 });
       await page.waitForTimeout(p === 'index.html' ? 2600 : 400);
       const shot = path.join(SHOTS, `${label}-${p.replace('.html', '')}.png`);
       await page.screenshot({ path: shot, fullPage: true });
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      const wide = overflow > 1 ? await page.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => { const W = window.innerWidth + 1; if (e.getBoundingClientRect().right <= W) return false; for (let p = e.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o !== 'visible') return false; } return e.parentElement.getBoundingClientRect().right <= W; }).slice(0, 4).map((e) => `${e.tagName.toLowerCase()}#${e.id}.${String(e.className).split(' ')[0]}:${Math.round(e.getBoundingClientRect().right)}`).join(' ')) : '';
       check(`${label} ${p}: no console or network errors`, errs.length === 0, errs.slice(0, 3).join(' | '));
-      check(`${label} ${p}: no horizontal page overflow`, overflow <= 1, `overflow ${overflow}px`);
+      check(`${label} ${p}: no horizontal page overflow`, overflow <= 1, `overflow ${overflow}px ${wide}`);
       await page.close();
     }
     await ctx.close();
@@ -68,8 +70,16 @@ async function main() {
     check(`${p}: no em or en dash in visible text`, !/[\u2013\u2014]/.test(txt));
     const nav = await page.$$eval('#site-nav a', (as) => as.map((a) => a.textContent.trim()));
     check(`${p}: nav order`, JSON.stringify(nav) === JSON.stringify(['Home', 'Inside ExpertFlow', 'System Design', 'Results', 'Reproduce']), nav.join(','));
-    const bad = /\b(Lab|Playground|Observatory)\b/.test(nav.join(' '));
-    check(`${p}: no forbidden section names`, !bad);
+    const bad = /\b(Lab|Playground|Observatory)\b/.test(nav.join(' ') + ' ' + txt);
+    check(`${p}: no forbidden section names in navigation or text`, !bad);
+    if (p === 'index.html') {
+      await page.waitForSelector('#ep-a .ep-bars');
+      const txt2 = await page.evaluate(() => document.body.innerText);
+      check('index.html: no em or en dash after the player renders', !/[\u2013\u2014]/.test(txt2));
+      check('index.html: no forbidden words after the player renders', !/\b(Lab|Playground|Observatory)\b/.test(txt2));
+      const illus = await page.evaluate(() => [...document.querySelectorAll('figure.illus')].every((f) => f.textContent.includes('Illustration (not a measurement)')));
+      check('index.html: every illustration is labeled on the element', illus);
+    }
   }
 
   // 3. deep links, refresh and 404 handling under the subpath
@@ -117,6 +127,13 @@ async function main() {
   const fbVisible = await page.evaluate(() => [...document.querySelectorAll(".math.math-ok .math-fallback")].filter(e => e.getClientRects().length > 0).length);
   check("rendered math hides its text fallback", fbVisible === 0, `${fbVisible} visible`);
   check('all math rendered by KaTeX', math.ok === math.all && math.all > 5, `${math.ok}/${math.all}`);
+  const engineNodes = await page.$$eval('#arch-svg .node', (gs) => gs.map((g) => g.dataset.id));
+  const need = ['http', 'api', 'sched', 'fwd', 'router', 'decide', 'pack', 'a2a1', 'compute', 'a2a2', 'combine', 'place', 'ctrl', 'prof', 'bench', 'gate'];
+  check('architecture: engine view is the default and shows every required component', need.every((n) => engineNodes.includes(n)), engineNodes.join(','));
+  await page.click('.node[data-id="decide"]');
+  check('architecture: dispatch decision names its real module', (await page.textContent('#ad-body')).includes('expertflow/dispatch.py'));
+  const box = await page.$eval('#arch-svg svg', (s) => { const b = s.getBBox(); const v = s.viewBox.baseVal; return { x: b.x, y: b.y, r: b.x + b.width, btm: b.y + b.height, w: v.width, h: v.height }; });
+  check('architecture: engine diagram stays inside its view box', box.x >= -2 && box.y >= -2 && box.r <= box.w + 2 && box.btm <= box.h + 2, JSON.stringify(box));
   await page.click('#v-place');
   await page.click('.node[data-id="check"]');
   check('architecture: placement view and component details', (await page.textContent('#ad-title')).includes('payback'));
@@ -151,6 +168,15 @@ async function main() {
   await page.selectOption('[data-filter="model"]', 'mixtral');
   const rows = await page.$$eval('#all-measures tbody tr', (trs) => trs.filter((t) => !t.hidden).map((t) => t.dataset.model));
   check('model filter shows only Mixtral rows', rows.length > 0 && rows.every((m) => m === 'mixtral'), `${rows.length} rows`);
+  const hwRows = await page.locator('#hardware tbody tr').count();
+  check('results: hardware table lists every recorded setup', hwRows === siteData.hardware.length && hwRows >= 2, `${hwRows}`);
+  const v1Text = await page.locator('#v1').innerText();
+  check('results: V1 section says rejected and descriptive', /rejected by its own correctness gate/.test(v1Text) && /descriptive/.test(v1Text));
+  const v2ok = siteData.v2_profile.status === 'ok' ? (await page.locator('#v2 svg.v2-profile').count()) === 1 : (await page.locator('#v2 .pending-panel').count()) >= 1;
+  check('results: V2 layer breakdown matches its data status', v2ok, siteData.v2_profile.status);
+  const pend = await page.locator('#v2').innerText();
+  const wantPend = Object.values(siteData.pending_studies).filter((s) => s.status === 'pending').map((s) => `Pending: ${s.title}.`);
+  check('results: pending studies rendered from data status', wantPend.every((w) => pend.includes(w)), wantPend.join(' | '));
 
   // 8. replay: play, restart resets everything, scrubbing backward reconstructs state
   await page.goto(BASE + 'inside.html#s=burst', { waitUntil: 'networkidle' });
@@ -209,16 +235,73 @@ async function main() {
   check('guided tour advances to step 2', (await page.textContent('#rp-tour-text h3')).startsWith('2.'));
   check('show all 128 experts available', (await page.locator('.all128 span').count()) === 128);
 
-  // 9. reduced motion: home hero does not animate
+  // 9. home engine player: controls work and the bars show exactly the precomputed counts
+  await page.goto(BASE + 'index.html', { waitUntil: 'networkidle' });
+  await page.waitForSelector('#ep-a .ep-bars');
+  const epT = () => page.$eval('#ep-time', (e) => parseFloat(e.value));
+  const stepNo = async () => parseInt((await page.textContent('#ep-status')).match(/engine step (\d+)/)[1], 10);
+  const t0 = await epT();
+  await page.click('#ep-play');
+  await page.waitForTimeout(1200);
+  check('player: play changes the button to pause', (await page.getAttribute('#ep-play', 'aria-label')) === 'Pause');
+  await page.click('#ep-play');
+  const t1p = await epT();
+  check('player: play advances the recorded clock', t1p > t0, `${t0} -> ${t1p}`);
+  const sBefore = await stepNo();
+  await page.click('#ep-fwd');
+  const sFwd = await stepNo();
+  await page.click('#ep-back');
+  check('player: step forward and back move by one engine step', sFwd === sBefore + 1 && (await stepNo()) === sBefore, `${sBefore} ${sFwd}`);
+  await page.selectOption('#ep-speed', '1');
+  check('player: speed selector reflected in the status', (await page.textContent('#ep-status')).includes('Real time'));
+  await page.selectOption('#ep-pa', 'primary');
+  await page.selectOption('#ep-pb', 'round_robin');
+  await page.selectOption('#ep-layer', '32');
+  const heads = await page.$$eval('.ep-arm h4', (hs) => hs.map((h) => h.textContent));
+  check('player: policy selectors change both columns', heads[0].includes('Primary') && heads[1].includes('Round robin'), heads.join(' | '));
+  const shown = await page.evaluate(() => [...document.querySelectorAll('#ep-a .ep-bar .n')].map((n) => parseInt(n.textContent, 10)));
+  const epStep = (await stepNo()) - 1;
+  const polBurst = JSON.parse(fs.readFileSync(path.join(here, '..', 'dist', 'data', 'replay', 'policies-burst.json'), 'utf8'));
+  const f = polBurst.flows['32'].primary[epStep];
+  const m = f === 0 ? Array.from({ length: 8 }, () => Array(8).fill(0)) : f.map((r) => (r === 0 ? Array(8).fill(0) : r));
+  const want = m[0].map((_, d) => m.reduce((a, r) => a + r[d], 0));
+  check('player: bars equal the precomputed assignment counts for that layer and step', shown.length === 0 ? want.every((x) => x === 0) : JSON.stringify(shown) === JSON.stringify(want), `${shown} vs ${want}`);
+  check('player: recomputed columns are labeled as counts, not timings', (await page.locator('#ep-a .badge-derived').count()) === 1 && (await page.textContent('#ep-note')).includes('not measured speedups'));
+  await page.click('#ep-scen button[data-v="stream"]');
+  await page.waitForFunction(() => document.querySelectorAll('#ep-reqs .ep-req').length === 16);
+  check('player: stream scenario loads 16 requests', true);
+  const setEpT = async (t) => page.$eval('#ep-time', (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, t);
+  await setEpT(3.0);
+  await page.waitForTimeout(100);
+  const qtxt = await page.textContent('#ep-queue');
+  check('player: queue shows waiting requests in the stream recording', /Queue: [1-9]\d* waiting/.test(qtxt), qtxt);
+  await page.click('.ep-req[data-rid="R2"]');
+  check('player: selecting a request follows it in the stream panel', (await page.textContent('#ep-stream')).includes('R2'));
+  const epInfo = page.locator('#ep .info-btn').first();
+  await epInfo.focus();
+  check('player: info buttons are keyboard focusable and open', await page.isVisible('#' + (await epInfo.getAttribute('aria-describedby'))));
+  await page.keyboard.press('Escape');
+  await page.focus('#ep');
+  const kb0 = await stepNo();
+  await page.keyboard.press('ArrowRight');
+  check('player: Right arrow steps forward when the player has focus', (await stepNo()) === kb0 + 1);
+
+  // 10. reduced motion: no animated flows even while playing
   const rm = await browser.newContext({ viewport: SIZES.desktop, reducedMotion: 'reduce' });
   const rp = await rm.newPage();
   await rp.goto(BASE + 'index.html', { waitUntil: 'networkidle' });
-  await rp.waitForTimeout(300);
-  check('reduced motion: hero animation starts paused', (await rp.getAttribute('#hero-pause', 'aria-pressed')) === 'true');
+  await rp.waitForSelector('#ep-a .ep-bars');
+  check('reduced motion: player does not start on its own', (await rp.getAttribute('#ep-play', 'aria-label')) === 'Play');
+  await rp.click('#ep-play');
+  await rp.waitForTimeout(500);
+  const animated = await rp.evaluate(() => [...document.querySelectorAll('.ep-flow path')].filter((p) => getComputedStyle(p).animationName !== 'none').length);
+  check('reduced motion: player draws no animated flows', animated === 0, `${animated} animated`);
+  check('reduced motion: play still works on request', (await rp.getAttribute('#ep-play', 'aria-label')) === 'Pause');
+  await rp.click('#ep-play');
   await rp.screenshot({ path: path.join(SHOTS, 'reduced-motion-home.png') });
   await rm.close();
 
-  // 10. mobile: menu toggle and persistent request strip
+  // 11. mobile: menu toggle and persistent request strip
   const mob = await browser.newContext({ viewport: SIZES.mobile, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   const mp = await mob.newPage();
   await mp.goto(BASE + 'inside.html#s=burst', { waitUntil: 'networkidle' });
@@ -235,7 +318,7 @@ async function main() {
   await browser.close();
   server.close();
 
-  // 11. missing data and slow loading
+  // 12. missing data and slow loading
   const slow = await start(PORT + 1, { delay: 350 });
   const b2 = await launch();
   const sp = await b2.newPage();
@@ -248,7 +331,7 @@ async function main() {
   await mp2.goto(`http://localhost:${PORT + 2}/ExpertFlow/inside.html`, { waitUntil: 'networkidle' });
   check('missing data: replay shows a clear message', (await mp2.textContent('#replay')).includes('could not be loaded'));
   await mp2.goto(`http://localhost:${PORT + 2}/ExpertFlow/index.html`, { waitUntil: 'networkidle' });
-  check('missing data: home hero shows a clear message', (await mp2.textContent('#hero-note')).includes('could not be loaded'));
+  check('missing data: home player shows a clear message', (await mp2.textContent('#ep-status')).includes('could not be loaded'));
   miss.close();
   await b2.close();
 

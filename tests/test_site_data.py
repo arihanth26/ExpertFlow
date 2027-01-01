@@ -203,3 +203,183 @@ def test_replay_counts_match_measured_work():
                             counts[g] += 1
                     assert counts == arm["work"][L][si], (s["id"], L, si)
             assert all(re.fullmatch(r"R\d+", q["rid"]) for q in arm["requests"])
+
+
+# ----------------------------------------------------------------------------------------------
+# data products added for the home player, the Results hardware, V1 and V2 sections
+
+def _policy_files(built):
+    site, tmp = built
+    pr = site["policy_replay"]
+    assert pr["status"] == "ok", pr.get("reason")
+    out = []
+    for s in pr["scenarios"]:
+        pol = json.loads((tmp / "site" / "data" / "replay" / s["file"]).read_text())
+        rec = json.loads((tmp / "site" / "data" / "replay" / f"{s['id']}.json").read_text())
+        out.append((s, pol, rec))
+    return out
+
+
+def test_policy_replay_hash_equals_recorded_work(built):
+    for s, pol, rec in _policy_files(built):
+        arm = rec["arms"]["baseline"]
+        assert pol["checks"]["hash_equal"] == pol["checks"]["hash_assignments"] > 0
+        for L in pol["layers"]:
+            for i, f in enumerate(pol["flows"][L]["hash"]):
+                st = sd.flow_stats(sd.expand_rows(f, rec["world"]))
+                assert st["load"] == arm["work"][L][i], (s["id"], L, i)
+                # assignments leaving each source GPU = its recorded tokens in this step times top-k
+                m = sd.expand_rows(f, rec["world"])
+                if f != 0:
+                    assert [sum(r) for r in m] == [t * rec["model"]["top_k"] for t in arm["steps"][i][3]], (s["id"], L, i)
+
+
+def test_policy_replay_totals_equal_flows(built):
+    for s, pol, rec in _policy_files(built):
+        for p in sd.REPLAY_POLICIES:
+            peak = remote = total = n = 0
+            for L in pol["layers"]:
+                for f in pol["flows"][L][p]:
+                    if f == 0:
+                        continue
+                    st = sd.flow_stats(sd.expand_rows(f, rec["world"]))
+                    peak += st["peak"]
+                    remote += st["remote"]
+                    total += st["total"]
+                    n += 1
+            t = pol["totals"][p]
+            assert (t["peak_sum"], t["remote"], t["assignments"], t["layer_steps"]) == (peak, remote, total, n)
+            assert s["totals"][p] == t
+        # every policy places the same assignments; only where they run differs
+        assert len({pol["totals"][p]["assignments"] for p in sd.REPLAY_POLICIES}) == 1
+
+
+def test_policy_replay_agrees_with_replay_screen(built):
+    """Independent path: expertflow.replay_screen reconstructs the same destinations from the same recording."""
+    from expertflow import replay_screen
+    for s, pol, rec in _policy_files(built):
+        rows = [r for r in replay_screen.screen(rec) if r["policy"] in sd.REPLAY_POLICIES]
+        assert rows
+        for r in rows:
+            st = sd.flow_stats(sd.expand_rows(pol["flows"][str(r["layer"])][r["policy"]][r["step"]], rec["world"]))
+            assert (st["peak"], st["remote"], st["total"]) == (r["peak"], r["remote"], r["assignments"]), (s["id"], r)
+            assert max(max(st["send"]), max(st["recv"])) == r["port"]
+
+
+def test_policy_replay_request_timing_equals_recording(built):
+    for s, pol, rec in _policy_files(built):
+        by = {q["rid"]: q for q in rec["arms"]["baseline"]["requests"]}
+        for t in pol["requests"]:
+            q = by[t["rid"]]
+            assert t["ttft_s"] == pytest.approx(q["token_times"][0] - q["arrival"], abs=1e-5)
+            assert t["queue_s"] == pytest.approx(q["admitted"] - q["arrival"], abs=1e-5)
+            gaps = [b - a for a, b in zip(q["token_times"], q["token_times"][1:])]
+            assert t["itl_mean_ms"] == pytest.approx(1000 * sum(gaps) / len(gaps), abs=1e-3)
+            assert t["n_tokens"] == len(q["token_times"]) and t["gpu"] == q["gpu"]
+
+
+def test_sealed_v1_equals_pairs_csv(built):
+    site, _ = built
+    q = next(r for r in site["runs"].values() if r["model_key"] == "qwen")
+    sv = q["sealed_v1"]
+    assert sv["status"] == "ok" and sv["descriptive_only"] and sv["decision"] == "reject_invalid"
+    with open(SUMMARY / _run("qwen") / "pairs.csv", newline="") as f:
+        pairs = list(csv.DictReader(f))
+    assert sv["n_pairs"] == len(pairs)
+    allr = [float(r["candidate_time"]) / float(r["baseline_time"]) for r in pairs]
+    assert sv["ratio_mean"] == pytest.approx(sum(allr) / len(allr), abs=1e-4)
+    assert sv["candidate_slower"] == sum(1 for x in allr if x > 1)
+    for c in sv["classes"]:
+        rs = [float(r["candidate_time"]) / float(r["baseline_time"]) for r in pairs if r["workload"] == c["workload"]]
+        assert c["n"] == len(rs)
+        assert c["ratio_mean"] == pytest.approx(sum(rs) / len(rs), abs=1e-4)
+        assert c["ratio_min"] == pytest.approx(min(rs), abs=1e-4) and c["ratio_max"] == pytest.approx(max(rs), abs=1e-4)
+    quality = json.loads((SUMMARY / _run("qwen") / "quality.json").read_text())
+    for row in sv["quality"]:
+        if row["key"] != "wikitext2_ppl_rel":
+            assert row["diff_pp"] == pytest.approx(quality["paired"][row["key"]]["diff_pp"], abs=1e-3)
+        assert row["verdict"] == quality["verdict"][row["key"]]
+    frozen = json.loads((SUMMARY / _run("qwen") / "frozen.json").read_text())
+    assert sv["baseline"] == frozen["arms"]["baseline"] and sv["candidate"] == frozen["arms"]["candidate"]
+
+
+def test_hardware_rows_equal_result_files(built):
+    site, _ = built
+    idx = _runs()
+    rows = {r["run"]: r for r in site["hardware"]}
+    for run_id, meta in idx.items():
+        assert rows[run_id]["gpu"] == meta["gpu"]
+        worlds = [json.loads(p.read_text())["world"] for p in (ROOT / "plans").glob(run_id.split("-")[0] + "-*.json")]
+        assert rows[run_id]["count"] == max(worlds)
+        assert rows[run_id]["mig"] == ("MIG" in meta["gpu"])
+    blk = ROOT / "results" / "v2" / "dev" / "blocks" / "v2a-profile-decode.json"
+    if blk.exists():
+        b = json.loads(blk.read_text())
+        assert rows["v2-dev"]["gpu"] == b["gpu"] and rows["v2-dev"]["count"] == b["world"]
+
+
+def test_v2_topology_equals_hardware_check(built):
+    site, _ = built
+    t = site["v2_topology"]
+    st_p = ROOT / "results" / "v2" / "dev" / "a0" / "topo_static.json"
+    if not st_p.exists():
+        assert t["status"] == "pending"
+        return
+    st = json.loads(st_p.read_text())
+    pa = st["peer_access"]
+    assert t["peer_pairs"] == sum(1 for i in range(len(pa)) for j in range(i + 1, len(pa)) if pa[i][j])
+    assert t["devices"] == len(st["devices"])
+    nc = json.loads((ROOT / "results" / "v2" / "dev" / "a0" / "topo_nccl.json").read_text())
+    for o, src in zip(t["ops"], nc["ops"]):
+        assert o["ms"] == pytest.approx(src["ms"], abs=1e-4) and o["bytes_per_rank"] == src["bytes_per_rank"]
+
+
+def test_v2_profile_equals_block(built):
+    site, _ = built
+    d = site["v2_profile"]
+    blk = ROOT / "results" / "v2" / "dev" / "blocks" / "v2a-profile-decode.json"
+    if not blk.exists():
+        assert d["status"] == "pending"
+        return
+    b = json.loads(blk.read_text())
+    assert d["status"] == "ok" and d["gpu"] == b["gpu"] and d["world"] == b["world"]
+    for arm in d["arms"]:
+        per_rank = b["result"]["arms"][arm["arm"]]["per_rank"]
+        for row in arm["buckets"]:
+            n = sum(p["agg"][row["bucket"]]["n"] for p in per_rank if row["bucket"] in p["agg"])
+            assert row["calls"] == n
+            for ph, v in row["phases"].items():
+                want = sum(p["agg"][row["bucket"]]["n"] * p["agg"][row["bucket"]]["gpu"][ph]["mean"]
+                           for p in per_rank if row["bucket"] in p["agg"]) / n
+                assert v == pytest.approx(want, abs=1e-4), (arm["arm"], row["bucket"], ph)
+
+
+def test_pending_panels_render_from_status(built):
+    from expertflow import site_pages as sp
+    site, _ = built
+    html = sp.gen_pending_studies(site)
+    for key, title in (("dispatch", "V2 dispatch study"), ("external", "External baselines")):
+        st = site["pending_studies"][key]
+        if st["status"] == "pending":
+            assert f"Pending: {title}." in html
+
+
+def test_built_pages_follow_text_rules(built):
+    _, tmp = built
+    dist = tmp / "site" / "dist"
+    for name in ("index.html", "inside.html", "design.html", "results.html", "reproduce.html"):
+        txt = (dist / name).read_text()
+        assert "\u2014" not in txt and "\u2013" not in txt, name
+        visible = re.sub(r"<[^>]+>", " ", txt)
+        assert not re.search(r"\b(Lab|Playground|Observatory)\b", visible), name
+        assert not sd.HOST_RE.search(txt), name
+        assert "could not be built from the current data" not in txt, name
+    home = (dist / "index.html").read_text()
+    assert home.count('class="illus"') == home.count("Illustration (not a measurement)") >= 2
+    assert 'id="ep"' in home and "What the evidence shows so far" in home
+    for term in ("TTFT", "TPOT", "ITL", "P99", "Goodput", "SLO attainment", "Load imbalance", "all_to_all",
+                 "Expert replica", "Top-k", "Tokens per second"):
+        assert f'aria-label="What does {term} mean?"' in home, term
+    res = (dist / "results.html").read_text()
+    for anchor in ('id="hardware"', 'id="v1"', 'id="v2"'):
+        assert anchor in res

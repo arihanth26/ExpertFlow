@@ -5,6 +5,71 @@ const GH = 'https://github.com/arihanth26/ExpertFlow/blob/main/';
 const W = 1000;
 
 const VIEWS = {
+  engine: {
+    h: 602,
+    zones: [
+      { x: 10, y: 10, w: 980, h: 160, label: 'Request path on rank 0 (other ranks follow its step commands)' },
+      { x: 10, y: 185, w: 980, h: 160, label: 'EPMoE layer (expertflow/ep.py): every MoE layer, on all GPUs at once' },
+      { x: 10, y: 360, w: 980, h: 100, label: 'Placement, copies and cost model' },
+      { x: 10, y: 475, w: 980, h: 117, label: 'Measurement and evaluation' },
+    ],
+    nodes: [
+      { id: 'http', x: 20, y: 30, w: 150, label: 'HTTP server', sub: '/v1/chat/completions', code: 'expertflow/server/app.py',
+        input: 'OpenAI-style completion and chat requests, plus /health, /ready and /metrics.', action: 'create_app wraps an Engine in FastAPI; binds 127.0.0.1 by default and requires an API key for other interfaces.', output: 'Prompts handed to the engine; streamed or complete responses.', tradeoff: 'Tested through a test client on CPU; not benchmarked on GPUs yet.' },
+      { id: 'api', x: 20, y: 100, w: 150, label: 'Python API', sub: 'Engine.generate, stream', code: 'expertflow/api.py',
+        input: 'Prompts or chat messages with a GenerationConfig.', action: 'Engine.from_pretrained resolves the model, dtype and dispatch policy (auto means primary; replica policies are opt-in and warn).', output: 'Response objects or TokenEvent streams with usage and timing.', tradeoff: 'One process per GPU; rank 0 serves requests, the other ranks run worker_main.' },
+      { id: 'sched', x: 210, y: 65, label: 'Scheduler', sub: 'continuous batching', code: 'expertflow/runtime/scheduler.py',
+        input: 'Submitted requests (Frontend queue).', action: 'Between any two steps, admits waiting requests to the least loaded rank with room (FIFO) and broadcasts one command per step over a CPU group.', output: 'A step command for every rank.', tradeoff: 'Finished sequences leave at once, freeing their slot. The recorded research runs used the simpler static batching of expertflow/engine.py.' },
+      { id: 'batch', x: 410, y: 65, label: 'Batch and KV cache', sub: 'per rank', code: 'expertflow/runtime/batch.py',
+        input: 'The step command and this rank\'s sequences.', action: 'LocalBatch admits prompts, keeps each sequence\'s KV cache (runtime/kvcache.py) and builds the step\'s input.', output: 'Token ids and positions for the forward pass.', tradeoff: 'Attention is data parallel, so every rank keeps only its own requests\' cache.' },
+      { id: 'fwd', x: 610, y: 65, label: 'Model forward', sub: 'attention per layer', code: 'expertflow/model.py',
+        input: 'Hidden states of the batch.', action: 'Embeddings, attention and norms from the Hugging Face model; each MoE block is replaced by EPMoE.', output: 'Hidden states entering each MoE layer.', tradeoff: 'Every rank holds all non-expert weights; no tensor or pipeline parallelism.' },
+      { id: 'sample', x: 810, y: 65, w: 170, label: 'Sample and stream', sub: 'next token, TokenEvent', code: 'expertflow/runtime/sampling.py',
+        input: 'Final logits after the last layer.', action: 'Greedy or temperature, top-k and top-p sampling; the frontend gathers token events from every rank.', output: 'One new token per running request, streamed back.', tradeoff: 'Then the next step starts.' },
+      { id: 'router', x: 20, y: 215, w: 112, label: 'Router', sub: 'top-k experts', code: 'expertflow/ep.py',
+        input: 'One hidden state per token.', action: 'fp32 softmax over all experts, keeps the top k (Qwen3: 8 of 128) with their weights.', output: 'Logical expert ids and weights.', tradeoff: 'Never changed by any policy: this is the correctness invariant.' },
+      { id: 'info', x: 142, y: 215, w: 112, label: 'Load info', sub: 'optional', code: 'expertflow/ep.py',
+        input: 'Per-expert counts on each rank.', action: 'All-gather of counts, only for policies that look at global load (water-fill global).', output: 'Step-wide expert counts.', tradeoff: 'One more small collective per layer.' },
+      { id: 'decide', x: 264, y: 215, w: 112, label: 'Choose copy', sub: 'dispatch policy', code: 'expertflow/dispatch.py',
+        input: 'Chosen experts, the copy map and optional counts.', action: 'TorchDispatcher.choose picks a copy per assignment: primary, hash, round robin, local, water-fill.', output: 'Destination rank and slot for every token-expert pair.', tradeoff: 'Better balance costs decision time in every layer.' },
+      { id: 'pack', x: 386, y: 215, w: 112, label: 'Pack', sub: 'group by GPU', code: 'expertflow/ep.py',
+        input: 'Destinations.', action: 'Sorts token copies by destination rank and slot; one small host copy sizes the transfer.', output: 'Contiguous send buffers and counts.', tradeoff: 'The only host synchronization per layer.' },
+      { id: 'a2a1', x: 508, y: 215, w: 112, label: 'all_to_all', sub: 'send tokens', code: 'expertflow/ep.py',
+        input: 'Send buffers.', action: 'Exchanges counts, then hidden states, between all GPUs (NCCL on GPUs, gloo on CPU).', output: 'Each GPU holds the tokens for its experts.', tradeoff: 'Through host memory on slices without peer-to-peer links.' },
+      { id: 'compute', x: 630, y: 215, w: 112, label: 'Expert compute', sub: 'per slot', code: 'expertflow/ep.py',
+        input: 'Received tokens grouped by slot.', action: 'down(silu(gate(x)) * up(x)) per expert or copy.', output: 'Expert outputs.', tradeoff: 'The busiest GPU finishes last and sets the layer time.' },
+      { id: 'a2a2', x: 752, y: 215, w: 112, label: 'all_to_all', sub: 'return results', code: 'expertflow/ep.py',
+        input: 'Expert outputs.', action: 'Sends each output back to the token\'s own rank.', output: 'All k outputs per token, on its rank.', tradeoff: 'Mirrors the send traffic.' },
+      { id: 'combine', x: 874, y: 215, w: 112, label: 'Combine', sub: 'weighted, fp32', code: 'expertflow/ep.py',
+        input: 'k outputs per token and the router weights.', action: 'Weighted sum in router order, accumulated in fp32.', output: 'The MoE layer output.', tradeoff: 'Fixed order keeps results independent of which copy ran.' },
+      { id: 'place', x: 20, y: 380, label: 'Placement and copies', sub: 'Placement, replica table', code: 'expertflow/placement.py',
+        input: 'Expert load statistics and the slot budget.', action: 'A [ranks, slots] table of experts; uniform, prefix-fit replication, EPLB-style or peak placements.', output: 'The copy map every dispatch policy reads.', tradeoff: 'Extra slots cost memory on every GPU.' },
+      { id: 'ctrl', x: 300, y: 380, label: 'Placement controller', sub: 'payback gate', code: 'expertflow/controller.py',
+        input: 'Recent expert counts, fitted costs and the measured move cost.', action: 'PlacementController moves a copy only if the predicted saving over the horizon beats the move; EPMoE.stage and commit apply it on all GPUs or roll back.', output: 'Stay, or a new map version.', tradeoff: 'Measured here: a move never paid back.' },
+      { id: 'prof', x: 580, y: 380, label: 'Profiling, calibration', sub: 'phase timers, CostModel', code: 'expertflow/v2/profile_run.py',
+        input: 'CUDA events around each EPMoE phase (PHASES in ep.py).', action: 'Calibration and profiled runs fit the layer-time and move-cost models.', output: 'Cost coefficients for the controller and V2 planning.', tradeoff: 'Fitted on calibration data only.' },
+      { id: 'runner', x: 20, y: 495, label: 'Experiment runner', sub: 'plans, matched sets', code: 'expertflow/runner.py',
+        input: 'Content-addressed plans (expertflow/plans.py).', action: 'Runs each block on all ranks with the research engine (expertflow/engine.py): every arm serves identical work.', output: 'One record per block.', tradeoff: 'Resumable; raw records stay private.' },
+      { id: 'bench', x: 300, y: 495, label: 'Benchmarks', sub: 'offline and HTTP load', code: 'expertflow/bench/cli.py',
+        input: 'A workload (fixed, synthetic, JSONL) and a policy list.', action: 'Drives the public Engine or the HTTP server; records TTFT, ITL, throughput and SLO attainment.', output: 'JSON and CSV reports with a manifest.', tradeoff: 'Percentiles only above a minimum sample count.' },
+      { id: 'gate', x: 580, y: 495, label: 'Statistics and gate', sub: 'paired, predeclared', code: 'expertflow/select.py',
+        input: 'Matched sets and correctness and quality checks.', action: 'Paired bootstrap intervals, the automatic freeze, then the sealed gate (lab/gate.py).', output: 'frozen.json, gate.json.', tradeoff: 'A failed correctness check rejects the whole comparison, as happened in V1.' },
+      { id: 'site', x: 810, y: 495, w: 170, label: 'Reports and website', sub: 'sanitized summaries', code: 'expertflow/site_data.py',
+        input: 'results/summary and committed development artifacts.', action: 'report.py writes summary tables; site_data.py validates them and builds this site.', output: 'Tables, charts and replay files.', tradeoff: 'Shows pending instead of guessing.' },
+    ],
+    edges: [
+      ['http', 'sched', 'flow'], ['api', 'sched', 'flow'], ['sched', 'batch', 'flow'], ['batch', 'fwd', 'flow'],
+      ['fwd', 'router', 'flow', 'down', 'MoE block', [300, 181]],
+      ['router', 'info', 'token'], ['info', 'decide', 'token'], ['decide', 'pack', 'token'], ['pack', 'a2a1', 'token'],
+      ['a2a1', 'compute', 'token'], ['compute', 'a2a2', 'token'], ['a2a2', 'combine', 'token'],
+      ['combine', 'fwd', 'loop', 'up', 'next layer', [770, 196]], ['combine', 'sample', 'flow', 'up', 'after the last layer', [872, 160]],
+      ['sample', 'sched', 'loop', 'over', 'token events, next step'],
+      ['place', 'decide', 'control', 'up', 'copy map', [205, 300]], ['ctrl', 'place', 'weights', null, 'stage, commit'],
+      ['prof', 'ctrl', 'control', null, 'fitted costs'], ['compute', 'prof', 'control', 'down', 'phase timers'],
+      ['runner', 'gate', 'flow', 'under', 'matched sets'], ['bench', 'gate', 'flow', null, 'metrics'], ['gate', 'site', 'flow'],
+    ],
+    follow: ['http', 'api', 'sched', 'batch', 'fwd', 'router', 'info', 'decide', 'pack', 'a2a1', 'compute', 'a2a2', 'combine', 'sample', 'place', 'ctrl', 'prof', 'runner', 'bench', 'gate', 'site'],
+  },
   request: {
     h: 500,
     zones: [
@@ -120,7 +185,7 @@ const VIEWS = {
   },
 };
 
-let view = 'request';
+let view = 'engine';
 let selected = null;
 let followIdx = -1;
 
@@ -139,6 +204,14 @@ function edgePath(a, b, mode) {
     const x1 = ca.x + 20, y1 = a.y, x2 = cb.x + 20, y2 = b.y + sb.h;
     return `M${x1} ${y1} C ${x1} ${y1 - 30}, ${x2} ${y2 + 30}, ${x2} ${y2 + 2}`;
   }
+  if (mode === 'over') {
+    const x1 = ca.x, y1 = a.y, x2 = cb.x, y2 = b.y;
+    return `M${x1} ${y1} C ${x1} ${y1 - 44}, ${x2} ${y2 - 44}, ${x2} ${y2 - 2}`;
+  }
+  if (mode === 'under') {
+    const x1 = ca.x, y1 = a.y + sa.h, x2 = cb.x, y2 = b.y + sb.h;
+    return `M${x1} ${y1} C ${x1} ${y1 + 24}, ${x2} ${y2 + 24}, ${x2} ${y2 + 2}`;
+  }
   if (mode === 'back') {
     const x1 = a.x, y1 = ca.y, x2 = cb.x - 20, y2 = b.y + sb.h;
     return `M${x1} ${y1} C ${x1 - 260} ${y1 + 40}, ${x2 - 80} ${y2 + 200}, ${x2 + 20} ${y2 + 2}`;
@@ -155,7 +228,7 @@ function draw() {
   const V = VIEWS[view];
   const byId = Object.fromEntries(V.nodes.map((n) => [n.id, n]));
   const zones = V.zones.map((z) => `<rect class="zone" x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}"/><text class="zone-label" x="${z.x + 10}" y="${z.y + z.h - 8}">${esc(z.label)}</text>`).join('');
-  const edges = V.edges.map(([a, b, kind, mode, label]) => {
+  const edges = V.edges.map(([a, b, kind, mode, label, pos]) => {
     const A = byId[a], B = byId[b];
     const d = edgePath(A, B, mode);
     const marker = kind === 'weights' ? 'url(#arr-w)' : 'url(#arr)';
@@ -164,7 +237,10 @@ function draw() {
       const ca = center(A), cb = center(B);
       let lx = (ca.x + cb.x) / 2, ly = (ca.y + cb.y) / 2 - 6;
       if (mode === 'back') { lx = A.x - 150; ly = A.y + 96; }
+      if (mode === 'over') { ly = Math.min(A.y, B.y) - 26; }
+      if (mode === 'under') { ly = Math.max(A.y + size(A).h, B.y + size(B).h) + 20; }
       if (mode === 'up') { lx = ca.x + 26; ly = (A.y + B.y + size(B).h) / 2; }
+      if (pos) { [lx, ly] = pos; }
       lab = `<text class="edge-label" x="${lx}" y="${ly}" text-anchor="middle">${esc(label)}</text>`;
     }
     return `<path class="edge ${kind}" d="${d}" marker-end="${marker}"/>${lab}`;
@@ -209,7 +285,7 @@ function select(id, fromFollow = false) {
     g.setAttribute('aria-pressed', String(on));
     g.classList.toggle('trace', fromFollow && on);
   });
-  if (!fromFollow) { followIdx = -1; document.getElementById('arch-follow').textContent = 'Follow R1 step by step'; document.getElementById('arch-follow-status').textContent = ''; }
+  if (!fromFollow) { followIdx = -1; document.getElementById('arch-follow').textContent = view === 'request' ? 'Follow R1 step by step' : 'Walk through step by step'; document.getElementById('arch-follow-status').textContent = ''; }
 }
 
 function follow() {

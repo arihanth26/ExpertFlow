@@ -348,7 +348,7 @@ def fig_flips(runs, out):
                 title="Next-token agreement on identical inputs (teacher-forced)",
                 takeaway=("Every copy-choosing policy stayed within the bound set from the measured bf16 batching noise. "
                           "The distributed Qwen path against the stock model did not (21 flips, bound 17.08), so that check "
-                          "is reported as not verified while it is investigated."),
+                          "is reported as not verified; a later diagnostic explains why without changing that result."),
                 alt=("Horizontal bars of non-tie top-1 flips per comparison with the bound 17.08 marked. Qwen: distributed "
                      "primary versus stock model 21 (over the bound); replica policies 6 to 10. Mixtral: replica policies 4 to 7."),
                 source="results/summary/<run>/equivalence.json verdict.checks",
