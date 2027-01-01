@@ -1,6 +1,6 @@
 # Experiment status
 
-Updated 2026-12-31 21:15 US Eastern (2027-01-01 07:45 India).
+Updated 2027-01-01 00:05 US Eastern (10:35 India).
 
 ## V1 (frozen; nothing here may be changed)
 
@@ -20,32 +20,34 @@ Qwen final blocks: 38 of 38 done at 11:49 Eastern. V1 is complete; no V1 jobs re
 
 Start times for pending jobs depend on Blackwell slices being freed; the scheduler gives no estimate.
 
-## V2 (isolated: branch v2, remote root expertflow-v2)
+## V2 (isolated: remote root expertflow-v2, run v2-qwen-hx00; all on Blackwell MIG 2g.48gb x 8)
 
-| Wave | Content | State |
+| Job | Name | State (Eastern / India) |
 |---|---|---|
-| V2-A | Layer-wise correctness (CPU fp32/bf16 stock reference; GPU EP fp32/bf16), topology and NCCL probe, dispatch profiling, kernel microbenchmarks | Scripts in development |
-| V2-B | V2 policies (adaptive activation, communication-aware selection, vectorized and Triton dispatch, EMA/stale info, budgets) on fresh development data; at least two improvement passes | After V2-A |
-| V2-C | Freeze, then held-out evaluation on fresh data; hardware generalization on full GPUs | After V2-B |
-| Release validation | API, streaming, server throughput and concurrency, cold and warm start, memory, stability | After the SDK and server land |
+| 8156452 | ef2-diag-p1 | Completed 21:03 / 07:33 |
+| 8146037 | ef2-diag-p2 | Completed 21:07 / 07:37; verdict M2 |
+| 8156453, 8156533 | ef2-A0 | Completed (Triton selftest 0 failures, GPU tests pass, NCCL probe, microbenchmarks) |
+| 8156454 | ef2-A1 | Completed (calibration, equivalence at noise floor, decode profile, cost fit measured) |
+| 8156460 | ef2-A2 | Completed 21:30 / 08:00 (prefill profile, kernels) |
+| 8156455..57, 59 | ef2-Bscr1,2,3,5 | Completed 21:20 to 21:37 / 07:50 to 08:07 |
+| 8156458 | ef2-Bscr4 | Failed in 38 s: fixed rendezvous port in use (EADDRINUSE); no block ran |
+| 8158307 | ef2-Bscr4r | Rerun (release v2-dispatch-9eef361-p1: launcher-only change), running since 23:04 / 09:34 |
+| 8156461..64 | ef2-Bbud1..4 | Completed 21:40 to 21:56 |
+| 8156465..69 | ef2-Bswp1..5 | Completed 22:03 to 22:36 |
+| 8158448 | ef2-pipe-expand | Pending on 8158307: writes B-expand plan (pre-registered 3 percent rule, seeds 12 and 13), submits one job per shard, then the freeze job |
+| (later) | ef2-pipe-freeze, ef2-C1..n | Freeze (PREREGISTRATION.md rule), fresh pool (data/v2c), finalize, C-1 then the rest afterok C-1 |
 
-## V2 jobs
+Trust checks (JOBS.md): Triton selftest n_fail 0; every V2 arm at or below the v1-primary-batch1 noise floor
+(KL 0.0030, 3 non-tie flips) in v2a-equiv, waterfill arms 2 non-tie flips (so ineligible under the freeze rule);
+cost_v2.json measured true.
 
-First submission (11:15 Eastern) failed at 12:07 Eastern on a full home quota (Triton cache); see docs/FAILURES.md.
-Resubmitted 20:57 Eastern (07:27 India) with node-local caches, on H100, H200 or Blackwell MIG slices (whichever
-starts first; the ECC-fault node excluded). All ran on Blackwell MIG 2g.48gb slices, the V1 hardware.
+Single-seed screen (8 of 10 scenarios; ratio elapsed / v1-primary): no V2 arm is consistently faster; v1 waterfill
+with 8 rounds about 2.0x to 2.2x; V2 arms mostly 1.0x to 1.3x. v2-primary vs v1-primary spans 0.98x to 1.17x, so single
+runs are dominated by noise; conclusions wait for B-expand repeats.
 
-| Job | Name | Limit | State (Eastern / India) |
+## V3 and release jobs
+
+| Job | Name | GPUs | State |
 |---|---|---|---|
-| 8156452 | ef2-diag-p1 | 3 h, 1 slice, 32 CPUs (CPU work) | Completed 21:03 / 07:33; all variants, nothing skipped |
-| 8146037 | ef2-diag-p2 | 55 min, 8 slices | Running since 21:03 / 07:33 |
-| 8156453, 8156533 | ef2-A0 | 40 min | Completed 21:04 / 07:34 (kernel self-tests pass, GPU tests pass, NCCL probe, 850 microbenchmark rows) |
-| 8156454 | ef2-A1 | 60 min | Completed 21:05 / 07:35 (calibration, equivalence, decode profiling) |
-| 8156460 | ef2-A2 | 45 min | Queued (cap) |
-| 8156455..59 | ef2-Bscr1..5 | 60 min | 1 and 2 running since 21:05 / 07:35; 3 to 5 queued |
-| 8156461..64 | ef2-Bbud1..4 | 50 min | Queued |
-| 8156465..69 | ef2-Bswp1..5 | 60 min | Queued |
-
-At most about 4 jobs of 8 slices run at once under the per-user cap of 1920 running GPU-minutes. Estimated end of
-Wave B: about 01:30 to 02:30 Eastern on January 1 (12:00 to 13:00 India). V2-C (freeze and fresh held-out data,
-about 4 jobs) follows; hardware generalization on full H100/H200 GPUs is a separate run.
+| 8158523 | ef-sdk-gpu | 4 x H100/H200 (HX00), 2 h | Pending (Priority): pytest gpu (tiny + Qwen), torchrun examples 2 and 4 GPUs, handoff CUDA parity and lookup timing, serving benchmark 1 GPU |
+| 8158409 | ef2-cifull | CPU | Completed: V3 CI and check.sh |
