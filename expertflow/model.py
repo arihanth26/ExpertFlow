@@ -84,7 +84,7 @@ def router_key(config, layer):
 
 
 def build(path, ctx: EPContext, placements: dict, dtype=torch.bfloat16, policy="primary", info="global",
-          rounds=8, attn_impl="sdpa", extra_slots_free=False):
+          rounds=8, attn_impl="sdpa", extra_slots_free=False, exec="ep", fixedcap=None):
     """Return (model, moe_layers dict layer->EPMoE, config).
 
     placements: {layer: Placement}; all ranks must pass identical placements.
@@ -114,7 +114,7 @@ def build(path, ctx: EPContext, placements: dict, dtype=torch.bfloat16, policy="
                 w13[j].copy_(a)
                 w2[j].copy_(b)
         rw = ck.get(router_key(config, li), dev, dtype)
-        m = EPMoE(li, ctx, rw, p, w13, w2, k, norm, policy=policy, info=info, rounds=rounds)
+        m = EPMoE(li, ctx, rw, p, w13, w2, k, norm, policy=policy, info=info, rounds=rounds, exec=exec, fixedcap=fixedcap)
         model.model.layers[li].mlp = m
         moe[li] = m
     # non-expert parameters

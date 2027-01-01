@@ -61,7 +61,8 @@ def _known_dispatch() -> tuple:
         extra = tuple(getattr(_d, "POLICIES", ()))
     except Exception:  # optional hook provided by the dispatch module
         pass
-    return tuple(dict.fromkeys(DISPATCH_POLICIES + extra))
+    from .fixedcap import EXTRA_POLICIES  # count-free choosers ("lookup", "whole_uniform"), experimental
+    return tuple(dict.fromkeys(DISPATCH_POLICIES + extra + EXTRA_POLICIES))
 
 
 def resolve_dispatch(name: str) -> str:
@@ -69,6 +70,19 @@ def resolve_dispatch(name: str) -> str:
     if name not in _known_dispatch():
         raise ConfigError(f"unknown dispatch policy {name!r}; choose one of {', '.join(_known_dispatch())}")
     return SAFE_DEFAULT_DISPATCH if name == "auto" else name
+
+
+def _check_execution(execution: str, policy: str, max_tokens: int = 64, compute: str = "dense") -> None:
+    from .fixedcap import COMPUTES, COUNT_FREE, EXECS
+    if execution not in EXECS:
+        raise ConfigError(f"execution must be one of {EXECS}, got {execution!r}")
+    if execution == "fixedcap":
+        if policy not in COUNT_FREE:
+            raise ConfigError(f"execution='fixedcap' needs a count-free dispatch ({', '.join(COUNT_FREE)}), got {policy!r}")
+        if not isinstance(max_tokens, int) or max_tokens < 1:
+            raise ConfigError("fixedcap_max_tokens must be an integer >= 1")
+        if compute not in COMPUTES:
+            raise ConfigError(f"fixedcap_compute must be one of {COMPUTES}")
 
 
 def validate_config(cfg: EngineConfig) -> None:
@@ -95,6 +109,7 @@ def validate_config(cfg: EngineConfig) -> None:
         raise ConfigError(f"dispatch_info must be one of {DISPATCH_INFO}")
     if m.dispatch_rounds < 1:
         raise ConfigError("dispatch_rounds must be >= 1")
+    _check_execution(m.execution, resolve_dispatch(m.dispatch), m.fixedcap_max_tokens, m.fixedcap_compute)
     p = cfg.parallel
     if p.world_size is not None and p.world_size < 1:
         raise ConfigError("parallel.world_size must be >= 1")
@@ -224,9 +239,14 @@ class Engine:
         # policies --------------------------------------------------------------------------------
         m = config.moe
         self.dispatch = resolve_dispatch(m.dispatch)
+        self.execution = m.execution
         if self.dispatch != SAFE_DEFAULT_DISPATCH:
             msg = (f"dispatch={self.dispatch!r} is experimental and has not passed the correctness and performance gates "
                    f"for this hardware; the safe default is {SAFE_DEFAULT_DISPATCH!r}")
+            warnings.warn(msg, ExperimentalFeatureWarning, stacklevel=3)
+            log.warning(msg)
+        if m.execution != "ep":
+            msg = (f"execution={m.execution!r} is experimental (docs/engine-fixedcap.md); the default is 'ep'")
             warnings.warn(msg, ExperimentalFeatureWarning, stacklevel=3)
             log.warning(msg)
         if m.extra_slots and env.world_size == 1:
@@ -265,7 +285,10 @@ class Engine:
         self.ctx = EPContext(self.rank, R, self.device)
         t = time.monotonic()
         self.model, self.moe, self.hf_config = mdl.build(str(self.model_path), self.ctx, self.placements, dtype=self.dtype,
-                                                         policy=self.dispatch, info=m.dispatch_info, rounds=m.dispatch_rounds)
+                                                         policy=self.dispatch, info=m.dispatch_info, rounds=m.dispatch_rounds,
+                                                         exec=m.execution,
+                                                         fixedcap=dict(max_tokens=m.fixedcap_max_tokens, compute=m.fixedcap_compute)
+                                                         if m.execution == "fixedcap" else None)
         self.load_s = time.monotonic() - t
         if self.is_demo:
             self.tokenizer = demo_model.load_tokenizer(self.model_path)
@@ -303,7 +326,8 @@ class Engine:
                         dispatch: str = "auto", placement: str = SAFE_DEFAULT_PLACEMENT, extra_slots: int = 0,
                         dtype: str = "auto", device: str = "auto", max_batch_size: int = 16, max_seq_len: int = 4096,
                         world_size: Optional[int] = None, backend: Optional[str] = None, dispatch_info: str = "global",
-                        dispatch_rounds: int = 8, trust_remote_code: bool = False, expert_load=None) -> "Engine":
+                        dispatch_rounds: int = 8, trust_remote_code: bool = False, expert_load=None,
+                        execution: str = "ep", fixedcap_max_tokens: int = 64, fixedcap_compute: str = "dense") -> "Engine":
         """Build an engine from a model name.
 
         model: Hugging Face repo id (Qwen3-MoE or Mixtral), a local checkpoint directory, or
@@ -313,6 +337,8 @@ class Engine:
         extra_slots: replica slots per MoE layer across all ranks (needs more than one process).
         expert_load: per-MoE-layer expert load, array-like [layers, experts] ([layers, steps, experts] for "peak")
             or a path to a .npy file.
+        execution: "ep" (default) or the experimental "fixedcap" path (docs/engine-fixedcap.md); fixedcap_max_tokens and
+            fixedcap_compute configure it.
         """
         cfg = EngineConfig(model=model, revision=revision, dtype=cast(Any, dtype), device=cast(Any, device),
                            max_batch_size=max_batch_size,
@@ -320,7 +346,9 @@ class Engine:
                            parallel=ParallelConfig(expert_parallel=expert_parallel, world_size=world_size, backend=backend),
                            moe=MoEConfig(dispatch=cast(Any, dispatch), placement=cast(Any, placement),
                                          extra_slots=extra_slots, dispatch_info=cast(Any, dispatch_info),
-                                         dispatch_rounds=dispatch_rounds),
+                                         dispatch_rounds=dispatch_rounds, execution=cast(Any, execution),
+                                         fixedcap_max_tokens=fixedcap_max_tokens,
+                                         fixedcap_compute=cast(Any, fixedcap_compute)),
                            trust_remote_code=trust_remote_code)
         return cls(cfg, expert_load=expert_load)
 
@@ -555,6 +583,7 @@ class Engine:
         now in effect ("auto" resolves to the safe default "primary"). Non-default policies warn as experimental."""
         self._check_usable()
         pol = resolve_dispatch(policy)
+        _check_execution(getattr(self, "execution", "ep"), pol)
         if info is not None and info not in DISPATCH_INFO:
             raise ConfigError(f"dispatch_info must be one of {DISPATCH_INFO}")
         if rounds is not None and rounds < 1:
