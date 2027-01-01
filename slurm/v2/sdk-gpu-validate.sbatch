@@ -36,6 +36,9 @@ MODEL=$(cat "$LOCAL/model/PATH" 2>/dev/null) || { echo "staging failed"; exit 3;
 export HF_HUB_OFFLINE=1
 
 step pytest_gpu_tiny "$PY" -m pytest -q -m gpu tests/test_gpu_sdk.py tests/test_kernels.py -p no:cacheprovider
+# V3 handoff checks, once per hardware type, single process: Torch parity on CUDA and the isolated lookup timing
+step v3_replay_cuda env CUDA_VISIBLE_DEVICES=0 "$PY" -m pytest -q tests/test_v3_replay.py -p no:cacheprovider
+step lookup_timing sh -c "CUDA_VISIBLE_DEVICES=0 '$PY' -m expertflow.lookup_timing > '$OUT/lookup.jsonl'"
 step pytest_gpu_qwen env EXPERTFLOW_GPU_MODEL="$MODEL" CUDA_VISIBLE_DEVICES=0 "$PY" -m pytest -q -m gpu tests/test_gpu_sdk.py -p no:cacheprovider
 TR=("$PY" -m torch.distributed.run --standalone)
 step torchrun_tiny_dist env CUDA_VISIBLE_DEVICES=0,1 "${TR[@]}" --nproc_per_node=2 examples/distributed_inference.py
