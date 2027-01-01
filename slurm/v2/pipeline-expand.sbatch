@@ -11,10 +11,10 @@
 # Pre-registered V2 chain, stage 1 (runs after all B-screen blocks exist; no laptop needed):
 #   B-expand plan (expertflow.v2.plans_v2 expand, rule fixed in JOBS.md) -> one plan per shard -> one GPU job per shard,
 #   then stage 2 (pipeline-freeze.sbatch) afterok on every expand job, or at once if nothing qualifies.
-# Environment: EF2_ROOT, EF2_REL_B (release used by the B jobs), EF2_REL_C (release for freeze and V2-C).
+# Environment: EF2_ROOT, EF2_REL_B (release used by the B jobs), EF2_REL_C (release for freeze and V2-C), optional EF_EXCLUDE_NODES.
 set -euo pipefail
 V=${EF2_ROOT:?}; RELB=${EF2_REL_B:?}; RELC=${EF2_REL_C:?}
-RUN=v2-qwen-hx00; BAD=atl1-1-02-003-31-0; PY="$HOME/venv-vllm/bin/python"
+RUN=v2-qwen-hx00; BAD=${EF_EXCLUDE_NODES:-}; PY="$HOME/venv-vllm/bin/python"
 LEDGER=$V/ledger/ledger.jsonl
 note() { echo "{\"ts\":\"$(date -Is)\",\"stage\":\"pipe-expand\",$1}" >> "$LEDGER"; echo "$1"; }
 missing=$(for i in 1 2 3 4 5; do "$PY" -c "import json,sys; p=json.load(open('$V/plans/v2/qwen-v2-B-screen-$i.json')); print(' '.join(b['id'] for b in p['blocks']))"; done | tr ' ' '\n' | while read -r b; do [ -f "$V/runs/$RUN/blocks/$b.json" ] || echo "$b"; done)
@@ -36,7 +36,7 @@ EXPM="ALL,$CACHE,EF_ROOT=$V,EF_RUN=$RUN,EF_RELEASE=$RELB,EF_REPO=Qwen/Qwen3-30B-
 IDS=()
 cd "$V/runs"
 for i in $(seq 1 "$N"); do
-  j=$(sbatch --parsable -J "ef2-Bexp$i" --account=coc --qos=coc-ice -p ice-bw-gpu --constraint=RTX-Pro-Blackwell --exclude=$BAD \
+  j=$(sbatch --parsable -J "ef2-Bexp$i" --account=coc --qos=coc-ice -p ice-bw-gpu --constraint=RTX-Pro-Blackwell ${BAD:+--exclude=$BAD} \
       --gres=gpu:8 --ntasks=1 --cpus-per-task=56 --mem=480G --signal=B:USR1@300 -t 01:00:00 \
       --export="$EXPM,EF_PLAN=v2/qwen-v2-B-expand-$i.json" "$V/releases/$RELB/slurm/run.sbatch")
   IDS+=("$j"); printf ',%s' "$j" >> "$V/runs/$RUN/pin_peers"

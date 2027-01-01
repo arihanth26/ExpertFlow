@@ -10,10 +10,10 @@
 #SBATCH --time=00:20:00
 # Pre-registered V3 chain (expertflow/v3/PREREGISTRATION_V3.md): freeze draft from the V3 development run only ->
 # finalize against the existing held-out pool (data/v2c; never rebuilt here) -> frozen_v3.json + C plans carrying
-# its sha256 -> C-1, then the other C shards afterok C-1. Environment: EF2_ROOT, EF3_REL_C.
+# its sha256 -> C-1, then the other C shards afterok C-1. Environment: EF2_ROOT, EF3_REL_C, optional EF_EXCLUDE_NODES.
 set -euo pipefail
 V=${EF2_ROOT:?}; RELC=${EF3_REL_C:?}
-RUN=v3-fc-bw; CRUN=v3c-qwen-bw; BAD=atl1-1-02-003-31-0; PY="$HOME/venv-vllm/bin/python"
+RUN=v3-fc-bw; CRUN=v3c-qwen-bw; BAD=${EF_EXCLUDE_NODES:-}; PY="$HOME/venv-vllm/bin/python"
 LEDGER=$V/ledger/ledger.jsonl
 note() { echo "{\"ts\":\"$(date -Is)\",\"stage\":\"pipe-v3c\",$1}" >> "$LEDGER"; echo "$1"; }
 LOCAL="${TMPDIR:-/tmp}/ef3v3c-$SLURM_JOB_ID"; mkdir -p "$LOCAL"; trap 'rm -rf "$LOCAL"' EXIT
@@ -26,7 +26,7 @@ note "\"draft\":\"$DRAFT\",\"selection\":$("$PY" -c "import json; print(json.dum
 note "\"frozen_v3_sha256\":\"$(sha256sum "$V/runs/$CRUN/frozen_v3.json" | cut -c1-64)\",\"fresh_manifest_sha256\":\"$(sha256sum "$V/data/v2c/manifest.json" | cut -c1-64)\""
 CACHE="XDG_CACHE_HOME=/tmp/ef2cache-$USER,TRITON_CACHE_DIR=/tmp/ef2cache-$USER/triton,TORCHINDUCTOR_CACHE_DIR=/tmp/ef2cache-$USER/inductor,TORCH_EXTENSIONS_DIR=/tmp/ef2cache-$USER/torch_ext"
 EXPM="ALL,$CACHE,EF_ROOT=$V,EF_RUN=$CRUN,EF_RELEASE=$RELC,EF_REPO=Qwen/Qwen3-30B-A3B-Instruct-2507,EF_REVISION=0d7cf23991f4"
-SUB=(--account=coc --qos=coc-ice -p ice-bw-gpu --constraint=RTX-Pro-Blackwell --exclude=$BAD --gres=gpu:8 --ntasks=1
+SUB=(--account=coc --qos=coc-ice -p ice-bw-gpu --constraint=RTX-Pro-Blackwell ${BAD:+--exclude=$BAD} --gres=gpu:8 --ntasks=1
      --cpus-per-task=56 --mem=480G --signal=B:USR1@300 -t 01:00:00)
 cd "$V/runs"
 N=$("$PY" -c "import json; print(len(json.load(open('$V/plans/v3c/jobs.json'))))")
