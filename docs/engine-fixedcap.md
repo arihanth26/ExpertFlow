@@ -36,7 +36,11 @@ load. Both point at execution overhead, not load balance, as the thing to remove
    every row. This is wasteful in FLOPs but decode is bound by reading expert weights, which the default
    path reads too. `compute="grouped"` sorts (row, choice) pairs by slot and uses `torch._grouped_mm`
    with device-side offsets, so compute is proportional to real assignments; it needs CUDA and bf16 and
-   falls back to dense (recorded per call as `fc_compute`) when unavailable.
+   falls back to dense (recorded per call as `fc_compute`) when unavailable. `compute="fold"` is dense with
+   the gate weights applied to the activations before the down projection, and the down projections of all
+   slots concatenated (a cached copy, one third of the slot memory), so the sum over a row's slots happens
+   inside one GEMM with fp32 accumulation and no [slots, rows, hidden] intermediate exists; the weighted
+   activation and the per-destination partial are each rounded once to the model dtype.
 5. **Count-free replica choice.** Accepted policies: `primary`, `hash`, `round_robin`, `local` (the
    existing device dispatcher), `lookup` (the local-first [phase, expert] table from
    `expertflow/replica_lookup.py`) and `whole_uniform` (one fixed copy per expert from
@@ -104,8 +108,10 @@ the model dtype, which adds one rounding per partial.
 * placement changes: stage + commit rebuilds the lookup table for the new placement; a stale chooser is
   rebuilt before use; outputs unchanged;
 * policy switching between `ep` and `fixedcap`, rejection of count-based policies;
-* bfloat16: fixedcap against the default bf16 path within 4 bf16 ulps of the output scale, for both combine
-  dtypes;
+* the `fold` compute variant with the same tolerances, including after a migration commit (its cached weight
+  copy is rebuilt);
+* bfloat16: fixedcap (dense and fold) against the default bf16 path within 4 bf16 ulps of the output scale,
+  for both combine dtypes;
 * the public `Engine` with two processes produces exactly the tokens of the unmodified Hugging Face model
   for `primary`, `lookup` and `whole_uniform` (including a configuration where prefill falls back and
   decode uses fixedcap), and after switching the dispatch policy at run time;
@@ -137,7 +143,7 @@ Runner arms (`expertflow/runner.py`):
 ```
 
 Arms without `exec` run the default path. Options (`expertflow.fixedcap.FixedCapConfig`): `max_tokens`,
-`round` (`exact`, `pow2`), `compute` (`dense`, `grouped`), `combine_dtype` (`float32`, `model`), `stats`
+`round` (`exact`, `pow2`), `compute` (`dense`, `fold`, `grouped`), `combine_dtype` (`float32`, `model`), `stats`
 (per-call load statistics, copied to the host without a sync), `phases` (lookup table phases).
 
 Plans for the matched comparison: `python -m expertflow.v3.plans_fc write --out-dir plans/v3fc`.
