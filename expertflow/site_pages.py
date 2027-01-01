@@ -738,7 +738,9 @@ PHASE_GROUPS = (("Routing and decision", ("router", "info", "decide", "plan", "a
 
 
 def _bucket_label(bk):
-    return bk.lstrip("t").replace("-", " to ") + " tokens"
+    if not re.match(r"t\d", bk):
+        return f"{bk} (no tokens)" if bk == "idle" else bk
+    return bk[1:].replace("-", " to ") + " tokens"
 
 
 def _group_of(ph):
@@ -757,7 +759,7 @@ def gen_v2_profile(site):
     colors["Other"] = "#c9c9c4"
     W, lab, top, bh, gap = 760, 150, 34, 30, 16
     mx = max(b["total_ms"] for b in arm["buckets"])
-    scale = (W - lab - 60) / mx
+    scale = (W - lab - 95) / mx
     svg = [f'<svg viewBox="0 0 {W} {top + len(arm["buckets"]) * (bh + gap) + 20}" width="100%" role="img" '
            f'aria-labelledby="v2p-title v2p-desc" class="v2-profile"><title id="v2p-title">Time per MoE layer call by phase group</title>'
            f'<desc id="v2p-desc">Stacked bars for the {esc(arm["arm"])} arm, one per batch size range: '

@@ -891,6 +891,9 @@ def v2_topology(v2dev: Path):
     return out
 
 
+_BUCKET_ORDER = {"idle": 0, "t1-16": 1, "t17-256": 2, "t257-2k": 3, "t2k+": 4}  # expertflow/v2/profile_run.py BUCKETS
+
+
 def v2_profile(block):
     """V2 development profiled decode run -> per-arm, per-bucket mean GPU time per phase of one MoE layer call.
 
@@ -909,7 +912,7 @@ def v2_profile(block):
                 for ph, s in (g.get("gpu") or {}).items():
                     acc["sums"][ph] += n * s["mean"]
         rows = []
-        for bk, acc in sorted(buckets.items(), key=lambda kv: int(re.sub(r"\D.*", "", kv[0][1:]) or 0)):
+        for bk, acc in sorted(buckets.items(), key=lambda kv: _BUCKET_ORDER.get(kv[0], 99)):
             if not acc["n"]:
                 continue
             order = [p for p in acc["seq"] if p in acc["sums"]] + sorted(set(acc["sums"]) - set(acc["seq"]))
