@@ -85,16 +85,25 @@ def summarize(records: Sequence[dict], elapsed_s: float, slo: Optional[dict] = N
     s["e2e_ms"] = describe_ms([p["e2e_ms"] for p in per if p["e2e_ms"] is not None])
     s["queue_ms"] = describe_ms([p["queue_ms"] for p in per if p["queue_ms"] is not None])
     if slo:
-        good = 0
-        for r, p in zip(records, per):
-            if r.get("error") is not None or p["ttft_ms"] is None:
-                continue
-            tpot_ok = p["tpot_ms"] is None or p["tpot_ms"] <= slo["tpot_ms"]   # n_out < 2: no TPOT to violate
-            if p["ttft_ms"] <= slo["ttft_ms"] and tpot_ok:
-                good += 1
-        s["slo"] = dict(slo, met=good, attainment=good / len(records) if records else None,
-                        goodput_req_s=good / el if el > 0 else None)
+        s["slo"] = score_targets(records, per, el, slo)
     return s
+
+
+def score_targets(records, per, el, slo):
+    """Count only demonstrated SLO hits. Keep failures and missing timings in the denominator."""
+    good = unmeasured = 0
+    for r, p in zip(records, per):
+        if r.get("error") is not None:
+            continue
+        n = int(r.get("n_out") or 0)
+        if r.get("usage") is False or n < 1 or p["ttft_ms"] is None or (n > 1 and p["tpot_ms"] is None):
+            unmeasured += 1
+            continue
+        tpot_ok = n == 1 or p["tpot_ms"] <= slo["tpot_ms"]
+        if p["ttft_ms"] <= slo["ttft_ms"] and tpot_ok:
+            good += 1
+    return dict(slo, met=good, unmeasured=unmeasured, attainment=good / len(records) if records else None,
+            goodput_req_s=good / el if el > 0 else None)
 
 
 def cost_estimate(gpu_hour_usd: Optional[float], n_gpus: Optional[int], elapsed_s: float,

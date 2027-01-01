@@ -163,3 +163,26 @@ host names and no API keys.
 3. Use `--repeats 2` or more so the ABBA order balances drift, and report all runs, not the best.
 4. Report P99 only when `count >= 100`.
 5. Quote throughput together with the latency distribution and SLO attainment at the same load.
+
+## Score multiple deadlines from one run
+
+Keep per-request records enabled. Use streaming and request server usage counts for HTTP.
+Pick primary latency targets before testing. The example pairs below are illustrative.
+
+```bash
+python -m expertflow.bench.rescore results/bench/run.json \
+  --target 250,25 --target 500,50 --target 1000,100 > deadlines.csv
+```
+
+Each pair specifies maximum time to first token and maximum average time per subsequent token
+in milliseconds. Each CSV row covers one original policy, repeat and target. A blank percentile
+means insufficient samples. A single output token needs only the first deadline. Successful requests
+with missing required timing or unknown HTTP token counts are unmeasured and remain in the denominator.
+Goodput is a lower bound when unmeasured is positive. Batch mode cannot establish multi-token goodput.
+An HTTP stream ending without a finish reason or [DONE] is a failure. The rescorer rejects successful
+HTTP records lacking server usage or termination evidence, including ambiguous older exports.
+
+This changes only the scoring rule. If a scheduler uses the deadline to change execution, rerun
+inference for each such setting. Keep model revision, hardware, workload hash, arrival settings and
+sampling fixed when comparing policies. An identical workload hash alone does not establish equivalence.
+These descriptive scores do not replace the sealed research evaluation or validate answer quality.

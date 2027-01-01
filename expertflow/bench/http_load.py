@@ -18,7 +18,7 @@ from .workload import Item
 
 async def _one(client, path: str, body: dict, headers: dict, t0: float, scheduled: float, chat: bool) -> dict:
     rec = dict(idx=body.pop("_idx"), scheduled_s=scheduled, sent_s=time.perf_counter() - t0, token_times_s=[],
-               n_out=0, n_prompt=None, finish=None, error=None, end_s=None, chunks=0, usage=False)
+               n_out=0, n_prompt=None, finish=None, error=None, end_s=None, chunks=0, usage=False, done=False)
     try:
         async with client.stream("POST", path, json=body, headers=headers) as r:
             if r.status_code != 200:
@@ -35,6 +35,7 @@ async def _one(client, path: str, body: dict, headers: dict, t0: float, schedule
                         continue
                     data = line[5:].strip()
                     if data == "[DONE]":
+                        rec["done"] = True
                         break
                     obj = json.loads(data)
                     if "error" in obj:
@@ -54,6 +55,8 @@ async def _one(client, path: str, body: dict, headers: dict, t0: float, schedule
     except Exception as e:  # noqa: BLE001
         rec["error"] = f"{type(e).__name__}: {e}"[:300]
     rec["end_s"] = time.perf_counter() - t0
+    if rec["error"] is None and not (rec["done"] or rec["finish"]):
+        rec["error"] = "incomplete stream: no finish reason or [DONE]"
     if not rec["usage"]:
         rec["n_out"] = rec["chunks"]
     return rec
