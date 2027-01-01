@@ -15,6 +15,8 @@ mkdir -p "$RUN/logs"
 exec >>"$RUN/logs/job-$SLURM_JOB_ID.log" 2>&1
 echo "== start $(date -Is) job=$SLURM_JOB_ID partition=$SLURM_JOB_PARTITION module=$EF2_MODULE"
 PY="$HOME/venv-vllm/bin/python"
+# rendezvous port: ask the OS for a free one (a fixed job-id port collided on a shared node, job 8156458)
+export EF_MASTER_PORT="${EF_MASTER_PORT:-$("$PY" -c 'import socket; s = socket.socket(); s.bind(("", 0)); print(s.getsockname()[1])')}"
 LOCAL="${TMPDIR:-/tmp/ef2-$SLURM_JOB_ID}/ef2"
 mkdir -p "$LOCAL"
 # compile caches on node-local disk (the home quota may be full; a full home broke Triton compiles once)
@@ -57,10 +59,10 @@ trap 'echo "USR1 at $(date -Is)" >> "$STOPFILE"; [ -n "${STEP_PID:-}" ] && kill 
 if [ "${EF2_TASKS:-1}" = "gpu" ] && [ "$NGPU" -gt 0 ]; then
   export OMP_NUM_THREADS=$(( SLURM_CPUS_ON_NODE / NGPU ))
   srun --ntasks="$NGPU" --ntasks-per-node="$NGPU" --cpus-per-task=$(( SLURM_CPUS_ON_NODE / NGPU )) --kill-on-bad-exit=1 \
-    bash -c 'IFS=, read -ra D <<< "${CUDA_VISIBLE_DEVICES:-}"; if [[ "${D[0]:-}" == MIG-* ]]; then export CUDA_VISIBLE_DEVICES="${D[$SLURM_LOCALID]}" LOCAL_RANK=0; else export LOCAL_RANK=$SLURM_LOCALID; fi; export RANK=$SLURM_PROCID WORLD_SIZE=$SLURM_NTASKS LOCAL_WORLD_SIZE=$SLURM_NTASKS MASTER_ADDR=$(hostname) MASTER_PORT=$(( 20000 + SLURM_JOB_ID % 20000 )); exec "$0" "$@"' \
+    bash -c 'IFS=, read -ra D <<< "${CUDA_VISIBLE_DEVICES:-}"; if [[ "${D[0]:-}" == MIG-* ]]; then export CUDA_VISIBLE_DEVICES="${D[$SLURM_LOCALID]}" LOCAL_RANK=0; else export LOCAL_RANK=$SLURM_LOCALID; fi; export RANK=$SLURM_PROCID WORLD_SIZE=$SLURM_NTASKS LOCAL_WORLD_SIZE=$SLURM_NTASKS MASTER_ADDR=$(hostname) MASTER_PORT=$EF_MASTER_PORT; exec "$0" "$@"' \
     "$PY" -m "$EF2_MODULE" "${ARGS[@]}" &
 else
-  export OMP_NUM_THREADS="${SLURM_CPUS_ON_NODE:-8}" MASTER_ADDR=127.0.0.1 MASTER_PORT=$(( 20000 + SLURM_JOB_ID % 20000 ))
+  export OMP_NUM_THREADS="${SLURM_CPUS_ON_NODE:-8}" MASTER_ADDR=127.0.0.1 MASTER_PORT=$EF_MASTER_PORT
   "$PY" -m "$EF2_MODULE" "${ARGS[@]}" &
 fi
 STEP_PID=$!

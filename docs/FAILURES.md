@@ -60,3 +60,8 @@ Every defect that affected a run, a result file or a published artifact, with it
 - The large-memory CPU nodes for the correctness Phase 1 reference were in maintenance or full for over nine hours.
   It ran on a Blackwell GPU node instead (CPU computation; one MIG slice held for the allocation) and finished in
   six minutes.
+- B-screen-4 (job 8156458) failed after 38 seconds: its rendezvous port (fixed at 20000 plus the job id mod 20000)
+  was already in use on the shared Blackwell node (`EADDRINUSE`). No block had started, so nothing was lost but
+  queue time. Fix: the V2 launchers now ask the OS for a free port in the batch step (`EF_MASTER_PORT`). The rerun
+  (job 8158307) uses release `v2-dispatch-9eef361-p1`, a copy of the release the other B jobs used in which only
+  `slurm/run.sbatch` changed; the Python code is byte-identical.

@@ -13,6 +13,8 @@
 set -uo pipefail
 : "${EF2_CODE:?}" "${EF2_OUT:?}"
 PY="$HOME/venv-vllm/bin/python"
+# rendezvous port: ask the OS for a free one (a fixed job-id port collided on a shared node, job 8156458)
+export EF_MASTER_PORT="${EF_MASTER_PORT:-$("$PY" -c 'import socket; s = socket.socket(); s.bind(("", 0)); print(s.getsockname()[1])')}"
 OUT="$EF2_OUT"
 mkdir -p "$OUT/logs"
 exec >>"$OUT/logs/a0-$SLURM_JOB_ID.log" 2>&1
@@ -41,7 +43,7 @@ step pytest_gpu bash -c "CUDA_VISIBLE_DEVICES=${DEVS[0]:-0} '$PY' -m pytest -q -
 # 3. topology: static (all GPUs in one process), then NCCL collectives with one process per GPU; 3-5 min
 step topo_static "$PY" -m expertflow.v2.topology static --out "$OUT/topo_static.json"
 step topo_nccl srun --ntasks="$NGPU" --ntasks-per-node="$NGPU" --cpus-per-task=$(( SLURM_CPUS_ON_NODE / NGPU )) --kill-on-bad-exit=1 \
-  bash -c 'IFS=, read -ra D <<< "${CUDA_VISIBLE_DEVICES:-}"; if [[ "${D[0]:-}" == MIG-* ]]; then export CUDA_VISIBLE_DEVICES="${D[$SLURM_LOCALID]}" LOCAL_RANK=0; else export LOCAL_RANK=$SLURM_LOCALID; fi; export RANK=$SLURM_PROCID WORLD_SIZE=$SLURM_NTASKS MASTER_ADDR=$(hostname) MASTER_PORT=$(( 21000 + SLURM_JOB_ID % 20000 )); exec "$0" -m expertflow.v2.topology nccl --out "$1"' \
+  bash -c 'IFS=, read -ra D <<< "${CUDA_VISIBLE_DEVICES:-}"; if [[ "${D[0]:-}" == MIG-* ]]; then export CUDA_VISIBLE_DEVICES="${D[$SLURM_LOCALID]}" LOCAL_RANK=0; else export LOCAL_RANK=$SLURM_LOCALID; fi; export RANK=$SLURM_PROCID WORLD_SIZE=$SLURM_NTASKS MASTER_ADDR=$(hostname) MASTER_PORT=$EF_MASTER_PORT; exec "$0" -m expertflow.v2.topology nccl --out "$1"' \
   "$PY" "$OUT/topo_nccl.json"
 # 4. microbench: token sizes split over GPUs, one process per GPU in parallel; 10-20 min
 TOK=(128 256 512 1024 2048 4096 8192 16384 32768 65536)

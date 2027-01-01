@@ -14,6 +14,8 @@ mkdir -p "$RUN/logs"
 exec >>"$RUN/logs/batch-$SLURM_JOB_ID.log" 2>&1
 echo "== start $(date -Is) job=$SLURM_JOB_ID node=$(hostname) partition=$SLURM_JOB_PARTITION"
 PY="$HOME/venv-vllm/bin/python"
+# rendezvous port: ask the OS for a free one (a fixed job-id port collided on a shared node, job 8156458)
+export EF_MASTER_PORT="${EF_MASTER_PORT:-$("$PY" -c 'import socket; s = socket.socket(); s.bind(("", 0)); print(s.getsockname()[1])')}"
 LOCAL="${TMPDIR:-/scratch/$SLURM_JOB_ID}/ef"
 mkdir -p "$LOCAL"
 # compile caches on node-local disk (the home quota may be full; a full home broke Triton compiles once)
@@ -54,7 +56,7 @@ echo "staged in $(( $(date +%s) - T0 )) s -> $MODEL"
 export PYTHONPATH="$LOCAL/code" PYTHONUNBUFFERED=1 HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false OMP_NUM_THREADS=4 \
        NCCL_DEBUG=WARN TORCH_NCCL_ASYNC_ERROR_HANDLING=1 NCCL_MULTI_RANK_GPU_ENABLE=1
 srun --ntasks="$NGPU" --ntasks-per-node="$NGPU" --cpus-per-task=$(( SLURM_CPUS_ON_NODE / NGPU )) --kill-on-bad-exit=1 \
-  bash -c 'IFS=, read -ra D <<< "${CUDA_VISIBLE_DEVICES:-}"; if [[ "${D[0]:-}" == MIG-* ]]; then export CUDA_VISIBLE_DEVICES="${D[$SLURM_LOCALID]}" LOCAL_RANK=0; else export LOCAL_RANK=$SLURM_LOCALID; fi; export RANK=$SLURM_PROCID WORLD_SIZE=$SLURM_NTASKS MASTER_ADDR=$(hostname) MASTER_PORT=$(( 20000 + SLURM_JOB_ID % 20000 )); exec "$0" -m expertflow.runner "$@"' \
+  bash -c 'IFS=, read -ra D <<< "${CUDA_VISIBLE_DEVICES:-}"; if [[ "${D[0]:-}" == MIG-* ]]; then export CUDA_VISIBLE_DEVICES="${D[$SLURM_LOCALID]}" LOCAL_RANK=0; else export LOCAL_RANK=$SLURM_LOCALID; fi; export RANK=$SLURM_PROCID WORLD_SIZE=$SLURM_NTASKS MASTER_ADDR=$(hostname) MASTER_PORT=$EF_MASTER_PORT; exec "$0" -m expertflow.runner "$@"' \
   "$PY" --plan "$EF_ROOT/plans/$EF_PLAN" --run-dir "$RUN" --model-path "$MODEL" --data-dir "$EF_ROOT/data/prepared" --deadline "$DEADLINE" &
 STEP_PID=$!
 wait $STEP_PID; RC=$?
