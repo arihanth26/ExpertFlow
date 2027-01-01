@@ -131,3 +131,16 @@ def test_plan_generator(tmp_path):
     sets = [b for j in jobs for b in json.loads((tmp_path / j["plan"]).read_text())["blocks"] if b["type"] == "v2_set"]
     assert {b["scenario"] for b in sets} == {"natural", "skew-moderate", "burst", "rank-hot"}
     assert len({b["seed"] for b in sets}) == 3 and len(sets) == 12
+
+
+def test_runner_arm_fields_switch_execution():
+    import types
+    from expertflow.runner import Runner
+    from expertflow.testing_fc import layer, weights
+    ctx = EPContext(0, 1, torch.device("cpu"))
+    m = layer(ctx, pl.Placement(np.arange(8)[None], 8), weights(), 2, "primary", "ep")
+    fake = types.SimpleNamespace(moe={0: m}, engine=types.SimpleNamespace(controller=None), extra=0, cur_arm=None)
+    Runner.apply_arm(fake, dict(name="a", placement="keep", policy="lookup", exec="fixedcap", fixedcap={"max_tokens": 8}))
+    assert m.fc is not None and m.fc.max_tokens == 8 and m.disp.policy == "lookup" and ctx.fixedcap
+    Runner.apply_arm(fake, dict(name="b", placement="keep", policy="primary"))  # arms without exec run the default path
+    assert m.fc is None and not ctx.fixedcap and m.disp.policy == "primary"

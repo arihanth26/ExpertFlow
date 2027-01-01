@@ -44,8 +44,10 @@ def _base(name, budget, policy, **kw):
     return dict(name=f"B{budget}-{name}", placement="prefix", extra=budget, policy=policy, **kw)
 
 
-def arms(budget=16, tf=False):
+def arms(budget=16, tf=False, compute="dense"):
     fc = dict(max_tokens=512) if tf else {}
+    if compute != "dense":
+        fc["compute"] = compute
     sfx = "-tf" if tf else ""
     return [
         _base("v1-primary", budget, "primary"),
@@ -56,9 +58,9 @@ def arms(budget=16, tf=False):
     ]
 
 
-def blocks(budget=16):
-    a = arms(budget)
-    eq_arms = [x for x in a if x["name"] != f"B{budget}-v1-primary"] + [x for x in arms(budget, tf=True) if "fc-" in x["name"]]
+def blocks(budget=16, compute="dense"):
+    a = arms(budget, compute=compute)
+    eq_arms = [x for x in a if x["name"] != f"B{budget}-v1-primary"] + [x for x in arms(budget, True, compute) if "fc-" in x["name"]]
     out = [
         dict(id="v3fc-calib", type="v2_calib", n=128, est_s=420, critical=True),
         dict(id="v3fc-equiv", type="v2_equivalence", n_seqs=8, seq_len=64, gen_len=48, arms=eq_arms,
@@ -91,11 +93,11 @@ def shard(bl, minutes=55, staging_min=10):
     return out
 
 
-def write_all(out_dir, minutes=55):
+def write_all(out_dir, minutes=55, compute="dense"):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     jobs = []
-    for i, sh in enumerate(shard(blocks(), minutes)):
+    for i, sh in enumerate(shard(blocks(compute=compute), minutes)):
         fn = f"qwen-v3fc-{i + 1}.json"
         (out / fn).write_text(json.dumps(plan_of(sh, "V3-fixedcap"), indent=1))
         jobs.append(dict(plan=fn, blocks=[b["id"] for b in sh], est_min=round(sum(b["est_s"] for b in sh) / 60, 1),
@@ -110,8 +112,10 @@ def main():
     w = sub.add_parser("write")
     w.add_argument("--out-dir", default="plans/v3fc")
     w.add_argument("--minutes", type=float, default=55)
+    w.add_argument("--compute", default="dense", choices=["dense", "fold", "grouped"],
+                   help="fixedcap expert compute for every fc arm (pick from the GPU smoke microbenchmark)")
     a = ap.parse_args()
-    print(json.dumps(write_all(a.out_dir, a.minutes), indent=1))
+    print(json.dumps(write_all(a.out_dir, a.minutes, a.compute), indent=1))
 
 
 if __name__ == "__main__":
