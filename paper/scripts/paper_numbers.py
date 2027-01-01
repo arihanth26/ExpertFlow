@@ -94,7 +94,7 @@ def v1_development():
 def v2_correctness():
     v = json.load(open("results/v2/correctness/verdict.json"))
     return dict(outcome=v["outcome"], D4={k: x["D4"] for k, x in v["D"].items()}, M1=v["M1"], backend=v["backend"],
-                v1_replication=v["v1_replication_ep_bf16_vs_S16"], H={k: x["status"] for k, x in v["H"].items() if isinstance(x, dict)})
+                v1_replication=v["v1_replication_ep_bf16_vs_S16"], H={k: x["status"] for k, x in v["H"].items() if isinstance(x, dict) and "status" in x})
 
 
 def arms_of(block):
