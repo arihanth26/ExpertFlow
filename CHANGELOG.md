@@ -20,6 +20,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Container recipe (`Dockerfile`) and HPC instructions for Apptainer and Singularity (`docs/container.md`).
 - Developer documentation: installation, hardware, models, configuration, architecture, troubleshooting, limitations.
 - Public API contract types in `expertflow/api_types.py` shared by the Python API, CLI, server and benchmark tools.
+- Experimental, opt-in fixed-capacity MoE execution (`MoEConfig.execution="fixedcap"`, runner arm field `exec`): token-level
+  dispatch with in-band metadata and equal-split all-to-all, no count exchange and no per-layer host sync, count-free
+  replica choice including the `lookup` and `whole_uniform` tables. Defaults are unchanged. See `docs/engine-fixedcap.md`.
 
 ### Changed
 
