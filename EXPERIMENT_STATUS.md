@@ -1,6 +1,6 @@
 # Experiment status
 
-Updated 2027-01-01 00:05 US Eastern (10:35 India).
+Updated 2027-01-01 03:15 US Eastern (13:45 India).
 
 ## V1 (frozen; nothing here may be changed)
 
@@ -34,8 +34,16 @@ Start times for pending jobs depend on Blackwell slices being freed; the schedul
 | 8158307 | ef2-Bscr4r | Rerun (release v2-dispatch-9eef361-p1: launcher-only change), running since 23:04 / 09:34 |
 | 8156461..64 | ef2-Bbud1..4 | Completed 21:40 to 21:56 |
 | 8156465..69 | ef2-Bswp1..5 | Completed 22:03 to 22:36 |
-| 8158448 | ef2-pipe-expand | Pending on 8158307: writes B-expand plan (pre-registered 3 percent rule, seeds 12 and 13), submits one job per shard, then the freeze job |
-| (later) | ef2-pipe-freeze, ef2-C1..n | Freeze (PREREGISTRATION.md rule), fresh pool (data/v2c), finalize, C-1 then the rest afterok C-1 |
+| 8158448 | ef2-pipe-expand | Completed: B-expand plan (all scenarios picked), 10 shard jobs |
+| 8158685..94 | ef2-Bexp1..10 | Completed |
+| 8158695 | ef2-pipe-freeze | Failed in fresh_data after writing the freeze draft: prompts contain U+2028, which `str.splitlines` splits (docs/FAILURES.md) |
+| 8162198 | ef2-pipe-freeze | Completed 03:00 / 13:30 on release v2-dispatch-655a027-p2 (fresh_data fix only): draft kept, fresh pool, finalize, C jobs submitted |
+| 8162227 | ef2-C1 | Running since 03:00 / 13:30 |
+| 8162228..36 | ef2-C2..10 | Pending afterok C1 |
+
+Freeze (rule in PREREGISTRATION.md, before any V2-C data): `v2-primary-auto`, geometric mean 1.026 against
+v1-primary over 24 development blocks, worst scenario 1.163, so the worst-case bound was not met by any arm and the
+rule freezes the best one anyway. No V2 policy was faster than V1 primary on development data.
 
 Trust checks (JOBS.md): Triton selftest n_fail 0; every V2 arm at or below the v1-primary-batch1 noise floor
 (KL 0.0030, 3 non-tie flips) in v2a-equiv, waterfill arms 2 non-tie flips (so ineligible under the freeze rule);
@@ -51,3 +59,21 @@ runs are dominated by noise; conclusions wait for B-expand repeats.
 |---|---|---|---|
 | 8158523 | ef-sdk-gpu | 4 x H100/H200 (HX00), 2 h | Pending (Priority): pytest gpu (tiny + Qwen), torchrun examples 2 and 4 GPUs, handoff CUDA parity and lookup timing, serving benchmark 1 GPU |
 | 8158409 | ef2-cifull | CPU | Completed: V3 CI and check.sh |
+| 8158792 | ef3-baseline-smoke | 1 x HX00, 40 min | Pending (Priority): vLLM and ExpertFlow HTTP smoke, rescore and crosscheck |
+| 8160650..53 | ef3-fc1..4 | Blackwell MIG 2g.48gb x 8 | Completed 01:26 to 02:24 / 11:56 to 12:54 (release v3-c4efadf) |
+
+V3 fixed-capacity development comparison (run v3-fc-bw; Qwen3-30B-A3B, 8 ranks of Blackwell MIG 2g.48gb, budget 16,
+fixed-work sets natural, rank-hot and skew-moderate with seeds 41 to 43; ratio elapsed / v1-primary,
+`python -m expertflow.v2.analyze_b --prefix v3fc-set-`; 95 percent stratified block bootstrap):
+
+| Arm | n | Elapsed ratio | 95% CI | Worst scenario | ITL p99 | E2E p99 | Equivalence |
+|---|---|---|---|---|---|---|---|
+| fc-primary | 9 | 0.736 | 0.703 to 0.767 | 0.758 | 0.782 | 0.733 | exact (KL 0, 0 flips) |
+| fc-whole_uniform | 9 | 0.734 | 0.710 to 0.757 | 0.762 | 0.828 | 0.731 | exact (KL 0, 0 flips) |
+| fc-lookup | 9 | 0.728 | 0.700 to 0.755 | 0.752 | 0.812 | 0.726 | 2 non-tie flips (ineligible under the V2 rule) |
+| v2-primary-auto | 9 | 1.039 | 1.027 to 1.052 | 1.056 | 0.860 | 1.037 | exact |
+
+Drift check: Spearman(position, log ratio) 0.041 over 36. This is development data on one hardware type, three seeds
+per scenario, and not a held-out result; the three burst blocks use an arrival rate and are excluded from the elapsed
+ratio. Capacity is at least the local token count, so fixedcap never drops tokens; the gain matches the profile,
+where the count exchange and host sync were the largest per-layer costs.

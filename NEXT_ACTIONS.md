@@ -1,15 +1,16 @@
 # Next actions
 
-Updated 2027-01-01 00:05 US Eastern (10:35 India).
+Updated 2027-01-01 03:15 US Eastern (13:45 India).
 
-1. When B-screen-4 (8158307) ends: the chained job 8158448 writes and submits B-expand, then the freeze job (freeze,
-   fresh pool, finalize, V2-C submission). Check each stage's ledger line and the freeze selection.
-2. Analyze V2-B with repeats (paired by set, geometric mean ratios with bootstrap intervals); commit via
-   `python -m expertflow.v2.export` (scrubbed) and regenerate site data.
-3. SDK, server, examples and handoff lookup timing on full GPUs: job 8158523. Record results in docs and RELEASE_CHECKLIST.
-4. Merge agent branches into v3 after review and PACE CI: v3-engine, v3-baseline, v3-site3, v3-paper.
-5. Submit the V3 engine development comparison (fixedcap vs V1/V2 primary) on Blackwell, then on full H100/H200.
-6. External baseline campaign (vLLM) on full GPUs with matched settings.
-7. Mixtral V2/V3 check; hardware generalization on full GPUs with P2P recorded.
-8. Freeze V3 rules before any fresh held-out V3 evaluation.
-9. Push to main only after full CI passes on v3 (push to main is authorized; Pages, PyPI and releases are not).
+1. V2-C (8162227..36): when done, run the sealed V2-C verdict under the pre-registered rule; export results with
+   `python -m expertflow.v2.export`; update site, paper and status files.
+2. Full CI on v3 HEAD (merge of v3-baseline); if it passes, push v3 to main (authorized) and rebuild gh-pages.
+3. V3 fixedcap: write and commit a V3 freeze rule (arm, metric, bound) in PREREGISTRATION.md before any fresh
+   held-out fixedcap evaluation; then run it on Blackwell and on full H100/H200.
+4. SDK, server, examples and handoff lookup timing on full GPUs: job 8158523 (pending). Its HTTP step uses
+   `--max-concurrency 1`, so it checks function, not batching speed.
+5. External baselines: smoke 8158792 (pending), then the vLLM / ExpertFlow / HF reference campaign on H200
+   (docs/baselines.md). SGLang needs a decision: no release matches the installed torch.
+6. Mixtral check; hardware generalization on full GPUs with P2P recorded.
+7. User decisions pending: PyPI name (expertflow is taken), license for lab/gate.py, project name collision with
+   arXiv 2410.17954 and 2510.26730, SGLang install approach.
