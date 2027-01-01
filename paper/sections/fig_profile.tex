@@ -1,0 +1,34 @@
+% Decode phase profile, grouped from Table~\ref{tab:profile} (results/v2/dev/blocks/v2a-profile-decode.json).
+% Categorical slots 1 to 6 of the validated default palette, fixed order.
+\definecolor{s1}{HTML}{257DE0}\definecolor{s2}{HTML}{F47230}\definecolor{s3}{HTML}{00B894}
+\definecolor{s4}{HTML}{F2A600}\definecolor{s5}{HTML}{EE7FAC}\definecolor{s6}{HTML}{008A17}
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  xbar stacked, bar width=9pt, width=0.88\linewidth, height=40mm,
+  xmin=0, xmax=7.4, xlabel={mean GPU time per layer (ms)},
+  symbolic y coords={V2 wf-global,V1 wf-global,V1 primary}, ytick=data, y dir=normal,
+  tick label style={font=\scriptsize}, label style={font=\scriptsize},
+  axis x line*=bottom, axis y line*=left, xmajorgrids, grid style={draw=black!12},
+  every axis plot/.append style={draw=white, line width=0.8pt},
+  legend style={font=\tiny, at={(0.5,1.03)}, anchor=south, legend columns=2, draw=none},
+  legend cell align=left, enlarge y limits=0.3,
+  clip=false]
+\addplot[fill=s1] coordinates {(0.132,V1 primary) (0.838,V1 wf-global) (0.905,V2 wf-global)};
+\addplot[fill=s2] coordinates {(0.277,V1 primary) (2.667,V1 wf-global) (0.086,V2 wf-global)};
+\addplot[fill=s3] coordinates {(0.756,V1 primary) (1.229,V1 wf-global) (0.471,V2 wf-global)};
+\addplot[fill=s4] coordinates {(0.707,V1 primary) (0.598,V1 wf-global) (0.704,V2 wf-global)};
+\addplot[fill=s5] coordinates {(0.828,V1 primary) (0.911,V1 wf-global) (0.945,V2 wf-global)};
+\addplot[fill=s6] coordinates {(0.033,V1 primary) (0.035,V1 wf-global) (0.034,V2 wf-global)};
+\legend{router and info, decide and pack, count exchange and sync, token all-to-alls, permute and compute, combine}
+\node[font=\tiny, anchor=west] at (axis cs:2.733,V1 primary) {2.73};
+\node[font=\tiny, anchor=west] at (axis cs:6.278,V1 wf-global) {6.28};
+\node[font=\tiny, anchor=west] at (axis cs:3.145,V2 wf-global) {3.14};
+\end{axis}
+\end{tikzpicture}
+\caption{Decode layer time by phase group\devnote{} (1 to 16 tokens per rank, mean over 8 ranks),
+from the values in Table~\ref{tab:profile}. V1 water-filling spends most of its extra time in the
+decision; V2 removes that cost but pays for the fresh all-gather in the info phase.}
+\label{fig:profile}
+\end{figure}

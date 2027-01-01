@@ -1,0 +1,71 @@
+\section{System architecture}
+\label{sec:arch}
+
+\paragraph{Engine layout.} \EF{} builds the Hugging Face model on the meta device, loads all
+non-expert weights on every rank, reads only the rank's own expert tensors from the
+\texttt{safetensors} shards into fused per-slot buffers ($[S, 2I, H]$ for gate and up projections,
+$[S, H, I]$ for down projections), and replaces each MoE block with a distributed layer
+(\artifact{EPMoE} in \artifact{expertflow/ep.py}). Attention, norms, routers and the language-model
+head are replicated, and every rank keeps the KV cache of its own requests. Two serving loops share
+this model: the research engine (\artifact{expertflow/engine.py}), which produced every measurement
+in this paper and uses open-loop arrivals, static batching per rank and greedy decoding with fixed
+output lengths so that all compared arms get identical work; and the public runtime used by the
+Python API, the command line and an OpenAI-compatible HTTP server, which admits requests
+dynamically and has so far been tested only on CPU. Idle ranks in the research engine run empty MoE
+steps so that collectives stay matched.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[node distance=1.5mm, every node/.style={font=\scriptsize},
+  box/.style={draw, rounded corners=1pt, minimum height=4.2mm, inner sep=2pt, align=center, text width=20mm},
+  arr/.style={-{Latex[length=1.5mm]}}]
+\node[box] (r) {router (fp32 top-$k$)};
+\node[box, below=of r] (i) {info (optional count gather)};
+\node[box, below=of i] (d) {decide (replica choice)};
+\node[box, below=of d] (p) {pack by (rank, slot)};
+\node[box, below=of p, fill=pendingbg] (c) {count all-to-all\\+ host sync};
+\node[box, right=9mm of r] (x) {token all-to-all};
+\node[box, below=of x] (q) {receive permute};
+\node[box, below=of q] (e) {expert FFN per slot};
+\node[box, below=of e] (b) {return all-to-all};
+\node[box, below=of b] (m) {fp32 weighted combine};
+\draw[arr] (r) -- (i); \draw[arr] (i) -- (d); \draw[arr] (d) -- (p); \draw[arr] (p) -- (c);
+\draw[arr] (c.east) -- ++(2mm,0) |- (x.west);
+\draw[arr] (x) -- (q); \draw[arr] (q) -- (e); \draw[arr] (e) -- (b); \draw[arr] (b) -- (m);
+\end{tikzpicture}
+\caption{Phases of one MoE layer step (\artifact{PHASES} in \artifact{expertflow/ep.py}). The
+shaded phase holds the only host synchronization per layer: the sizes of the variable token
+all-to-all are read on the host. V3 targets this phase (Section~\ref{sec:v3}).}
+\label{fig:phases}
+\end{figure}
+
+\paragraph{MoE layer phases.} Figure~\ref{fig:phases} shows one layer step. The router computes
+fp32 softmax probabilities and top-$k$ experts with renormalized weights. An optional information
+phase all-gathers per-expert counts for policies that need global demand. The decision phase picks a
+copy for every assignment; packing sorts assignments by (destination rank, slot). Ranks exchange
+per-(rank, slot) counts with an all-to-all, copy the split sizes to the host (the one host
+synchronization per layer), exchange hidden states, permute received rows by slot, run
+$\mathrm{down}(\mathrm{silu}(\mathrm{gate}(x)) \odot \mathrm{up}(x))$ per slot, return results and
+combine them in the router's order with fp32 accumulation. The replica choice never changes which
+expert processes a token, its weights or the combine order; this invariant is what the correctness
+tests check.
+
+\paragraph{Placement and migration.} Placement policies (\artifact{expertflow/placement.py}) are
+uniform, prefix-fit greedy replication from calibration counts, an EPLB-style replicate-and-pack
+\citep{eplb}, and a peak-load placement, with an exact min-max load computation by flow for small
+checks. A placement controller (\artifact{expertflow/controller.py}) moves weights only if the
+predicted saving over a horizon exceeds the measured cost of moving them. Migration is two-phase:
+\emph{stage} copies changed slots into separate buffers with point-to-point transfers and verifies
+checksums on every rank; \emph{commit} installs them between steps; any rank failure rolls every
+rank back to the old placement.
+
+\paragraph{Profiling.} With profiling enabled each phase boundary records a CUDA event and a host
+timestamp, optionally NVTX ranges and kernel counts; a detailed mode splits phases (for example the
+host synchronization and the receive permutation). Per-call records are drained once per step so
+profiling does not add synchronizations inside a layer. With profiling off no events are recorded.
+
+\paragraph{Evaluation pipeline and gate.} Experiments are content-addressed plans of blocks
+(\artifact{expertflow/plans.py}). A runner executes blocks inside a cluster allocation, writes one
+result file per block atomically and resumes after interruption. Summaries, the development freeze
+(\artifact{expertflow/select.py}) and the sealed gate are computed from these files; raw records stay
+out of the repository because they contain per-item answers and host names.

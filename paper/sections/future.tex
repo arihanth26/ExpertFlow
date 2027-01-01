@@ -1,0 +1,21 @@
+\section{Future work}
+\label{sec:future}
+
+\begin{itemize}
+\item Complete the registered V2 path: expansion seeds, freeze, fresh pool and the V2-C decision.
+\item Implement and measure the V3 synchronization-free fixed-capacity path
+(Section~\ref{sec:v3}), which addresses the largest non-compute term in the profile.
+\item Time the count-free V3 choices (local-first lookup, whole-expert maps) on GPU, where they
+remove the decision and information terms entirely.
+\item Replace the two-term V1 model with Equation~\eqref{eq:cost} in the placement controller, with
+fitted $a$, $b$, $c$ and synchronization terms, and report its prediction error.
+\item Repeat the study on full GPUs with NVLink and on two nodes, with one hardware type per
+campaign, and compare with vLLM and SGLang under the same workloads.
+\item Extend the exact bounds to the slot term, for example with an integer program on small
+instances, to measure how far activated-expert-aware policies \citep{ma2025metro} are from optimal
+on recorded routes.
+\end{itemize}
+
+\section*{Acknowledgements and availability}
+The code, result summaries and the scripts that regenerate every number in this draft are in the
+\EF{} repository under the Apache 2.0 license. Model weights and datasets are not redistributed.

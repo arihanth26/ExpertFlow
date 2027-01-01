@@ -1,0 +1,79 @@
+\section{Reproducibility}
+\label{app:repro}
+
+\paragraph{Artifacts behind each table.}
+\begin{center}
+\scriptsize
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}lp{0.62\linewidth}@{}}
+\toprule
+item & committed source \\
+\midrule
+Table~\ref{tab:v1dev}, stage M, controller & \artifact{results/summary/qwen-779f909bdab24e00/frozen.json}, \artifact{calibration.json} \\
+Table~\ref{tab:sealed}, gate verdict & \artifact{results/summary/qwen-779f909bdab24e00/pairs.csv}, \artifact{gate.json} \\
+Table~\ref{tab:quality} & \artifact{results/summary/qwen-779f909bdab24e00/quality.json} \\
+Table~\ref{tab:correctness} & \artifact{results/v2/correctness/verdict.json}; rules in \artifact{docs/correctness.md} \\
+Mixtral & \artifact{results/summary/mixtral-554eff0839c67293/sets.csv}, \artifact{calibration.json}, \artifact{equivalence.json} \\
+Table~\ref{tab:profile}, cost coefficients & \artifact{results/v2/dev/blocks/v2a-profile-decode.json}, \artifact{results/v2/dev/calib/cost_v2.json} \\
+Table~\ref{tab:microbench}, probes & \artifact{results/v2/dev/a0/microbench.json}, \artifact{topo_nccl.json}, \artifact{topo_static.json}, \artifact{selftest_triton.json} \\
+Table~\ref{tab:screen}, sweeps, V2 equivalence & \artifact{results/v2/dev/blocks/v2b-*.json}, \artifact{v2a-equiv.json}; hashes in \artifact{results/v2/dev/MANIFEST.json} \\
+Table~\ref{tab:replay} & \artifact{paper/data/replay/bounds.csv} and \artifact{screen.csv}, regenerated from \artifact{site/data/replay/*.json} \\
+all derived numbers & \artifact{paper/data/numbers.json} from \artifact{paper/scripts/paper_numbers.py} \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{center}
+
+\paragraph{Recomputing the numbers.} From the repository root, on any machine with Python 3.11 and
+NumPy (no GPU):
+\begin{verbatim}
+python paper/scripts/paper_numbers.py \
+    --out paper/data/numbers.json
+python -m expertflow.replay_screen \
+    --out out/screen
+python -m expertflow.dispatch_audit \
+    --out out/audit
+\end{verbatim}
+
+\paragraph{V1 campaign.} With a source checkout and a Slurm cluster (\artifact{docs/configuration.md}):
+\begin{verbatim}
+pip install -e ".[dev]"
+ef prepare    # pinned datasets
+ef plan       # content-addressed plans
+ef submit     # sharded Slurm jobs
+ef status
+ef collect
+ef summarize  # summaries, freeze, gate
+\end{verbatim}
+The summarize step runs the predeclared gate script (\artifact{gate.py}, included unchanged) on the
+generated \artifact{pairs.csv}.
+
+\paragraph{Correctness diagnostic.} Phase 1 on a CPU node
+(\artifact{slurm/v2/diag-phase1-cpu.sbatch}), Phase 2 on 8 GPUs or MIG slices
+(\artifact{slurm/v2/diag-phase2-gpu.sbatch}); the verdict is written by Phase 2 and can be recomputed
+with \texttt{python -m expertflow.diagnostics.verdict}.
+
+\paragraph{V2.} Job definitions, exports and the A0, A1, A2, B-screen, B-sweep, B-budget and
+B-expand commands are in \artifact{expertflow/v2/JOBS.md}; the freeze, fresh pool, finalization and
+analysis commands for V2-C are
+\begin{verbatim}
+python -m expertflow.v2.plans_v2c freeze ...
+python -m expertflow.v2.fresh_data ...
+python -m expertflow.v2.plans_v2c finalize ...
+python -m expertflow.v2.plans_v2c analyze ...
+\end{verbatim}
+with arguments as listed there. Every model job runs through \artifact{slurm/run.sbatch} and the
+block runner, so a resubmission skips blocks whose result file carries a matching block hash.
+
+\paragraph{Seeds and splits.} V1 development sets use seeds 1 to 3; sealed sets use seeds 1001 to
+1010 per class and 2000 for the load sweep; Mixtral sets 3001 to 3005; the correctness batch input
+uses seed 7 on the calibration split. V2 screening uses seed 11, sweeps 21, budgets 31 and the
+profile 101; V2-C uses seeds 5001 to 5010 on the fresh pool (split salt \texttt{expertflow-v2c-2027},
+15 percent calibration, 85 percent evaluation). Bootstrap seeds are 20261229 (V1) and 20270104
+(V2-C).
+
+\paragraph{Software and hardware.} Section~\ref{sec:impl} lists the versions recorded in the V2
+artifacts and the probe results. Model revisions are pinned in \artifact{expertflow/plans.py}.
+Host names in committed summaries are replaced by anonymous labels; raw per-block records are not
+published because they contain per-item answers and host names.
+
+\paragraph{Pending artifacts.} Each \emph{Pending} box names the artifact it needs; the list is
+maintained in \artifact{paper/README.md}.

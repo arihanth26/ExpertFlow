@@ -1,0 +1,46 @@
+\section{Implementation}
+\label{sec:impl}
+
+\paragraph{Fused dispatch kernels.} V1 water-filling issues hundreds of small kernels per layer
+(375 in the V2 microbenchmark at 128 tokens, Table~\ref{tab:microbench}). V2 replaces the decide and
+pack chain with two Triton \citep{tillet2019triton} kernels (\artifact{expertflow/kernels/dispatch_kernels.py}).
+\emph{Plan} runs as one program: it computes the cumulative allocation $\mathrm{cumA}[E, M]$ from
+counts or a host table, writes this rank's per-(rank, slot) send counts directly into the count
+all-to-all payload, computes bucket starts for a counting sort, and optionally appends the expert
+histogram that other ranks use for tables. \emph{Assign} runs one program per expert: it computes
+each assignment's occurrence within its expert, its replica, destination key and send position
+(equal to a stable sort by key), and the inverse map from send position to token for the pack
+gather. An equivalent pure PyTorch path is selected when Triton is unavailable. All arithmetic that
+device code must agree on (allocation, assignment, packing) is integer; both backends are checked
+for exact equality with the NumPy reference \artifact{plan_ref}. On the measured hardware the
+self-test passed all 1,944 generated cases with zero failures
+(\artifact{results/v2/dev/a0/selftest_triton.json}).
+
+\paragraph{Collectives.} Counts and hidden states move with NCCL variable all-to-all (\artifact{all_to_all_single} with split sizes), counts for global policies with
+\artifact{all_gather_into_tensor}, and migration with batched point-to-point operations. The gloo
+backend runs the same code on CPU for tests. An optional debug mode all-reduces a
+(layer, step, call) triple at every layer to detect collective misalignment across ranks.
+
+\paragraph{Host synchronization.} The variable all-to-all needs split sizes on the host, so every
+policy pays one device-to-host copy per layer; V2 appends the piggybacked histogram to the same copy
+instead of adding one. The exact greedy reference adds a host round trip. The adaptive gate uses
+only host-side values that every rank computes identically, so it adds no synchronization.
+
+\paragraph{Expert compute.} Expert FFNs run per slot with PyTorch linear layers (the V1 loop), as
+two padded batched GEMMs when padding waste is bounded (\emph{auto}), or with a grouped GEMM when the
+installed PyTorch provides one. There are no custom grouped-GEMM kernels.
+
+\paragraph{MIG specifics.} All measurements use NVIDIA Multi-Instance GPU
+\citep{nvidiamig} slices of RTX PRO 6000 Blackwell Server Edition cards, profile 2g.48gb (47.4 GB,
+94 SMs, compute capability 12.0 as recorded in \artifact{results/v2/dev/a0/topo_static.json}). Each
+rank needs its own slice UUID and NCCL's multi-rank-per-device flag. CUDA reported peer access for
+only one of the 28 slice pairs in the V2 allocation. The repository documents that traffic between
+slices goes through host shared memory; the NCCL transport summary in the committed probe is empty,
+so we have not confirmed the transport independently. Board power is shared between slices, so energy
+per run is reported as unavailable. Device-local copy bandwidth was about 681 GB/s per slice in the
+static probe. The conclusions in this paper are about this configuration and should not be
+transferred to GPUs with NVLink or PCIe peer-to-peer without measurement.
+
+\paragraph{Software.} PyTorch 2.14.0 with CUDA 13.0, Triton 3.8.0 and NCCL 2.30.7 are recorded in the
+V2 artifacts; the package requires Python 3.11 or later and Transformers 5.25 or later. The V1 summaries do not record library versions; they record a code
+hash per block.

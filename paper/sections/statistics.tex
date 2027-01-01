@@ -1,0 +1,29 @@
+\section{Statistical analysis}
+\label{sec:stats}
+
+\paragraph{Unit and pairing.} Each matched set contributes one paired observation per comparison:
+the ratio or relative saving of the candidate's fixed-work (or completion) time over the
+reference's in the same set. Steps, layers and tokens inside a set are correlated through the shared
+batch and arrival process and are never used as replicates. For latency tails, p95 and p99 are
+reported only with at least 20 and 100 samples respectively.
+
+\paragraph{Intervals.} V1 development and sealed gates use percentile intervals from 10,000 paired
+bootstrap resamples, stratified by workload class with equal weight per class (seed 20261229). The
+V2-C primary comparison uses a percentile bootstrap over its 10 sets of the geometric mean ratio
+(seed 20270104). Secondary V2-C comparisons are adjusted with Holm's procedure.
+
+\paragraph{Counts.} Top-1 flips are treated as Poisson counts; allowances are exact
+97.5 percent upper limits \citep{garwood1936fiducial} ($U(9) = 17.08$, $U(27) = 39.28$). Near ties
+are defined on float32 logits in the V2 reference, because a 0.05 margin is below the bfloat16
+spacing for logits above 8 (0.0625 in $[8, 16)$), so the V1 definition on bfloat16 logits excluded
+only exact ties.
+
+\paragraph{What the V1 numbers support.} The sealed gate verdict is \emph{reject\_invalid}; no
+speed conclusion follows from it by its own rules. The descriptive sealed ratios (slower in 27 of 30
+sets) agree in direction with stage D, where the intervals for round robin at budget 16 excluded
+zero. The stage D and M intervals come from 3 sets per class and should be read as development
+evidence. The V2 screening numbers come from one seed per scenario and carry no interval.
+
+\paragraph{Multiplicity and selection.} V1 development compared many arms and selected one; the
+sealed split exists to remove the resulting optimism, and it was used once. V2 repeats this
+structure with a fresh pool (V2-C) because V2 development reused the V1 development prompts.

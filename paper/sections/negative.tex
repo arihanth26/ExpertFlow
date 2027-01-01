@@ -1,0 +1,35 @@
+\section{Negative findings and corrections}
+\label{sec:negative}
+
+We report these because they bound what the platform has shown and because several were caught only
+by the predeclared checks.
+
+\begin{enumerate}
+\item \textbf{Less imbalance was not faster.} On the tested hardware every policy that reduced
+token imbalance (water-filling, greedy, round robin, local) was slower than primary dispatch, and
+water-filling roughly doubled fixed-work time (Table~\ref{tab:v1dev}). The V2 profile attributes
+this to decision cost, extra active slots and the extra collective (Table~\ref{tab:profile}).
+\item \textbf{The sealed V1 comparison was rejected.} The gate returned \emph{reject\_invalid}
+because the stock equivalence check failed. The later diagnostic shows the failure came from the
+bfloat16 reference, but the verdict was not changed.
+\item \textbf{The V1 cost model did not explain layer time} ($R^2 = 0.009$ for Qwen, with a negative
+per-assignment slope). The model ignored active slots and synchronization, which the V2 profile
+shows to be large.
+\item \textbf{Moving weights never paid.} The measured break-even horizon (2.3 million steps) was
+four orders of magnitude longer than demand persistence (128 steps); no controller preset
+qualified.
+\item \textbf{No V2 arm beat V1 primary in single-seed screening} (Table~\ref{tab:screen}); repeats
+are pending.
+\item \textbf{Forecasting load did not help the tested decision rules} on recorded routes
+(Section~\ref{sec:res-replay}).
+\item \textbf{Defects that affected results}, all recorded in \artifact{docs/FAILURES.md}: the gate
+input flags were once written as latency values instead of 0 or 1 (the gate refused the file), and
+incomplete sealed sets were silently truncated to the smallest class, both fixed in the reporting
+code only; the first freeze picked a challenger identical to the baseline, making the sealed run an
+A/A test, whose blocks were archived as a null check before the rule was fixed; a lockstep drain bug
+in the quality runner hung the full MMLU block until fixed; the first equivalence run lacked a stock
+reference because of a missing package; and HellaSwag record identifiers were not unique, so V1
+HellaSwag covers 7,685 of 8,035 rows for both arms. V2 environment incidents (a full home quota that
+broke Triton's cache, a fixed rendezvous port that collided on a shared node) cost queue time but no
+results.
+\end{enumerate}

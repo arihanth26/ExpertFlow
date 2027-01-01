@@ -1,0 +1,411 @@
+\section{Results}
+\label{sec:results}
+
+All numbers in this section are read from committed files; Appendix~\ref{app:repro} lists the file
+for each table and the script that recomputes them (\artifact{paper/scripts/paper_numbers.py}).
+Numbers marked \devnote{} are development measurements from single runs: they are selection data,
+biased upward by selection, and support no decision.
+
+\subsection{Hardware}
+\label{sec:hardware}
+Every GPU measurement used NVIDIA RTX PRO 6000 Blackwell Server Edition cards partitioned into MIG
+2g.48gb slices on a single node of a shared academic cluster: 8 slices for Qwen3-30B-A3B (V1 and V2)
+and 4 for Mixtral-8x7B (V1). One slice is one rank. A card with an uncorrectable ECC error was
+excluded. The V1 summaries record the device name; the V2 artifacts additionally record the probe
+results summarized in Section~\ref{sec:impl}. The V2 job plan (\artifact{expertflow/v2/JOBS.md})
+and the V2 registration name full H100 or H200 GPUs as the intended hardware, but the committed V2
+development artifacts were measured on the same MIG configuration as V1.
+
+\pending{Full-GPU hardware generalization: the same V1 primary and V2 arms on 8 full GPUs with
+NVLink (H100 or H200), one hardware type per campaign. Needed artifact: a V2 run directory for the
+full-GPU type with the A0 probe, calibration, equivalence and screening blocks.}
+
+\subsection{V1 development: balance versus time}
+\label{sec:res-v1dev}
+
+Table~\ref{tab:v1dev} shows stage D, where dispatch policies ran on a fixed prefix-fit placement
+against the hash policy as reference. Water-filling reduced the load imbalance (busiest rank over
+mean rank load) by 9 to 19 percent with fresh or local counts, and the exact greedy reference by 12
+to 15 percent, yet all of them roughly doubled fixed-work completion time. Round robin and local
+reduced imbalance by at most 3.4 percent and were 5 to 7 percent slower. The primary policy, which
+\emph{increased} imbalance by 14 to 23 percent because it never uses replicas, was the only arm faster
+than hash (3.4 percent at budget 16, where it qualified and was selected; 6.7 percent at budget 32,
+where it did not qualify under the predeclared rules). Over all nine development sets of each budget,
+including open-loop sets, water-filling with global counts took 1.71 to 1.73 times the time of hash.
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}llrrl@{}}
+\toprule
+$B$ & arm & time saving \% [95\% CI] & imbal.\ \% & qual. \\
+\midrule
+16 & primary & $+3.39$ [$+2.60$, $+4.10$] & $+13.98$ & yes \\
+16 & round robin & $-5.54$ [$-6.15$, $-5.06$] & $-1.55$ & no \\
+16 & local & $-7.01$ [$-7.88$, $-6.23$] & $-0.96$ & no \\
+16 & waterfill global & $-106.72$ [$-107.30$, $-106.38$] & $-14.03$ & no \\
+16 & waterfill local & $-103.40$ [$-104.59$, $-102.43$] & $-9.22$ & no \\
+16 & waterfill stale & $-123.35$ [$-124.51$, $-121.81$] & $-1.90$ & no \\
+16 & greedy (host) & $-94.33$ [$-94.96$, $-93.10$] & $-12.16$ & no \\
+\midrule
+32 & primary & $+6.67$ [$+2.07$, $+9.48$] & $+23.09$ & no \\
+32 & round robin & $-5.37$ [$-17.10$, $+2.34$] & $-3.39$ & no \\
+32 & local & $-6.02$ [$-11.71$, $+0.10$] & $-1.40$ & no \\
+32 & waterfill global & $-104.33$ [$-111.19$, $-100.57$] & $-18.90$ & no \\
+32 & waterfill local & $-95.86$ [$-101.48$, $-87.98$] & $-14.30$ & no \\
+32 & waterfill stale & $-104.72$ [$-111.41$, $-100.03$] & $-1.32$ & no \\
+32 & greedy (host) & $-108.15$ [$-109.87$, $-105.17$] & $-15.23$ & no \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\caption{V1 stage D, Qwen3-30B-A3B, 8 MIG slices, prefix-fit placement with $B$ extra slots,
+reference = hash dispatch. Time saving is $100(1 - t_\text{arm}/t_\text{hash})$ on fixed-work sets
+with a paired bootstrap interval; imbalance change is the relative change of mean
+busiest-over-mean rank load. Source: \artifact{results/summary/qwen-*/frozen.json}.}
+\label{tab:v1dev}
+\end{table}
+
+Stage M found no placement or controller that qualified: relative to prefix-fit placement, uniform,
+EPLB-style and peak placements changed fixed-work time by $-0.19$ to $-0.53$ percent with intervals
+containing zero, and the three active controller presets were 1.8 to 1.9 percent slower. The
+controller itself explains why moving weights did not pay here. Calibration measured a migration
+cost of 2,073 ms and a predicted saving of 0.0009 ms per step, a break-even horizon of 2.3 million
+steps, while the measured demand persistence was 128 steps (the overlap of the 16 hottest experts
+between steps fell from 0.64 at a lag of one step to 0.49 at a lag of 128), so the controller left the map
+unchanged. For Mixtral the break-even horizon was 622,546 steps.
+
+The two-term V1 cost model fitted the calibration data poorly: $R^2 = 0.009$ for Qwen (72,960
+layer steps, mean absolute error 1.0 ms, and a negative per-assignment coefficient) and
+$R^2 = 0.018$ for Mixtral. The busiest rank's assignment count and remote count do not explain
+per-layer time on this hardware; Section~\ref{sec:res-v2} shows which terms do.
+
+\subsection{V1 sealed evaluation}
+\label{sec:res-sealed}
+
+Because nothing qualified, the frozen configuration was the static baseline (uniform placement,
+16 extra slots, primary dispatch), and the labeled diagnostic challenger was round-robin dispatch on
+the same placement. All 30 sealed pairs and all four final-split quality blocks completed. The gate
+returned \emph{reject\_invalid}: the full-model equivalence check of the expert-parallel model
+against the stock bfloat16 reference found 21 non-near-tie top-1 flips against an allowance of
+17.08 (Section~\ref{sec:res-correctness}), and the gate rejects any comparison with a failed
+correctness flag before it looks at timing. This verdict stands; no rule was changed afterwards.
+
+Descriptively (Table~\ref{tab:sealed}), the challenger was slower in 27 of 30 sets, with a
+geometric-mean fixed-work or completion time ratio of 1.081, consistent with stage D.
+
+\begin{table}[t]
+\centering
+\small
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}lrrrr@{}}
+\toprule
+class & $n$ & time ratio (gm) & range & slower \\
+\midrule
+fixed & 10 & 1.0914 & 1.033 to 1.170 & 10 \\
+stable & 10 & 1.0780 & 0.930 to 1.277 & 8 \\
+shift & 10 & 1.0748 & 0.903 to 1.116 & 9 \\
+all & 30 & 1.0814 & & 27 \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\caption{Sealed V1 comparison, round-robin challenger over static primary baseline, descriptive
+only (the gate verdict is \emph{reject\_invalid}). Geometric means of per-set time ratios; p95
+latency ratios were 1.108, 1.071 and 1.093 by class. Source:
+\artifact{results/summary/qwen-*/pairs.csv}.}
+\label{tab:sealed}
+\end{table}
+
+Sealed quality (Table~\ref{tab:quality}) was non-inferior on all four tasks within the predeclared
+margins. HellaSwag covers 7,685 of 8,035 rows because the upstream record identifier used as a key
+is not unique (Section~\ref{sec:negative}); both arms see the same 7,685 items. HumanEval was not
+run because executing generated code needs an authorized sandbox.
+
+\begin{table}[t]
+\centering
+\small
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}lrrrl@{}}
+\toprule
+task & $n$ & baseline & challenger & paired diff.\ [95\% CI] \\
+\midrule
+MMLU acc. & 11,229 & 0.8189 & 0.8206 & $+0.17$ pp [$-0.02$, $+0.37$] \\
+HellaSwag acc. & 7,685 & 0.6066 & 0.6061 & $-0.05$ pp [$-0.25$, $+0.14$] \\
+GSM8K EM & 1,035 & 0.9140 & 0.9169 & $+0.29$ pp [$-0.58$, $+1.16$] \\
+WikiText-2 ppl & 298,646 tok. & 7.6236 & 7.6243 & rel.\ $+8.6 \times 10^{-5}$ \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\caption{Sealed final-split quality; all non-inferior. Source:
+\artifact{results/summary/qwen-*/quality.json}.}
+\label{tab:quality}
+\end{table}
+
+\pending{Sealed load sweep (stage L: stable arrivals at 25, 50, 100 and 125 percent of capacity,
+one set per load). The blocks completed and appear in \artifact{sets.csv}, but they are outside the
+gate's primary comparison and this draft has not yet analysed them.}
+
+\subsection{Numerical correctness}
+\label{sec:res-correctness}
+
+The correctness diagnostic ran after the sealed evaluation with its rules committed in advance.
+Its outcome is M2: the V1 reference methodology was inadequate and there is no implementation
+defect (\artifact{results/v2/correctness/verdict.json}). All harness checks passed. In float32 the
+engine matched stock float32 with 0 non-near-tie flips (allowed 3) and mean KL
+$5.8 \times 10^{-11}$ for primary dispatch ($5.7 \times 10^{-11}$ for round robin), per-layer
+relative errors stayed below about $10^{-6}$ through all 48 layers (maximum free-running relative
+error $8.6 \times 10^{-7}$ at the last layer), and router choices matched exactly.
+
+\begin{table}[t]
+\centering
+\small
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}lrr@{}}
+\toprule
+against stock float32 (1,014 positions) & flips & mean KL \\
+\midrule
+EP float32, primary & 0 & $5.8 \times 10^{-11}$ \\
+EP float32, round robin & 0 & $5.7 \times 10^{-11}$ \\
+EP bfloat16, primary & 17 & 0.0021 \\
+EP bfloat16, round robin & 18 & 0.0018 \\
+EP bfloat16, batch of one & 18 & 0.0022 \\
+EP bfloat16, strict reductions & 22 & 0.0025 \\
+stock bfloat16 (V1 reference construction) & 27 & 0.0022 \\
+\midrule
+control: stock fp32 eager vs.\ sdpa & 0 & $3.1 \times 10^{-12}$ \\
+control: stock bf16 eager vs.\ sdpa & 19 & 0.0025 \\
+V1 replication: EP bf16 vs.\ stock bf16 & 15 & 0.0028 \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\caption{Correctness diagnostic (outcome M2). Flips are top-1 disagreements outside near ties
+defined on float32 logits. Source: \artifact{results/v2/correctness/verdict.json}.}
+\label{tab:correctness}
+\end{table}
+
+Every bfloat16 engine variant is at least as close to float32 truth as stock bfloat16 (17 to 22
+flips against 27; rule M1, Poisson bound 39.3), and stock bfloat16 is no closer than the engine
+(rule M2). Changing only the attention backend of the stock bfloat16 model already produces 19
+flips. The V1 bound of 17.08 came from the engine's own batching noise (9 flips), while the
+bfloat16 reference itself differs from float32 truth by 27 flips, so V1 compared two independently
+rounded bfloat16 computations against a bound that ignored the reference's error. V1 remains
+recorded as failed with this explanation attached; V2 uses stock float32 as the reference.
+
+\subsection{Mixtral cross-check}
+\label{sec:res-mixtral}
+On 4 slices with 4 extra slots (the smallest feasible equal-slot budget for 8 experts on 4 ranks),
+water-filling dispatch over the replica baseline with hash dispatch reduced imbalance by 13 to 16
+percent and took 2.38 times as long on fixed work and 1.90 times on shift arrivals (5 sets each).
+Adding the placement controller did not change this (2.43 and 1.93). Removing replicas entirely
+was faster than the hash replica baseline (ratios 0.93 and 0.97). The Mixtral equivalence block had
+no stock reference (the model needs more than one slice), so only agreement between dispatch
+policies was checked (4 to 7 flips against a batch noise floor of 9).
+
+\pending{Mixtral on the V2 pipeline (calibration, equivalence against stock float32, screening) on
+the V2 hardware. Needed artifact: a Mixtral V2 run directory under \artifact{results/v2/}.}
+
+\subsection{V2 development: where the layer time goes}
+\label{sec:res-v2}
+
+The V2 development artifacts (\artifact{results/v2/dev/}) were measured on the same 8-slice MIG
+configuration. Table~\ref{tab:profile} shows the decode phase profile for batches of 1 to 16
+tokens per rank, the bucket with most calls, averaged over ranks.
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}lrrrr@{}}
+\toprule
+phase (ms) & V1 primary & V1 hash & V1 wf-global & V2 wf-global \\
+\midrule
+router & 0.117 & 0.117 & 0.119 & 0.119 \\
+info (count, gather) & 0.015 & 0.015 & 0.719 & 0.786 \\
+decide & 0.097 & 0.127 & 2.500 & 0.073 \\
+pack & 0.180 & 0.179 & 0.167 & 0.013 \\
+count all-to-all & 0.705 & 0.661 & 1.172 & 0.399 \\
+host sync & 0.051 & 0.052 & 0.057 & 0.072 \\
+token all-to-all & 0.262 & 0.259 & 0.220 & 0.247 \\
+receive permute & 0.092 & 0.092 & 0.090 & 0.104 \\
+expert compute & 0.736 & 0.814 & 0.821 & 0.841 \\
+return all-to-all & 0.445 & 0.396 & 0.378 & 0.457 \\
+combine & 0.033 & 0.034 & 0.035 & 0.034 \\
+\midrule
+total & 2.733 & 2.747 & 6.278 & 3.144 \\
+active slots per rank & 12.81 & 14.60 & 14.49 & 14.51 \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\caption{Decode profile\devnote, Qwen3-30B-A3B, budget 16, 1 to 16 tokens per rank (38,928 layer
+calls per arm, about 11.6 tokens per rank), mean GPU time per phase averaged over the 8 ranks.
+For water-filling, info is the local count (0.104 and 0.102) plus the fresh all-gather (0.615
+and 0.684); V2 decide is plan plus assign.
+Source: \artifact{results/v2/dev/blocks/v2a-profile-decode.json}.}
+\label{tab:profile}
+\end{table}
+
+\input{sections/fig_profile}
+
+Four observations follow (see also Figure~\ref{fig:profile}).
+\emph{(i)} Expert compute and the two token all-to-alls are about half of a primary decode layer;
+the count all-to-all, which moves 1,152 bytes per rank, takes 0.71 ms although the same collective
+took 0.035 ms in isolation on this hardware (\artifact{results/v2/dev/a0/topo_nccl.json}), and a
+host synchronization round trip measured 0.93 ms. We read this as the count exchange absorbing the
+arrival skew between ranks, since it is the first collective each rank reaches after its own router
+and decision work; when V2 water-filling adds an all-gather before it, the all-gather takes 0.68 ms
+and the count exchange shrinks to 0.40 ms. We have not isolated the skew directly.
+\emph{(ii)} Hash dispatch activates 14 percent more slots per rank than primary (14.60 against 12.81)
+and its expert compute is 11 percent longer, which matches the V1 finding that primary beat hash.
+\emph{(iii)} The V1 water-filling decision costs 2.5 ms per layer at decode, more than the whole
+expert computation, which explains its doubled completion time. \emph{(iv)} The fused V2 decision
+costs 0.07 ms, but fresh global information still costs an all-gather, and V2 water-filling
+remained 15 percent slower than V1 primary per layer in this bucket.
+
+The fitted V2 coefficients (\artifact{results/v2/dev/calib/cost_v2.json}) are $a = 56.4\,\mu$s per
+active slot, $b = 0.034\,\mu$s per assignment, $c = 0.39\,\mu$s per remote assignment,
+$T_\text{decide} = 24.6\,\mu$s and $T_\text{info} = 751\,\mu$s for the fresh all-gather. At decode
+batch sizes one active slot costs as much as about 1,700 assignments, so any policy that spreads an
+expert over additional copies pays roughly $a$ per newly activated slot, and a policy that needs
+fresh global counts must save about 0.75 ms per layer before it breaks even. The artifact stores
+the coefficients but not the fit statistics.
+
+\pending{Fit quality of the V2 cost model (residuals and $R^2$ on held-out profile calls) and its
+prediction error per arm. Needed: fit statistics written next to \artifact{calib/cost_v2.json}.}
+
+\paragraph{Decision cost in isolation.} Table~\ref{tab:microbench} shows the decision microbenchmark
+on one slice with synthetic Zipf(1.1) routing. Triton reduces the V2 water-filling decision from 143
+to 7 kernel launches and to 0.13 ms at 128 tokens, but at 16,384 tokens the Triton path (2.04 ms)
+is slower than the PyTorch path (about 1.0 to 2.0 ms), so the backend choice matters for prefill.
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}llrrrr@{}}
+\toprule
+& & \multicolumn{2}{c}{$T = 128$} & \multicolumn{2}{c}{$T = 16{,}384$} \\
+policy & backend & ms & kernels & ms & kernels \\
+\midrule
+V1 primary & torch & 0.047 & 4 & 0.042 & 4 \\
+V1 hash & torch & 0.061 & 6 & 0.058 & 6 \\
+V1 round robin & torch & 0.209 & 21 & 0.356 & 38 \\
+V1 local & torch & 0.277 & 27 & 0.377 & 44 \\
+V1 waterfill global & torch & 3.909 & 375 & 4.175 & 392 \\
+V2 primary & triton & 0.131 & 7 & 2.044 & 8 \\
+V2 waterfill global & torch & 1.652 & 143 & 1.996 & 171 \\
+V2 waterfill global & triton & 0.131 & 7 & 2.045 & 8 \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\caption{Decision time\devnote{} on one MIG slice, budget 16, $k = 8$, synthetic Zipf(1.1) routing,
+one measurement per configuration. Source: \artifact{results/v2/dev/a0/microbench.json}.}
+\label{tab:microbench}
+\end{table}
+
+\paragraph{V2 screening.} Table~\ref{tab:screen} summarizes the single-seed screening of 11 arms over
+9 scenarios at budget 16. No V2 arm had a geometric-mean fixed-work ratio below 1.00 against V1
+primary; the fused primary arms were closest (1.006 and 1.022), and V1 water-filling took twice as
+long. In the shift scenario every V2 arm and V1 hash were 7 to 18 percent faster than V1 primary,
+and in the rank-split scenario V1 hash was 23 percent faster; single sets can move by this much, so
+these are candidates for the repeats that the registered expansion step runs, not findings. Across
+18 sweep blocks (batch 4 and 64, prefill-heavy, short prompts, arrival rates, budgets 0 to 64), the
+only V2 ratio below 1.00 was fused primary at 100 percent load (0.977). Two prefill blocks contained
+isolated slow runs (ratios 2.05 and 2.35) whose cause is not yet known.
+
+\begin{table}[t]
+\centering
+\small
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}lrrr@{}}
+\toprule
+arm & ratio (gm) & range & faster \\
+\midrule
+V1 hash & 0.978 & 0.771 to 1.100 & 4/9 \\
+V2 primary, compute auto & 1.006 & 0.895 to 1.115 & 4/9 \\
+V2 primary & 1.022 & 0.923 to 1.175 & 6/9 \\
+V2 remap\_local (EMA) & 1.066 & 0.821 to 1.289 & 2/9 \\
+V2 remap (EMA) & 1.072 & 0.826 to 1.185 & 1/9 \\
+V2 adaptive & 1.076 & 0.827 to 1.161 & 1/9 \\
+V2 split (EMA) & 1.088 & 0.900 to 1.221 & 2/9 \\
+V2 adaptive, compute auto & 1.090 & 0.840 to 1.298 & 1/9 \\
+V2 waterfill global & 1.104 & 0.867 to 1.304 & 1/9 \\
+V1 waterfill global & 2.007 & 1.382 to 2.213 & 0/9 \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\caption{V2 screening\devnote: fixed-work elapsed time over V1 primary in the same block, seed 11,
+scenarios uniform, natural, skew mild, moderate and severe, rank-hot, rank-split, burst and shift.
+Source: \artifact{results/v2/dev/blocks/v2b-screen-*.json}.}
+\label{tab:screen}
+\end{table}
+
+\paragraph{V2 equivalence.} Against the V1 primary path on 333 positions, the water-filling arms had
+2 non-near-tie flips and mean KL 0.0028, inside the batch-of-one noise floor of the same block
+(3 flips, KL 0.0030). Fused primary, remap, remap\_local, split and adaptive arms produced logits
+identical to V1 primary (KL 0, maximum absolute difference 0). The block records which mode each arm
+executed: remap used its table in 47 of 96 layer calls, while remap\_local, split and adaptive
+executed only the primary mode in this short block (tables not yet warm, or the adaptive gate
+closed under prior costs). Their identity with V1 primary therefore says nothing yet about their
+table-driven paths.
+
+\pending{V2 Wave B expansion (additional seeds for scenarios where any V2 arm moved fixed-work time
+by more than 3 percent), the remaining shift and drift screening block, the V2 freeze
+(\artifact{frozen_v2.json}) and the held-out V2-C evaluation on the fresh pool. The headline V2
+claim is the V2-C primary comparison and its decision; nothing in this subsection substitutes for
+it.}
+
+\subsection{CPU replay on recorded routes}
+\label{sec:res-replay}
+
+The replay uses the router choices recorded during the V1 demonstration block for Qwen3-30B-A3B:
+three scenarios (single request, burst, stream) with 21 requests in total, layers 0, 16, 32 and 47,
+8 source ranks and a prefix-fit placement with 16 extra slots; 712 non-empty layer steps and 38,176
+assignments. The replay reconstructed all recorded hash destinations exactly. We regenerated the
+outputs from the committed traces on a cluster CPU node: the summary file \artifact{screen.csv} is
+byte-identical to the one supplied with the V3 handoff, and \artifact{bounds.csv} agrees in every
+integer column (\artifact{paper/data/replay/}). Table~\ref{tab:replay} gives the stream scenario.
+These are counts on fixed routes, not timings, and the traces are small and correlated.
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}lrrrr@{}}
+\toprule
+policy & peak sum & remote & active & opt.\ steps \\
+\midrule
+exact minimum & 4,611 & 24,420 & & \\
+min.\ peak at min.\ remote & 4,951 & 24,420 & & \\
+\midrule
+primary & 6,077 & 25,487 & 17,074 & 42 \\
+hash & 5,746 & 25,483 & 17,647 & 44 \\
+round robin & 5,511 & 25,431 & 18,475 & 59 \\
+local & 5,616 & \textbf{24,420} & 18,407 & 54 \\
+lookup (V3) & 5,622 & \textbf{24,420} & 18,336 & 48 \\
+whole-expert, uniform (V3) & 5,639 & 25,526 & 17,074 & 69 \\
+whole-expert, 8-step prior (V3) & 5,538 & 25,373 & 17,074 & 84 \\
+V2 alloc, local counts & 5,274 & 25,366 & 18,162 & 77 \\
+V2 alloc, global counts & 5,045 & 25,281 & 17,992 & 162 \\
+V1 waterfill, global & \textbf{4,647} & 25,294 & 17,938 & 328 \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\caption{Replay of the stream trace (360 layer steps, 28,992 assignments). Peak sum: sum over layer
+steps of the busiest rank's assignments. Remote: assignments executed off their source rank.
+Active: sum of active slots. Optimal steps: steps at the exact minimum peak. Source:
+\artifact{paper/data/replay/bounds.csv}, regenerated by \artifact{expertflow/dispatch_audit.py}.}
+\label{tab:replay}
+\end{table}
+
+On the stream trace global water-filling comes within 0.8 percent of the exact minimum summed peak
+(4,647 against 4,611) and is optimal in 328 of 360 steps, but it sends 874 more assignments off
+their source rank than necessary. Local and the count-free lookup attain the exact minimum remote
+traffic (24,420), with summed peaks 13 to 14 percent above the minimum peak at minimum remote. The
+two objectives conflict: no policy is close to both. Whole-expert maps keep the active-slot count of
+primary (17,074) while lowering the summed peak by 7 to 9 percent; the forecast-driven rules that
+also kept 17,074 active slots changed the summed peak by less than 1 percent. The burst and single scenarios show the same ordering
+(water-filling peak 1,320 against a minimum of 1,309 on burst, 417 against 416 on single; local and
+lookup at the minimum remote traffic on both). Predicting the next step's per-rank load shares from
+history did not help decisions: on stream, the mean total-variation error of the best predictors
+(exponential moving average with $\alpha = 0.25$, 0.132; mean of the last 16 steps, 0.132) improved
+on a uniform guess (0.165), but every forecast-driven rule had both a higher summed peak and more
+remote assignments than local. The
+Section~\ref{sec:res-v2} profile implies that even the best peak reduction in this table is worth
+less per layer than one extra all-gather on this hardware.
+
+\pending{GPU timing of local-first lookup and whole-expert maps against V1 primary and hash on the
+V2 hardware, and replay on larger fresh traces that cover all 48 layers.}
+
+\subsection{External baselines}
+\label{sec:res-external}
+\pending{vLLM and SGLang serving the same model revision on the same hardware, with their native
+expert parallelism, under the same open-loop workloads, reported with the same latency metrics and
+SLO attainment. These comparisons have not been run; no claim relative to either system is made.}

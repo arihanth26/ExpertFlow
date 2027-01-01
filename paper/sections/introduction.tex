@@ -1,0 +1,61 @@
+\section{Introduction}
+\label{sec:intro}
+
+Sparse Mixture-of-Experts layers route each token to a few of many feed-forward experts
+\citep{shazeer2017outrageously,lepikhin2021gshard,fedus2022switch,du2022glam}. When a model is too
+large for one device, expert parallelism places different experts on different GPUs and exchanges
+hidden states with all-to-all collectives before and after the expert computation
+\citep{lepikhin2021gshard,rajbhandari2022deepspeedmoe,hwang2023tutel}. Routing is skewed, so in
+every layer some GPUs receive more work than others, and the collective that ends the layer waits
+for the slowest one. Serving systems therefore replicate popular experts and spread their tokens over
+the copies \citep{deepseekv3,eplb,he2022fastermoe,huang2023towards,han2025grace}.
+
+Redistribution is not free. Choosing a copy for each assignment costs device work and, for
+load-aware choices, information about other ranks' demand. Sending tokens to a copy on another GPU
+adds traffic that a local copy would have avoided. Splitting an expert's tokens over several copies
+can activate more expert slots, and in the memory-bound decode regime each active slot costs a read
+of its weights \citep{ma2025metro}. Moving weights to change the placement costs bandwidth and
+time. The research question of this work is therefore:
+
+\begin{quote}
+\emph{When does redistributing MoE computation pay for the cost of deciding, communicating and
+executing it?}
+\end{quote}
+
+We answer it with a measurement platform rather than with a single new policy. \EF{} is an
+expert-parallel inference engine in which the logical routing (which expert processes a token and
+with which gate weight) is never changed; only the physical copy that executes each assignment
+varies. This makes every policy comparison a comparison of the same function, checked against the
+stock Hugging Face implementation, and it lets us separate the effect of balance from the cost of
+achieving it.
+
+\paragraph{Contributions.} We state them conservatively; Section~\ref{sec:background} compares
+them with prior work.
+\begin{enumerate}
+\item An open-source expert-parallel engine for Qwen3-MoE and Mixtral checkpoints with data-parallel
+attention, replicated expert slots, six replica dispatch policies, a fused V2 dispatch pipeline
+whose Triton and PyTorch backends reproduce a NumPy integer reference exactly, and two-phase weight
+migration with rollback (Sections~\ref{sec:arch} to \ref{sec:impl}).
+\item A per-rank critical-path cost model with separate terms for active slots, assignments and
+remote traffic, fitted from per-phase GPU timings, and exact offline lower bounds on peak load,
+remote traffic and their combination for arbitrary replica placements, computed from Hall's
+condition (Section~\ref{sec:formulation}).
+\item An evaluation protocol with rules written before the data they judge: matched workload sets
+as the unit of analysis, a sealed test split, paired stratified bootstrap gates, predeclared
+numerical equivalence rules with exact Poisson bounds, and a fresh held-out prompt pool for V2
+(Sections~\ref{sec:method} and \ref{sec:stats}).
+\item A set of measured negative findings on one hardware configuration, with their mechanism:
+better token balance did not translate into faster serving, because decision cost, extra slot
+activation and, in our reading of the phase profile, synchronization around the count exchange
+outweighed it
+(Sections~\ref{sec:results} and \ref{sec:negative}).
+\end{enumerate}
+
+We do not claim a speedup. Every timed result in this draft comes from one single-node
+configuration of MIG slices that, with one exception among 28 pairs, lack peer-to-peer access, and
+the V2 and V3 evaluations that could change the conclusion are still pending. Where a measurement does not exist yet, the draft
+says so in a marked box.
+
+\paragraph{Naming.} Two unrelated MoE inference systems published as preprints also use the name
+ExpertFlow \citep{he2024expertflow,shen2025expertflow}; both address expert offloading and caching
+on memory-constrained GPUs, not expert-parallel replica dispatch.

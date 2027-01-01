@@ -1,0 +1,70 @@
+\documentclass[10pt,twocolumn]{article}
+
+% ==== packages
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=0.8in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{adjustbox}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\setlist{itemsep=1pt,topsep=3pt}
+
+% ==== macros
+% \pending{what}: a visible box marking a measurement that does not exist yet.
+\definecolor{pendingbg}{RGB}{255,243,205}
+\definecolor{pendingfr}{RGB}{180,120,0}
+\newcommand{\pending}[1]{%
+  \noindent\fcolorbox{pendingfr}{pendingbg}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{%
+  \small\textbf{Pending.} #1}}}
+% inline marker for a single missing value inside a table or sentence
+\newcommand{\tbd}{\colorbox{pendingbg}{\textsf{\scriptsize pending}}}
+% development measurement marker (single run, selection data, not a decision)
+\newcommand{\devnote}{\textsuperscript{\dag}}
+\DeclareRobustCommand{\artifact}[1]{\path{#1}}
+\newcommand{\EF}{ExpertFlow}
+\newtheorem{proposition}{Proposition}
+\newtheorem{definition}{Definition}
+
+\title{\EF: Communication-Aware Adaptive Expert Scheduling\\for Distributed Mixture-of-Experts Inference\\[4pt]
+\large Draft of 1 January 2027. Not submitted. Sections marked \emph{Pending} await measurements.}
+\author{The \EF{} Authors}
+\date{}
+
+\begin{document}
+\maketitle
+
+\input{sections/abstract}
+\input{sections/introduction}
+\input{sections/background}
+\input{sections/formulation}
+\input{sections/architecture}
+\input{sections/algorithms}
+\input{sections/implementation}
+\input{sections/methodology}
+\input{sections/results}
+\input{sections/ablations}
+\input{sections/statistics}
+\input{sections/negative}
+\input{sections/limitations}
+\input{sections/future}
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\appendix
+\input{sections/appendix}
+
+\end{document}
