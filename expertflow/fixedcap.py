@@ -124,6 +124,18 @@ class FixedCapConfig:
         return asdict(self)
 
 
+def _count(idx, n: int, weights=None):
+    """bincount with a fixed output size and no host synchronization (CUDA-graph capturable).
+
+    torch.bincount on CUDA reads the maximum index to size its result, which synchronizes with the host.
+    Indices must lie in [0, n). Integer counts unless weights are given (then float32).
+    """
+    idx = idx.reshape(-1).long()
+    if weights is None:
+        return torch.zeros(n, dtype=torch.long, device=idx.device).index_add_(0, idx, torch.ones_like(idx))
+    return torch.zeros(n, dtype=torch.float32, device=idx.device).index_add_(0, idx, weights.reshape(-1).to(torch.float32))
+
+
 def check_policy(execution: str, policy: str):
     if execution not in EXECS:
         raise ValueError(f"exec must be one of {EXECS}, got {execution!r}")
@@ -353,7 +365,7 @@ def expert_grouped(m, x, w, s1):
     k = s1.shape[1]
     key = torch.where(s1 > 0, s1 - 1, torch.full_like(s1, S)).reshape(-1).long()
     order = torch.argsort(key, stable=True)
-    offs = torch.bincount(key, minlength=S + 1)[:S].cumsum(0).to(torch.int32)
+    offs = _count(key, S + 1)[:S].cumsum(0).to(torch.int32)
     xs = x[order // k].contiguous()
     gm = torch._grouped_mm
     gu = gm(xs, m.w13.transpose(1, 2), offs=offs)
@@ -383,9 +395,9 @@ def _body(m, x, valid, C: int, step, tm):
     ids = topi.reshape(-1)
     if m.count_acc is not None:
         if valid is None:
-            m.count_acc += torch.bincount(ids, minlength=m.E)
+            m.count_acc += _count(ids, m.E)
         else:
-            m.count_acc += torch.bincount(ids, weights=valid.repeat_interleave(k).to(torch.float32), minlength=m.E).long()
+            m.count_acc += _count(ids, m.E, valid.repeat_interleave(k)).long()
     tm.mark("info")
     tok, base = _indices(m, N, k, x)
     dst, slot, _ = m.disp.choose(ids, ctx.rank, step, None, token_index=tok)
@@ -428,7 +440,7 @@ def _body(m, x, valid, C: int, step, tm):
     vec = None
     if cfg.stats:
         # device vector [tokens, sent_remote, own-rank rows received, slot counts (index 0 = unused)]; totals on host
-        sc = torch.bincount(s1.reshape(-1).long(), minlength=S + 1)
+        sc = _count(s1, S + 1)
         own = (s1[ctx.rank * C:(ctx.rank + 1) * C] > 0).sum()
         remote = dst != ctx.rank
         sent_remote = (remote if valid is None else remote & valid.repeat_interleave(k)).sum()

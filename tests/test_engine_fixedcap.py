@@ -155,3 +155,15 @@ def test_plan_generator_options(tmp_path):
     assert fc and all(a["fixedcap"].get("compute") == "fold" for a in fc)
     g = [a for a in fc if a["name"].startswith("B16-fc-lookup-graph")]
     assert g and all(a["fixedcap"]["graph"] and a["fixedcap"]["round"] == "pow2" for a in g)
+
+
+def test_count_matches_bincount_without_host_sync():
+    import torch
+    from expertflow.fixedcap import _count
+    g = torch.Generator().manual_seed(3)
+    for n in (1, 5, 19, 128):
+        idx = torch.randint(0, n, (257,), generator=g)
+        assert torch.equal(_count(idx, n), torch.bincount(idx, minlength=n))
+        w = torch.rand(257, generator=g)
+        assert torch.allclose(_count(idx, n, w), torch.bincount(idx, weights=w, minlength=n).float())
+    assert torch.equal(_count(torch.empty(0, dtype=torch.long), 4), torch.zeros(4, dtype=torch.long))
