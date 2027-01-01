@@ -28,6 +28,8 @@ def test_ratios_intervals_and_filters(tmp_path):
     assert np.isclose(x["geomean"], (1.2 * 1.2 * 1.0) ** (1 / 3))
     assert np.isclose(x["per_scenario"]["a"]["geomean"], 1.2) and np.isclose(x["worst_scenario"], 1.2)
     assert x["ci95"][0] <= x["geomean"] <= x["ci95"][1]
+    single = ab.summarize([b for b in blocks if b["seed"] == 11], n_boot=50)  # one block per scenario
+    assert single["arms"]["v2-x"]["elapsed"]["ci95"] is None
     assert np.isclose(res["arms"]["v2-y"]["itl_p99"]["geomean"], (0.8 * 0.8 * 1.0) ** (1 / 3))
     assert "v1-primary" not in res["arms"]
     assert -1.0 <= res["drift_spearman_position_vs_log_ratio"] <= 1.0

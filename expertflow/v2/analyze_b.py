@@ -64,8 +64,10 @@ def summarize(blocks: list[dict], n_boot: int = 10000, seed: int = 20270101) -> 
             for i in range(n_boot):
                 sample = np.concatenate([v[rng.integers(len(v), size=len(v))] for v in by.values()])
                 boots[i] = _gm(sample)
-            row[m] = dict(n=len(per), geomean=_gm([r for _, r in per]),
-                          ci95=[float(np.quantile(boots, 0.025)), float(np.quantile(boots, 0.975))],
+            # with one block per scenario the stratified bootstrap has no variability to resample: no interval
+            ci = ([float(np.quantile(boots, 0.025)), float(np.quantile(boots, 0.975))]
+                  if any(len(v) > 1 for v in by.values()) else None)
+            row[m] = dict(n=len(per), geomean=_gm([r for _, r in per]), ci95=ci,
                           per_scenario={s: dict(n=len(v), geomean=_gm(v)) for s, v in by.items()},
                           worst_scenario=max(_gm(v) for v in by.values()))
         res["arms"][arm] = row
@@ -95,8 +97,9 @@ def main(argv=None):
     print(f"{'arm':28s} {'n':>3s} {'elapsed gm':>10s} {'95% CI':>17s} {'worst sc':>8s} {'itl p99':>8s} {'e2e p99':>8s}")
     for arm, r in sorted(res["arms"].items(), key=lambda kv: kv[1].get("elapsed", {}).get("geomean", 9)):
         e = r.get("elapsed", {})
+        ci = f"[{e['ci95'][0]:.3f}, {e['ci95'][1]:.3f}]" if e.get("ci95") else "n/a (1 per sc)"
         print(f"{arm:28s} {e.get('n', 0):3d} {e.get('geomean', float('nan')):10.3f} "
-              f"[{e['ci95'][0]:.3f}, {e['ci95'][1]:.3f}] {e['worst_scenario']:8.3f} "
+              f"{ci:>17s} {e['worst_scenario']:8.3f} "
               f"{r.get('itl_p99', {}).get('geomean', float('nan')):8.3f} {r.get('e2e_p99', {}).get('geomean', float('nan')):8.3f}")
     if "drift_spearman_position_vs_log_ratio" in res:
         print(f"drift: spearman(position, log ratio) = {res['drift_spearman_position_vs_log_ratio']:.3f} over {res['drift_n']}")
