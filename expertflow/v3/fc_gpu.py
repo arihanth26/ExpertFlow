@@ -115,6 +115,9 @@ def equivalence(ctx):
                     got = m(xx)
                     st = read_stats([m])
                     row[f"{dt_name}_{pol}_{comp}"] = _gmax(_maxdiff(got, base), dev)
+                    if pol == "lookup":  # model-dtype partial sums on the return path
+                        mb = _layer(ctx, p, W13, W2, Wg, k, pol, "fixedcap", dt, compute=comp, combine_dtype="model")
+                        row[f"{dt_name}_{pol}_{comp}_modelcombine"] = _gmax(_maxdiff(mb(xx), base), dev)
                     if st and st[0].get("fc_compute") != comp:
                         row[f"{dt_name}_{pol}_{comp}_ran"] = st[0].get("fc_compute")
         out[f"T{T}"] = row
