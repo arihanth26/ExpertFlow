@@ -1,6 +1,6 @@
 # Experiment status
 
-Updated 2026-12-31 12:20 US Eastern (22:50 India).
+Updated 2026-12-31 21:15 US Eastern (2027-01-01 07:45 India).
 
 ## V1 (frozen; nothing here may be changed)
 
@@ -29,27 +29,23 @@ Start times for pending jobs depend on Blackwell slices being freed; the schedul
 | V2-C | Freeze, then held-out evaluation on fresh data; hardware generalization on full GPUs | After V2-B |
 | Release validation | API, streaming, server throughput and concurrency, cold and warm start, memory, stability | After the SDK and server land |
 
-## V2 jobs (queued 2026-12-31 11:15 Eastern, 21:45 India)
+## V2 jobs
 
-V1 finished at 11:49 Eastern, so V2 jobs were widened to H100, H200 or Blackwell MIG slices (whichever starts first)
-and the node with the ECC fault is excluded. A0 and A1 started at 12:05 Eastern (22:35 India) on Blackwell MIG
-2g.48gb slices, the V1 hardware; A2 and Wave B are pinned to the same type. Hardware generalization on full GPUs
-(H100/H200) is a separate later run. Correctness Phase 2 runs on Blackwell slices to match V1 exactly.
+First submission (11:15 Eastern) failed at 12:07 Eastern on a full home quota (Triton cache); see docs/FAILURES.md.
+Resubmitted 20:57 Eastern (07:27 India) with node-local caches, on H100, H200 or Blackwell MIG slices (whichever
+starts first; the ECC-fault node excluded). All ran on Blackwell MIG 2g.48gb slices, the V1 hardware.
 
-| Job | Name | Limit | Depends on | Content |
-|---|---|---|---|---|
-| 8146036 | ef2-diag-p1 | 3 h (CPU, cpu-gnr, 256 GB) | none | Stock HF fp32/bf16 references (correctness Phase 1) |
-| 8146037 | ef2-diag-p2 | 55 min (Blackwell slices) | afterok p1 | EP fp32/bf16 vs references, verdict (Phase 2) |
-| 8146157 | ef2-A0 | 40 min | running since 12:05 ET | Kernel self-test, GPU tests, topology and NCCL probe, dispatch microbenchmarks |
-| 8146158 | ef2-A1 | 60 min | running since 12:05 ET | Calibration, equivalence, decode profiling and cost-model fit |
-| 8146164 | ef2-A2 | 45 min | afterany A1 | Prefill profiling, kernel comparison |
-| 8146159..63 | ef2-Bscr1..5 | 60 min | afterok A1 | V2 policy screen across workloads |
-| 8146165..68 | ef2-Bbud1..4 | 50 min | afterok A1 | Replica budget sweep |
-| 8146169..73 | ef2-Bswp1..5 | 60 min | afterok A1 | Batch, length and rate sweeps |
+| Job | Name | Limit | State (Eastern / India) |
+|---|---|---|---|
+| 8156452 | ef2-diag-p1 | 3 h, 1 slice, 32 CPUs (CPU work) | Completed 21:03 / 07:33; all variants, nothing skipped |
+| 8146037 | ef2-diag-p2 | 55 min, 8 slices | Running since 21:03 / 07:33 |
+| 8156453, 8156533 | ef2-A0 | 40 min | Completed 21:04 / 07:34 (kernel self-tests pass, GPU tests pass, NCCL probe, 850 microbenchmark rows) |
+| 8156454 | ef2-A1 | 60 min | Completed 21:05 / 07:35 (calibration, equivalence, decode profiling) |
+| 8156460 | ef2-A2 | 45 min | Queued (cap) |
+| 8156455..59 | ef2-Bscr1..5 | 60 min | 1 and 2 running since 21:05 / 07:35; 3 to 5 queued |
+| 8156461..64 | ef2-Bbud1..4 | 50 min | Queued |
+| 8156465..69 | ef2-Bswp1..5 | 60 min | Queued |
 
-Estimates: A0 and A1 end by about 13:05 Eastern (23:35 India); A2 and Wave B then run at most about 4 at a time
-under the per-user cap, so Wave B ends roughly 16:30 to 18:00 Eastern (03:00 to 04:30 India, January 1) if Blackwell
-slices stay available.
-
-V2-C (freeze and held-out evaluation on fresh data) is prepared after Wave B screen results; its primary comparison is
-pre-registered before any Wave B result is read.
+At most about 4 jobs of 8 slices run at once under the per-user cap of 1920 running GPU-minutes. Estimated end of
+Wave B: about 01:30 to 02:30 Eastern on January 1 (12:00 to 13:00 India). V2-C (freeze and fresh held-out data,
+about 4 jobs) follows; hardware generalization on full H100/H200 GPUs is a separate run.
