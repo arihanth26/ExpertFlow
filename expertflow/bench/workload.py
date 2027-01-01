@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import random
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -83,16 +84,36 @@ def from_jsonl(path: str, n: Optional[int], output_len: int) -> list[Item]:
                  max_tokens=int(recs[i % len(recs)].get("max_tokens", output_len))) for i in range(n)]
 
 
-def poisson_arrivals(items: list[Item], rate: float, seed: int) -> list[Item]:
-    """Open-loop Poisson arrivals at ``rate`` requests/s (inf: all at t=0). First arrival at t=0."""
-    rng = random.Random(f"arrivals|{seed}")
+def shifting(n: int, lens: list[int], output_len: int, seed: int) -> list[Item]:
+    """A prompt-length shift trace: the items are split into ``len(lens)`` consecutive phases of (nearly) equal size
+    and phase j uses prompts of exactly ``lens[j]`` words. Output budgets are all ``output_len``."""
+    if not lens or any(x < 1 for x in lens):
+        raise ValueError("shift lengths must be positive integers")
+    rng = random.Random(f"shift|{seed}")
+    items = []
+    for i in range(n):
+        li = lens[min(len(lens) - 1, i * len(lens) // n)]
+        items.append(Item(i, prompt=" ".join(rng.choice(_VOCAB) for _ in range(li)), max_tokens=output_len))
+    return items
+
+
+def poisson_arrivals(items: list[Item], rate: float, seed: int, burstiness: float = 1.0) -> list[Item]:
+    """Open-loop arrivals at a mean of ``rate`` requests/s (inf: all at t=0). First arrival at t=0.
+
+    ``burstiness`` 1.0 gives Poisson arrivals (exponential gaps). Other values draw gaps from a gamma distribution
+    with shape ``burstiness`` and the same mean 1/rate, so the coefficient of variation is 1/sqrt(burstiness):
+    below 1 arrivals cluster into bursts, above 1 they are more regular. The Poisson case keeps its original random
+    stream, so existing workload hashes are unchanged."""
+    if not (burstiness > 0 and math.isfinite(burstiness)):
+        raise ValueError("burstiness must be a positive finite number")
+    rng = random.Random(f"arrivals|{seed}" if burstiness == 1.0 else f"arrivals|{seed}|gamma{burstiness!r}")
     t = 0.0
     for k, it in enumerate(items):
         if rate == float("inf"):
             it.arrival_s = 0.0
             continue
         if k > 0:
-            t += rng.expovariate(rate)
+            t += rng.expovariate(rate) if burstiness == 1.0 else rng.gammavariate(burstiness, 1.0 / (rate * burstiness))
         it.arrival_s = t
     return items
 
@@ -105,7 +126,11 @@ def workload_hash(items: list[Item]) -> str:
 
 
 def build(kind: str, n: int, input_len: int, output_len: int, jitter: float, seed: int,
-          dataset: Optional[str] = None) -> list[Item]:
+          dataset: Optional[str] = None, shift_lens: Optional[list[int]] = None) -> list[Item]:
+    if kind == "shift":
+        if not shift_lens:
+            raise ValueError("--workload shift needs --shift-lens L1,L2,...")
+        return shifting(n, list(shift_lens), output_len, seed)
     if kind == "fixed":
         return fixed(n, output_len)
     if kind == "synthetic":

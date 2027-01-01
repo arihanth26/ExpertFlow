@@ -42,8 +42,11 @@ def _as_engine_or_factory(obj: Any):
 def serve(engine_config_or_engine: Any, host: str = "127.0.0.1", port: int = 8000, api_key: Optional[str] = None,
           max_concurrency: int = 1, request_timeout_s: float = 600.0, max_queue: int = 64,
           insecure_no_auth: bool = False, drain_timeout_s: float = 30.0, model_name: Optional[str] = None,
-          log_level: str = "info", **settings_kw) -> None:
+          log_level: str = "info", port_file: Optional[str] = None, **settings_kw) -> None:
     """Serve an engine over HTTP (blocking). Binds 127.0.0.1 by default.
+
+    ``port=0`` lets the operating system choose a free port; the bound port is logged and, with ``port_file``,
+    written to that file before the engine starts loading (so a launcher can poll ``/ready`` without a port race).
 
     A non-loopback ``host`` requires ``api_key`` (or ``EXPERTFLOW_API_KEY``) unless ``insecure_no_auth=True``.
     ``engine_config_or_engine`` may be an engine object, an ``EngineConfig``, a dict of EngineConfig fields, a model
@@ -63,6 +66,21 @@ def serve(engine_config_or_engine: Any, host: str = "127.0.0.1", port: int = 800
     if not is_loopback(host) and not settings.api_key:
         log.warning("serving WITHOUT authentication on %s (--insecure-no-auth)", host)
     app = create_app(target, settings)
+    if port == 0 or port_file:
+        import socket  # noqa: PLC0415
+        sock = socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        sock.bind((host.strip("[]"), port))
+        sock.listen(2048)
+        bound = sock.getsockname()[1]
+        log.info("listening on %s port %d", host, bound)
+        if port_file:
+            with open(port_file, "w", encoding="utf-8") as f:
+                f.write(f"{bound}\n")
+        cfg = uvicorn.Config(app, log_level=log_level, timeout_graceful_shutdown=int(drain_timeout_s) or None,
+                             access_log=False)
+        uvicorn.Server(cfg).run(sockets=[sock])
+        return
     uvicorn.run(app, host=host, port=port, log_level=log_level, timeout_graceful_shutdown=int(drain_timeout_s) or None,
                 access_log=False)
 
@@ -85,7 +103,8 @@ def build_parser() -> argparse.ArgumentParser:
     m.add_argument("--fake-token-delay", type=float, default=0.01, help="FakeEngine seconds per token")
     s = p.add_argument_group("server")
     s.add_argument("--host", default="127.0.0.1")
-    s.add_argument("--port", type=int, default=8000)
+    s.add_argument("--port", type=int, default=8000, help="0 = a free port chosen by the operating system")
+    s.add_argument("--port-file", help="write the bound port to this file once the socket is bound")
     s.add_argument("--api-key-file", help="file containing the bearer token (preferred over --api-key)")
     s.add_argument("--api-key", help="bearer token (visible in the process list; prefer EXPERTFLOW_API_KEY)")
     s.add_argument("--insecure-no-auth", action="store_true",
@@ -125,7 +144,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         serve(target, host=a.host, port=a.port, api_key=key, insecure_no_auth=a.insecure_no_auth,
               max_concurrency=a.max_concurrency, max_queue=a.max_queue, request_timeout_s=a.request_timeout,
               drain_timeout_s=a.drain_timeout, model_name=a.served_model_name, log_level=a.log_level,
-              default_max_tokens=a.default_max_tokens)
+              default_max_tokens=a.default_max_tokens, port_file=a.port_file)
     except ConfigError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2

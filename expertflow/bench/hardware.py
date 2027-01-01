@@ -29,8 +29,9 @@ def _cuda_uuids() -> Optional[list[str]]:
 
 class GpuSampler:
     def __init__(self, nvml_indices: Optional[list[int]] = None, hz: float = 10.0):
-        """nvml_indices: explicit NVML device indices (HTTP mode on the server host); default: this process's
-        CUDA devices matched by UUID."""
+        """nvml_indices: explicit NVML device indices (HTTP mode on the server host), or "all" for every NVML device
+        this process can see (under Slurm cgroups: the job's GPUs); default: this process's CUDA devices matched by
+        UUID."""
         self.hz = hz
         self.handles: list = []
         self.names: list[str] = []
@@ -47,7 +48,9 @@ class GpuSampler:
             self.err = f"NVML not available ({type(e).__name__})"
             return
         try:
-            if nvml_indices is not None:
+            if nvml_indices == "all":
+                self.handles = [pynvml.nvmlDeviceGetHandleByIndex(i) for i in range(pynvml.nvmlDeviceGetCount())]
+            elif nvml_indices is not None:
                 self.handles = [pynvml.nvmlDeviceGetHandleByIndex(i) for i in nvml_indices]
             else:
                 uuids = _cuda_uuids()
