@@ -49,7 +49,7 @@ async function main() {
       const shot = path.join(SHOTS, `${label}-${p.replace('.html', '')}.png`);
       await page.screenshot({ path: shot, fullPage: true });
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      const wide = overflow > 1 ? await page.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1).slice(-3).map((e) => `${e.tagName.toLowerCase()}#${e.id}.${String(e.className).split(' ')[0]}:${Math.round(e.getBoundingClientRect().right)}`).join(' ')) : '';
+      const wide = overflow > 1 ? await page.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => { const W = window.innerWidth + 1; if (e.getBoundingClientRect().right <= W) return false; for (let p = e.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o !== 'visible') return false; } return e.parentElement.getBoundingClientRect().right <= W; }).slice(0, 4).map((e) => `${e.tagName.toLowerCase()}#${e.id}.${String(e.className).split(' ')[0]}:${Math.round(e.getBoundingClientRect().right)}`).join(' ')) : '';
       check(`${label} ${p}: no console or network errors`, errs.length === 0, errs.slice(0, 3).join(' | '));
       check(`${label} ${p}: no horizontal page overflow`, overflow <= 1, `overflow ${overflow}px ${wide}`);
       await page.close();
