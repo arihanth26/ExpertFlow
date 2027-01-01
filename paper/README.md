@@ -27,7 +27,10 @@ latexmk -pdf main.tex        # or: pdflatex main && bibtex main && pdflatex main
 ```
 
 Build outputs (including the PDF) are ignored by `paper/.gitignore` and must not be committed.
-Build status of the current draft is recorded in the commit log (`Paper: build ...` commits).
+Last build (commit recorded in the log, 2027-01-01): Tectonic 0.15.0 on a cluster CPU node; 17 pages;
+no undefined references or citations and no overfull boxes. BibTeX warns about an empty year for two
+software entries (EPLB, MIG user guide), which have no publication year. Tectonic reports a spurious
+"rerun seems needed" message caused by its bbl consistency check; the final log has no rerun request.
 
 Recompute the numbers (CPU only, no GPU, from the repository root):
 
