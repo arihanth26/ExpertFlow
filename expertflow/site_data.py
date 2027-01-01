@@ -335,6 +335,26 @@ def correctness(eq):
             "stock_device": eq.get("stock_device")}
 
 
+def diagnostic_v2(v):
+    """Compact view of the later correctness diagnostic (results/v2/correctness/verdict.json).
+
+    Separate evidence: it explains the V1 equivalence failure but never changes the frozen V1 decision."""
+    if not v:
+        return pending("No later correctness diagnostic recorded.")
+    d4 = ((v.get("D") or {}).get("ep-fp32-primary") or {}).get("D4") or {}
+    m1 = (v.get("M1") or {}).get("ep-bf16-primary") or {}
+    be = v.get("backend") or {}
+    rep = v.get("v1_replication_ep_bf16_vs_S16") or {}
+    return {"status": "ok", "outcome": v.get("outcome"),
+            "harness_ok": (v.get("H") or {}).get("status") == "pass",
+            "positions": ((v.get("H") or {}).get("n_valid") or {}).get("phase1"),
+            "fp32_flips": d4.get("flips"), "fp32_kl": d4.get("kl"),
+            "bf16_ep_flips": m1.get("F_e"), "bf16_stock_flips": m1.get("F_s"),
+            "bf16_ep_kl": _r(m1.get("K_e"), 6), "bf16_stock_kl": _r(m1.get("K_s"), 6),
+            "stock_backend_flips": (be.get("S16e_vs_S16") or {}).get("flips_nontie"),
+            "v1_replication_flips": rep.get("top1_disagree_nontie")}
+
+
 def calibration(cal):
     if not cal:
         return pending("No calibration record yet.")
@@ -708,6 +728,8 @@ def build(root, results_dir=None, out_dir=None, base="/ExpertFlow/", figures=Tru
     data = site / "data"
     data.mkdir(parents=True, exist_ok=True)
     index = _read_json(summary / "index.json") or {}
+    vfile = results / "v2" / "correctness" / "verdict.json"
+    diag = diagnostic_v2(_read_json(vfile) if vfile.exists() else None)
     runs = {}
     for run_id, meta in index.items():
         rd = summary / run_id
@@ -739,7 +761,8 @@ def build(root, results_dir=None, out_dir=None, base="/ExpertFlow/", figures=Tru
                    world=8 if model_key == "qwen" else 4,
                    sealed=dict(sealed, progress=sealed_progress(rows, quality, root),
                                quality_partial=(quality or {}).get("verdict") if quality else None),
-                   development=dc, correctness=correctness(eq), calibration=cal_d, payback=payback_curve(cal_d),
+                   development=dc, correctness=dict(correctness(eq), diagnostic=diag if model_key == "qwen" else None),
+                   calibration=cal_d, payback=payback_curve(cal_d),
                    quality_dev=quality_dev or pending("No development quality record."),
                    arms={})
         if model_key == "qwen":

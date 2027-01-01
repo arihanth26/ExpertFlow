@@ -438,6 +438,20 @@ def gen_q5(site):
                                            ("Mean KL", lambda r: f"{r['kl_mean']:.5f}", True), ("KL bound", lambda r: f"{r['kl_bound']:.5f}", True),
                                            ("Within bound", lambda r: "yes" if r["ok"] else '<b>no</b>', False)],
                                  caption="Teacher-forced next-token comparison. Bounds come from the measured batching noise floor.")))
+    dg = (q or {}).get("correctness", {}).get("diagnostic") or {}
+    if dg.get("status") == "ok":
+        parts.append(
+            '<div class="panel"><h3>Later diagnostic: why the original equivalence check failed</h3>'
+            f'<p class="small">Outcome: <b>{esc(dg["outcome"] or "")}</b>. Teacher-forced comparison over '
+            f'{dg["positions"]} positions against a float32 stock Hugging Face reference (harness checks '
+            f'{"passed" if dg["harness_ok"] else "did not pass"}).</p><ul class="small">'
+            f'<li>Distributed path in float32: {dg["fp32_flips"]} top-1 flips, mean KL {dg["fp32_kl"]:.1e}.</li>'
+            f'<li>In bfloat16: {dg["bf16_ep_flips"]} flips for the distributed path and {dg["bf16_stock_flips"]} for the '
+            f'stock model (mean KL {dg["bf16_ep_kl"]:.4f} and {dg["bf16_stock_kl"]:.4f}).</li>'
+            f'<li>The stock bfloat16 model alone differs by {dg["stock_backend_flips"]} flips when only its attention '
+            'backend changes, so a bfloat16 stock reference cannot certify equivalence at the original bound.</li></ul>'
+            '<p class="small muted">The decision rules were written before the diagnostic ran (docs/correctness.md). '
+            'This is separate evidence and does not change the frozen V1 result, which stays rejected.</p></div>')
     parts.append(_fig_or_pending(site, "quality-dev"))
     qd = q["quality_dev"].get("paired", {})
     if "wikitext2_ppl_rel" in qd:

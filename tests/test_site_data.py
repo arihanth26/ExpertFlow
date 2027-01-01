@@ -152,6 +152,21 @@ def test_completed_rejection_is_rendered(built):
     assert "Sealed quality runs are complete." in sp.gen_q5(site)
 
 
+def test_later_diagnostic_is_shown_without_changing_v1(built):
+    from expertflow import site_pages as sp
+    site, _ = built
+    q = sp.runs_by_model(site)["qwen"]
+    v = json.loads((ROOT / "results" / "v2" / "correctness" / "verdict.json").read_text())
+    dg = q["correctness"]["diagnostic"]
+    assert dg["status"] == "ok" and dg["outcome"] == v["outcome"]
+    assert dg["fp32_flips"] == v["D"]["ep-fp32-primary"]["D4"]["flips"]
+    assert dg["bf16_ep_flips"] == v["M1"]["ep-bf16-primary"]["F_e"]
+    assert dg["bf16_stock_flips"] == v["M1"]["ep-bf16-primary"]["F_s"]
+    assert q["sealed"]["decision"] == "reject_invalid"  # the later diagnostic never changes the frozen V1 decision
+    html = sp.gen_q5(site)
+    assert "Later diagnostic" in html and "stays rejected" in html
+
+
 def test_pending_rules():
     assert sd.check_gate(None)["status"] == "pending"
     rejected = sd.check_gate({"returncode": 0, "result": {"decision": "reject_invalid"}})
