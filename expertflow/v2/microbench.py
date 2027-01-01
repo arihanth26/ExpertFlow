@@ -220,6 +220,8 @@ def main(argv=None):
     a = ap.parse_args(argv)
     dev = torch.device(a.device)
     if dev.type == "cuda":
+        if dev.index is None:  # set_device needs an explicit index
+            dev = torch.device("cuda", torch.cuda.current_device())
         torch.cuda.set_device(dev)
     tokens = [int(t) for t in a.tokens.split(",")]
     budgets = [int(b) for b in a.budgets.split(",")]
