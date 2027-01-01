@@ -68,15 +68,28 @@ def leaks(text: str, user: str | None) -> list[str]:
     return found
 
 
+DROP_KEYS = ("raw",)  # per-request records: kept on the cluster (sha256 of each source file in the manifest)
+
+
+def _drop(x, keys):
+    if isinstance(x, dict):
+        return {k: _drop(v, keys) for k, v in x.items() if k not in keys}
+    if isinstance(x, list):
+        return [_drop(v, keys) for v in x]
+    return x
+
+
 def export(root: Path, out: Path, user: str | None) -> dict:
     sc = Scrubber(user)
-    manifest = {}
+    manifest, sources = {}, {}
     for src, dst, pattern in SELECT:
         for f in sorted((root / src).glob(pattern)):
             if ".failed." in f.name:  # failed attempts are recorded in docs/FAILURES.md, not exported
                 continue
-            data = sc.obj(json.loads(f.read_text()))
-            text = json.dumps(data, indent=1, sort_keys=True)
+            raw_bytes = f.read_bytes()
+            data = sc.obj(_drop(json.loads(raw_bytes), DROP_KEYS))
+            sources[f"{dst}/{f.name}"] = hashlib.sha256(raw_bytes).hexdigest()
+            text = json.dumps(data, indent=None, sort_keys=True, separators=(",", ":"))
             bad = leaks(text, user)
             if bad:
                 raise SystemExit(f"{f.name}: identifiers survive scrubbing: {sorted(set(bad))[:5]}")
@@ -84,9 +97,10 @@ def export(root: Path, out: Path, user: str | None) -> dict:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(text + "\n")
             manifest[f"{dst}/{f.name}"] = hashlib.sha256(target.read_bytes()).hexdigest()
-    (out / "MANIFEST.json").write_text(json.dumps(dict(files=manifest, note=(
-        "Development artifacts (calibration and development splits only). Host names, paths, user name and "
-        "device UUIDs replaced by placeholders; numbers unchanged.")), indent=1, sort_keys=True) + "\n")
+    (out / "MANIFEST.json").write_text(json.dumps(dict(files=manifest, source_sha256=sources, dropped_keys=list(DROP_KEYS),
+        note=("Development artifacts (calibration and development splits only). Host names, paths, user name and "
+              "device UUIDs replaced by placeholders; per-request 'raw' records dropped (source files hashed); "
+              "all other numbers unchanged.")), indent=1, sort_keys=True) + "\n")
     return manifest
 
 
