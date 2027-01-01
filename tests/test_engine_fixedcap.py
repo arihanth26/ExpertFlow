@@ -144,3 +144,14 @@ def test_runner_arm_fields_switch_execution():
     assert m.fc is not None and m.fc.max_tokens == 8 and m.disp.policy == "lookup" and ctx.fixedcap
     Runner.apply_arm(fake, dict(name="b", placement="keep", policy="primary"))  # arms without exec run the default path
     assert m.fc is None and not ctx.fixedcap and m.disp.policy == "primary"
+
+
+def test_plan_generator_options(tmp_path):
+    import json
+    from expertflow.v3 import plans_fc
+    jobs = plans_fc.write_all(tmp_path, compute="fold", graph=True)
+    arms = [a for j in jobs for b in json.loads((tmp_path / j["plan"]).read_text())["blocks"] for a in b.get("arms", [])]
+    fc = [a for a in arms if a.get("exec") == "fixedcap"]
+    assert fc and all(a["fixedcap"].get("compute") == "fold" for a in fc)
+    g = [a for a in fc if a["name"].startswith("B16-fc-lookup-graph")]
+    assert g and all(a["fixedcap"]["graph"] and a["fixedcap"]["round"] == "pow2" for a in g)

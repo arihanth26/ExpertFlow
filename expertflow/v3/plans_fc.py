@@ -11,6 +11,7 @@ Arms (budget 16, prefix-fit placement, identical for every arm):
   fc-primary            fixedcap, primary replica
   fc-lookup             fixedcap, local-first lookup table (expertflow/replica_lookup.py)
   fc-whole_uniform      fixedcap, one fixed copy per expert (expertflow/whole_expert.py, uniform prior)
+  fc-lookup-graph       optional (--graph): fc-lookup with per-layer CUDA graph replay, power-of-two capacity
 
 Blocks
   v3fc-calib      routing counts + capacity for this run directory (prefix placement, capN rates)
@@ -44,12 +45,13 @@ def _base(name, budget, policy, **kw):
     return dict(name=f"B{budget}-{name}", placement="prefix", extra=budget, policy=policy, **kw)
 
 
-def arms(budget=16, tf=False, compute="dense"):
+def arms(budget=16, tf=False, compute="dense", graph=False):
     fc = dict(max_tokens=512) if tf else {}
     if compute != "dense":
         fc["compute"] = compute
     sfx = "-tf" if tf else ""
-    return [
+    extra = [_base("fc-lookup-graph" + sfx, budget, "lookup", exec="fixedcap", fixedcap=dict(fc, graph=True, round="pow2"))] if graph else []
+    return extra + [
         _base("v1-primary", budget, "primary"),
         _base("v2-primary-auto", budget, "v2", v2=dict(mode="primary", compute="auto")),
         _base("fc-primary" + sfx, budget, "primary", exec="fixedcap", fixedcap=dict(fc)),
@@ -58,9 +60,9 @@ def arms(budget=16, tf=False, compute="dense"):
     ]
 
 
-def blocks(budget=16, compute="dense"):
-    a = arms(budget, compute=compute)
-    eq_arms = [x for x in a if x["name"] != f"B{budget}-v1-primary"] + [x for x in arms(budget, True, compute) if "fc-" in x["name"]]
+def blocks(budget=16, compute="dense", graph=False):
+    a = arms(budget, compute=compute, graph=graph)
+    eq_arms = [x for x in a if x["name"] != f"B{budget}-v1-primary"] + [x for x in arms(budget, True, compute, graph) if "fc-" in x["name"]]
     out = [
         dict(id="v3fc-calib", type="v2_calib", n=128, est_s=420, critical=True),
         dict(id="v3fc-equiv", type="v2_equivalence", n_seqs=8, seq_len=64, gen_len=48, arms=eq_arms,
@@ -93,11 +95,11 @@ def shard(bl, minutes=55, staging_min=10):
     return out
 
 
-def write_all(out_dir, minutes=55, compute="dense"):
+def write_all(out_dir, minutes=55, compute="dense", graph=False):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     jobs = []
-    for i, sh in enumerate(shard(blocks(compute=compute), minutes)):
+    for i, sh in enumerate(shard(blocks(compute=compute, graph=graph), minutes)):
         fn = f"qwen-v3fc-{i + 1}.json"
         (out / fn).write_text(json.dumps(plan_of(sh, "V3-fixedcap"), indent=1))
         jobs.append(dict(plan=fn, blocks=[b["id"] for b in sh], est_min=round(sum(b["est_s"] for b in sh) / 60, 1),
@@ -114,8 +116,9 @@ def main():
     w.add_argument("--minutes", type=float, default=55)
     w.add_argument("--compute", default="dense", choices=["dense", "fold", "grouped"],
                    help="fixedcap expert compute for every fc arm (pick from the GPU smoke microbenchmark)")
+    w.add_argument("--graph", action="store_true", help="add arm fc-lookup-graph (per-layer CUDA graph replay, pow2 capacity)")
     a = ap.parse_args()
-    print(json.dumps(write_all(a.out_dir, a.minutes, a.compute), indent=1))
+    print(json.dumps(write_all(a.out_dir, a.minutes, a.compute, a.graph), indent=1))
 
 
 if __name__ == "__main__":
