@@ -32,7 +32,9 @@ REPLAY_LAYERS = (0, 16, 32, 47)  # subsample of Qwen's 48 MoE layers kept in the
 PHASES = ("router", "info", "decide", "pack", "a2a_counts", "a2a_dispatch", "compute", "a2a_combine", "combine")
 PHASE_LABEL = {"router": "Router (choose experts)", "info": "Load info exchange", "decide": "Dispatch decision",
                "pack": "Pack tokens", "a2a_counts": "Exchange counts", "a2a_dispatch": "Send tokens",
-               "compute": "Expert compute", "a2a_combine": "Return results", "combine": "Weighted combine"}
+               "compute": "Expert compute", "a2a_combine": "Return results", "combine": "Weighted combine",
+               "host_sync": "Host sync (size the transfer)", "recv_perm": "Reorder received tokens",
+               "plan": "Plan (V2)", "assign": "Assign (V2)", "gather": "Gather counts (V2)"}
 POLICY_LABEL = {"primary": "Primary (ignore copies)", "hash": "Hash (vLLM-style)", "round_robin": "Round robin",
                 "local": "Local first", "greedy": "Exact greedy (CPU)", "waterfill-global": "Water-fill (GPU, global)",
                 "waterfill-local": "Water-fill (GPU, local info)", "waterfill-stale": "Water-fill (GPU, stale info)"}
@@ -370,7 +372,10 @@ def calibration(cal):
                            **{p: _r(pm[p]["mean"], 4) for p in PHASES if p in pm}))
     cost = cal.get("cost") or {}
     mig = cal.get("migration") or []
-    return {"status": "ok", "phases": phases,
+    fp = (cal.get("fixed/primary") or {}).get("moe") or {}
+    bpa = (fp["dispatch_bytes"] / fp["remote_assignments"]) if fp.get("dispatch_bytes") and fp.get("remote_assignments") else None
+    return {"status": "ok", "phases": phases, "bytes_per_remote_assignment": _r(bpa, 2),
+            "remote_fraction_primary": _r(fp.get("remote_fraction"), 4),
             "cost": {k: cost.get(k) for k in ("c0", "c1", "n0", "n1", "rho", "copy_GBps", "copy_fixed_ms",
                                               "expert_bytes", "source")},
             "fit": {k: (cost.get("fit_stats") or {}).get(k) for k in ("n", "mae_ms", "mape")},
@@ -630,6 +635,318 @@ def build_replay(demo_path: Path, out_dir: Path, run_id: str):
 
 
 # ----------------------------------------------------------------------------------------------
+# dispatch policies recomputed on the recorded routes (assignment counts only, never timings)
+
+POLICY_REPLAY_SCHEMA = "expertflow-policy-replay/1"
+REPLAY_POLICIES = ("primary", "hash", "round_robin", "local", "waterfill")
+REPLAY_POLICY_LABEL = {"primary": "Primary (ignore copies)", "hash": "Hash (vLLM-style, recorded)",
+                       "round_robin": "Round robin", "local": "Local first", "waterfill": "Water-fill (global counts)"}
+POLICY_REPLAY_METHOD = (
+    "Destinations are recomputed from the recorded router choices of the hash run with the NumPy reference "
+    "policies in expertflow/dispatch.py (dispatch_np) and the recorded copy map, as in expertflow/replay_screen.py. "
+    "The hash recomputation must reproduce the recorded destinations exactly. Values are token-expert assignment "
+    "counts per GPU and per source and destination GPU; no policy other than hash has a timing in this recording.")
+
+
+def expand_rows(rows, world):
+    """Compact flow encoding -> world x world matrix. A step is 0 (no tokens) or a list of rows; a row is 0
+    (this source GPU sent nothing) or ``world`` counts of assignments sent from that source to each GPU."""
+    if rows == 0:
+        return [[0] * world for _ in range(world)]
+    return [[0] * world if r == 0 else list(r) for r in rows]
+
+
+def flow_stats(m):
+    """Source x destination assignment counts -> load per GPU, cross-GPU sends and receives, busiest load."""
+    world = len(m)
+    load = [sum(m[s][d] for s in range(world)) for d in range(world)]
+    send = [sum(m[s][d] for d in range(world) if d != s) for s in range(world)]
+    recv = [load[d] - m[d][d] for d in range(world)]
+    return dict(load=load, send=send, recv=recv, remote=sum(send), peak=max(load) if world else 0, total=sum(load))
+
+
+def request_timing(arm):
+    """Per-request timing of one recorded arm, derived from its recorded timestamps."""
+    out = []
+    for q in arm["requests"]:
+        tt = q["token_times"]
+        gaps = [b - a for a, b in zip(tt, tt[1:])]
+        out.append(dict(rid=q["rid"], gpu=q["gpu"], arrival_s=q["arrival"], admitted_s=q["admitted"],
+                        queue_s=_r(q["admitted"] - q["arrival"], 5), ttft_s=_r(tt[0] - q["arrival"], 5),
+                        itl_mean_ms=_r(1000 * _mean(gaps), 3) if gaps else None,
+                        itl_max_ms=_r(1000 * max(gaps), 3) if gaps else None,
+                        e2e_s=_r(tt[-1] - q["arrival"], 5), n_tokens=len(tt)))
+    return out
+
+
+def _dsts(arm, key, rows, i, p, table, src_of, policy):
+    import numpy as np
+
+    from .dispatch import dispatch_np
+    top = np.asarray([r[3] for r in rows], np.int64)
+    src = np.asarray([src_of[r[0]] for r in rows], np.int64)
+    return top, src, table[top, dispatch_np(policy, top, src, p, step=i)]
+
+
+def policy_replay(rec):
+    """Recorded replay scenario -> per-policy, per-layer, per-step source x destination assignment counts."""
+    import numpy as np
+
+    from .placement import Placement
+
+    arm = rec["arms"]["baseline"]
+    if arm.get("dispatch") != "hash":
+        raise ValueError("expected the recorded hash baseline")
+    world, E, k = rec["world"], rec["model"]["experts"], rec["model"]["top_k"]
+    src_of = {q["rid"]: q["gpu"] for q in arm["requests"]}
+    flows = {}
+    totals = {p: dict(peak_sum=0, remote=0, assignments=0, layer_steps=0) for p in REPLAY_POLICIES}
+    chk = dict(hash_assignments=0, hash_equal=0, work_steps=0, work_equal=0, token_steps=0, token_equal=0)
+    for L in rec["layers_kept"]:
+        key = str(L)
+        p = Placement(arm["placement_slots"][key], E)
+        table = p.replica_table()[0]
+        flows[key] = {pol: [] for pol in REPLAY_POLICIES}
+        for i, rows in enumerate(arm["routes"][key]):
+            if not rows:
+                for pol in REPLAY_POLICIES:
+                    flows[key][pol].append(0)
+                continue
+            for pol in REPLAY_POLICIES:
+                top, src, dst = _dsts(arm, key, rows, i, p, table, src_of, pol)
+                m = np.zeros((world, world), np.int64)
+                np.add.at(m, (np.repeat(src, k), dst.ravel()), 1)
+                m = m.tolist()
+                st = flow_stats(m)
+                if pol == "hash":
+                    recd = np.asarray([r[4] for r in rows], np.int64)
+                    chk["hash_assignments"] += int(recd.size)
+                    chk["hash_equal"] += int((recd == dst).sum())
+                    chk["work_steps"] += 1
+                    chk["work_equal"] += int(st["load"] == list(arm["work"][key][i]))
+                    chk["token_steps"] += 1
+                    chk["token_equal"] += int(np.bincount(src, minlength=world).tolist() == list(arm["steps"][i][3]))
+                t = totals[pol]
+                t["peak_sum"] += st["peak"]
+                t["remote"] += st["remote"]
+                t["assignments"] += st["total"]
+                t["layer_steps"] += 1
+                flows[key][pol].append([row if any(row) else 0 for row in m])
+    if chk["hash_equal"] != chk["hash_assignments"] or chk["work_equal"] != chk["work_steps"] \
+            or chk["token_equal"] != chk["token_steps"]:
+        raise ValueError(f"hash reconstruction disagrees with the recording: {chk}")
+    # the recorded water-fill run: does the NumPy reference reproduce the GPU's recorded destinations?
+    wf = None
+    rep = rec["arms"].get("replica")
+    if rep and rep.get("dispatch") == "waterfill" and (rep.get("dispatch_info") or "global") == "global":
+        rsrc = {q["rid"]: q["gpu"] for q in rep["requests"]}
+        n = eq = 0
+        for L in rec["layers_kept"]:
+            p = Placement(rep["placement_slots"][str(L)], E)
+            table = p.replica_table()[0]
+            for i, rows in enumerate(rep["routes"][str(L)]):
+                if rows:
+                    _, _, dst = _dsts(rep, str(L), rows, i, p, table, rsrc, "waterfill")
+                    recd = np.asarray([r[4] for r in rows], np.int64)
+                    n += int(recd.size)
+                    eq += int((recd == dst).sum())
+        wf = dict(assignments=n, equal=eq)
+    return {"schema": POLICY_REPLAY_SCHEMA, "run": rec["run"], "scenario": rec["scenario"], "world": world,
+            "n_layers": rec["n_layers"], "layers": [str(L) for L in rec["layers_kept"]], "n_steps": len(arm["steps"]),
+            "top_k": k, "experts": E, "timeline": "arms.baseline.steps of the recorded hash run",
+            "policies": [dict(id=p, label=REPLAY_POLICY_LABEL[p], recorded=p == "hash") for p in REPLAY_POLICIES],
+            "method": POLICY_REPLAY_METHOD, "flows": flows, "totals": totals,
+            "requests": request_timing(arm),
+            "checks": dict(chk, waterfill_vs_recorded_gpu_run=wf)}
+
+
+def build_policy_replays(replay_dir: Path, replay_index):
+    """Write policies-<scenario>.json next to each replay file. Returns a compact index for site.json."""
+    if not isinstance(replay_index, dict) or not replay_index.get("scenarios"):
+        return pending("No recorded demo available.")
+    out = {"status": "ok", "schema": POLICY_REPLAY_SCHEMA, "method": POLICY_REPLAY_METHOD,
+           "policies": [dict(id=p, label=REPLAY_POLICY_LABEL[p]) for p in REPLAY_POLICIES], "scenarios": []}
+    try:
+        for s in replay_index["scenarios"]:
+            rec = _read_json(replay_dir / s["file"])
+            if not rec:
+                raise ValueError(f"missing replay file {s['file']}")
+            pr = policy_replay(rec)
+            p = _dump(pr, replay_dir / f"policies-{s['id']}.json")
+            out["scenarios"].append(dict(id=s["id"], file=p.name, bytes=p.stat().st_size, totals=pr["totals"],
+                                         checks=pr["checks"], n_steps=pr["n_steps"],
+                                         n_layers=pr["n_layers"], world=pr["world"], top_k=pr["top_k"],
+                                         experts=pr["experts"]))
+    except (ImportError, ValueError, KeyError) as e:
+        return pending(f"Policy comparison could not be recomputed from the recording ({type(e).__name__}: {e}).")
+    return out
+
+
+# ----------------------------------------------------------------------------------------------
+# sealed V1 result (descriptive: the gate rejected it), hardware, V2 development profile, pending studies
+
+def sealed_v1(pairs, quality, frozen, gate_status):
+    """Descriptive summary of the sealed V1 pairs. If the gate rejected the comparison this is not a speed claim."""
+    if not pairs:
+        return pending("No sealed pairs recorded.")
+    arms = (frozen or {}).get("arms") or {}
+    classes = []
+    for cls in ("fixed", "stable", "shift"):
+        rows = [r for r in pairs if r["workload"] == cls]
+        if not rows:
+            continue
+        b = [_f(r["baseline_time"]) for r in rows]
+        c = [_f(r["candidate_time"]) for r in rows]
+        ratios = [y / x for x, y in zip(b, c) if x and y is not None]
+        p95 = [_f(r["candidate_p95"]) / _f(r["baseline_p95"]) for r in rows
+               if _f(r["baseline_p95"]) and _f(r["candidate_p95"]) is not None]
+        classes.append(dict(workload=cls, n=len(rows),
+                            time_metric="elapsed time for fixed work (s)" if cls == "fixed" else "mean request latency (ms)",
+                            baseline_mean=_r(_mean(b), 4), candidate_mean=_r(_mean(c), 4),
+                            ratio_mean=_r(_mean(ratios), 4), ratio_median=_r(_median(ratios), 4),
+                            ratio_min=_r(min(ratios), 4), ratio_max=_r(max(ratios), 4),
+                            candidate_slower=sum(1 for x in ratios if x > 1),
+                            itl_p95_ratio_mean=_r(_mean(p95), 4)))
+    all_r = [_f(r["candidate_time"]) / _f(r["baseline_time"]) for r in pairs
+             if _f(r["baseline_time"]) and _f(r["candidate_time"]) is not None]
+    quality = quality or {}
+    q = quality.get("paired") or {}
+    margins, verdict = quality.get("margins") or {}, quality.get("verdict") or {}
+    qual = []
+    for key, label in (("mmlu_acc_pp", "MMLU accuracy"), ("hellaswag_acc_pp", "HellaSwag accuracy"),
+                       ("gsm8k_em_pp", "GSM8K exact match")):
+        if key in q:
+            d = q[key]
+            qual.append(dict(task=label, key=key, n=d.get("n"), base=_r(d.get("base"), 3), cand=_r(d.get("cand"), 3),
+                             diff_pp=_r(d.get("diff_pp"), 3), ci=[_r(x, 3) for x in d.get("ci") or []],
+                             margin=margins.get(key), verdict=verdict.get(key)))
+    w = q.get("wikitext2_ppl_rel")
+    if w:
+        qual.append(dict(task="WikiText-2 perplexity", key="wikitext2_ppl_rel", n=w.get("tokens"), base=_r(w.get("base"), 4),
+                         cand=_r(w.get("cand"), 4), rel_pct=_r(100 * w["rel"], 4), margin=margins.get("wikitext2_ppl_rel"),
+                         verdict=verdict.get("wikitext2_ppl_rel")))
+    return {"status": "ok", "descriptive_only": gate_status.get("status") == "rejected",
+            "decision": gate_status.get("decision"), "baseline": arms.get("baseline"), "candidate": arms.get("candidate"),
+            "n_pairs": len(pairs), "ratio_mean": _r(_mean(all_r), 4), "ratio_median": _r(_median(all_r), 4),
+            "candidate_slower": sum(1 for x in all_r if x > 1), "classes": classes, "quality": qual,
+            "quality_complete": bool(quality.get("complete")),
+            "note": "Candidate time divided by baseline time per sealed pair; above 1 means the candidate took longer."}
+
+
+def _plan_worlds(root: Path):
+    worlds = {}
+    for p in sorted((root / "plans").glob("*.json")):
+        d = _read_json(p) or {}
+        if isinstance(d.get("world"), int):
+            key = p.name.split("-")[0]
+            worlds[key] = max(worlds.get(key, 0), d["world"])
+    return worlds
+
+
+def _gpu_parts(g):
+    m = re.search(r"\bMIG\s+(\S+)", g or "")
+    return (g[:m.start()].strip(), True, m.group(1)) if m else (g or "", False, None)
+
+
+def hardware_table(index, root: Path, v2dev: Path | None = None):
+    """Hardware as recorded: GPU string per run (results/summary/index.json), GPU count from the run's plan,
+    and the V2 development blocks (results/v2/dev/blocks/*.json carry gpu and world)."""
+    worlds = _plan_worlds(root)
+    rows = []
+    for run_id, meta in index.items():
+        model_, mig, prof = _gpu_parts(meta.get("gpu"))
+        rows.append(dict(stage="V1", run=run_id, model=(meta.get("model") or {}).get("repo"), gpu=meta.get("gpu"),
+                         gpu_model=model_, mig=mig, mig_profile=prof, count=worlds.get(run_id.split("-")[0]),
+                         source="results/summary/index.json (gpu), plans/*.json (world)"))
+    if v2dev is not None:
+        b = _read_json(v2dev / "blocks" / "v2a-profile-decode.json")
+        if b and b.get("gpu"):
+            model_, mig, prof = _gpu_parts(b["gpu"])
+            rows.append(dict(stage="V2 development", run="v2-dev", model=(b.get("model") or {}).get("repo"), gpu=b["gpu"],
+                             gpu_model=model_, mig=mig, mig_profile=prof, count=b.get("world"),
+                             source="results/v2/dev/blocks/v2a-profile-decode.json (gpu, world)"))
+    return rows
+
+
+def v2_topology(v2dev: Path):
+    """Peer access and NCCL operation latencies measured by the V2 hardware check (results/v2/dev/a0)."""
+    st = _read_json(v2dev / "a0" / "topo_static.json")
+    nc = _read_json(v2dev / "a0" / "topo_nccl.json")
+    if not st and not nc:
+        return pending("No hardware check committed.")
+    out = {"status": "ok", "source": "results/v2/dev/a0/topo_static.json, topo_nccl.json"}
+    if st:
+        pa = st.get("peer_access") or []
+        R = len(pa)
+        pairs = [(i, j) for i in range(R) for j in range(i + 1, R)]
+        out.update(devices=len(st.get("devices") or []), mig=st.get("mig"),
+                   physical_cards=len({d.get("pci") for d in st.get("devices") or []}),
+                   memory_gb=sorted({d.get("total_GB") for d in st.get("devices") or []}),
+                   sm=sorted({d.get("sm") for d in st.get("devices") or []}),
+                   peer_pairs=sum(1 for i, j in pairs if pa[i][j]), gpu_pairs=len(pairs))
+    if nc:
+        out.update(nccl=nc.get("nccl"), world=nc.get("world"),
+                   ops=[dict(name=o.get("name"), op=o.get("op"), bytes_per_rank=o.get("bytes_per_rank"), ms=_r(o.get("ms"), 4),
+                             algbw_GBps=_r(o.get("algbw_GBps"), 3)) for o in nc.get("ops") or []])
+    return out
+
+
+def v2_profile(block):
+    """V2 development profiled decode run -> per-arm, per-bucket mean GPU time per phase of one MoE layer call.
+
+    Per rank, each (arm, bucket) has n calls and a mean per phase (CUDA events); ranks are combined with call weights."""
+    if not block or not isinstance(block.get("result"), dict):
+        return None
+    arms = []
+    for arm, a in sorted((block["result"].get("arms") or {}).items()):
+        buckets = {}
+        for pr in a.get("per_rank") or []:
+            for bk, g in (pr.get("agg") or {}).items():
+                acc = buckets.setdefault(bk, dict(n=0, seq=g.get("seq") or [], sums=defaultdict(float), tok=0.0))
+                n = g.get("n") or 0
+                acc["n"] += n
+                acc["tok"] += n * (g.get("tokens") or 0)
+                for ph, s in (g.get("gpu") or {}).items():
+                    acc["sums"][ph] += n * s["mean"]
+        rows = []
+        for bk, acc in sorted(buckets.items(), key=lambda kv: int(re.sub(r"\D.*", "", kv[0][1:]) or 0)):
+            if not acc["n"]:
+                continue
+            order = [p for p in acc["seq"] if p in acc["sums"]] + sorted(set(acc["sums"]) - set(acc["seq"]))
+            ph = {p: _r(acc["sums"][p] / acc["n"], 5) for p in order}
+            rows.append(dict(bucket=bk, calls=acc["n"], tokens_per_call=_r(acc["tok"] / acc["n"], 2), phases=ph,
+                             total_ms=_r(sum(ph.values()), 5)))
+        arms.append(dict(arm=arm, buckets=rows))
+    b = block.get("block") or {}
+    return {"status": "ok", "scope": "development measurement, single profiled run", "gpu": block.get("gpu"),
+            "world": block.get("world"), "model": block.get("model"), "scenario": b.get("scenario"),
+            "split": b.get("split"), "n_requests": b.get("n"), "reference_arm": "B16-v1-primary",
+            "unit": "ms of GPU time per MoE layer call (CUDA events), call-weighted mean over ranks",
+            "source": "results/v2/dev/blocks/v2a-profile-decode.json", "arms": arms}
+
+
+PENDING_STUDIES = {
+    "dispatch": dict(path="results/v2/dispatch/summary.json", title="V2 dispatch study",
+                     reason="The V2 dispatch study is still running (more seeds). Development screens are not results "
+                            "and are not shown."),
+    "external": dict(path="results/external/summary.json", title="External baselines",
+                     reason="Other serving systems have not been run on this hardware yet."),
+}
+
+
+def pending_studies(results: Path):
+    out = {}
+    for key, spec in PENDING_STUDIES.items():
+        p = results / spec["path"].split("/", 1)[1]
+        d = _read_json(p) if p.exists() else None
+        if d and d.get("status") == "final":
+            out[key] = dict(status="ok", title=spec["title"], path=spec["path"])
+        else:
+            out[key] = dict(pending(spec["reason"]), title=spec["title"], path=spec["path"])
+    return out
+
+
+# ----------------------------------------------------------------------------------------------
 # privacy audit
 
 def audit_public(dirpath: Path):
@@ -728,6 +1045,7 @@ def build(root, results_dir=None, out_dir=None, base="/ExpertFlow/", figures=Tru
     data = site / "data"
     data.mkdir(parents=True, exist_ok=True)
     index = _read_json(summary / "index.json") or {}
+    v2dev = results / "v2" / "dev"
     vfile = results / "v2" / "correctness" / "verdict.json"
     diag = diagnostic_v2(_read_json(vfile) if vfile.exists() else None)
     runs = {}
@@ -773,6 +1091,7 @@ def build(root, results_dir=None, out_dir=None, base="/ExpertFlow/", figures=Tru
             run["arms"]["Z"] = arm_table(rows, "Z", None, "development")
             run["headline_dev"] = headline_dev(rows, dc if dc.get("status") == "ok" else None, quality_dev, meta)
             run["headline_sealed"] = headline_sealed(sealed) if sealed["status"] == "pending" else None
+            run["sealed_v1"] = sealed_v1(pairs, quality, frozen, sealed) if pairs_s["status"] == "ok" else pairs_s
         if model_key == "mixtral":
             run["arms"]["X"] = arm_table(rows, "X", None)
             run["cross_check"] = paired_by_set(rows, "X", "X-baseline", "elapsed_s")
@@ -796,6 +1115,11 @@ def build(root, results_dir=None, out_dir=None, base="/ExpertFlow/", figures=Tru
     site_data = {"schema": SCHEMA, "generated": build_info["date"], "runs": runs, "replay": replay_index,
                  "downloads": downloads, "phase_labels": PHASE_LABEL, "policy_labels": POLICY_LABEL,
                  "placement_labels": PLACEMENT_LABEL,
+                 "policy_replay": build_policy_replays(replay_dir, replay_index),
+                 "hardware": hardware_table(index, root, v2dev),
+                 "v2_topology": v2_topology(v2dev), "v2_profile": v2_profile(_read_json(v2dev / "blocks" / "v2a-profile-decode.json"))
+                 or pending("No V2 profiled run committed."),
+                 "pending_studies": pending_studies(results),
                  "data_issues": data_issues(runs, replay_index)}
     figs = []
     if figures:

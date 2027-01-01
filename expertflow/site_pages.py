@@ -146,6 +146,33 @@ def values(site):
         v["q_rev"] = q["model"]["revision"]
     if m:
         v["m_rev"] = m["model"]["revision"]
+    pr = site.get("policy_replay") or {}
+    if pr.get("status") == "ok" and pr.get("scenarios"):
+        s0 = pr["scenarios"][0]
+        v["model_experts"] = str(s0["experts"])
+        v["model_topk"] = str(s0["top_k"])
+        v["model_layers"] = str(s0["n_layers"])
+        v["model_world"] = str(s0["world"])
+    if q:
+        sv = q.get("sealed_v1") or {}
+        if sv.get("status") == "ok":
+            v["v1_ratio"] = f"{sv['ratio_mean']:.2f}"
+            v["v1_n"] = str(sv["n_pairs"])
+            v["v1_slower"] = str(sv["candidate_slower"])
+            v["v1_quality_n"] = str(len(sv["quality"]))
+            v["v1_quality_ok"] = str(sum(1 for x in sv["quality"] if x.get("verdict") == "noninferior"))
+        dg = (q.get("correctness") or {}).get("diagnostic") or {}
+        if dg.get("status") == "ok":
+            v["m2_outcome"] = esc(dg["outcome"] or "")
+            v["m2_code"] = esc((dg["outcome"] or "").split(" ")[0])
+            v["m2_fp32_flips"] = str(dg["fp32_flips"])
+            v["m2_positions"] = str(dg["positions"])
+            v["m2_stock_backend_flips"] = str(dg["stock_backend_flips"])
+        c = q.get("calibration") or {}
+        if c.get("bytes_per_remote_assignment"):
+            v["q_bytes_per_assignment"] = f"{c['bytes_per_remote_assignment'] / 1024:,.0f}"
+        if c.get("remote_fraction_primary") is not None:
+            v["q_remote_pct"] = f"{c['remote_fraction_primary'] * 100:.0f}"
     v["build_date"] = site.get("generated", "")
     return v
 
@@ -583,7 +610,206 @@ def gen_sealed_status(site):
             f'{sp.get("sets_summarized", 0)} matched sealed sets summarized so far. {esc(s.get("reason", ""))}</span>')
 
 
-GENERATORS = {"headline": gen_headline, "q1": gen_q1, "q2": gen_q2, "q3": gen_q3, "q4": gen_q4, "q5": gen_q5,
+def _badge(status):
+    cls = {"rejected": "badge-bad", "pending": "badge-pending", "ok": "badge-good", "dev": "badge-dev"}.get(status, "")
+    return cls
+
+
+def gen_evidence(site):
+    """Home page: what the evidence shows so far, one card per stage, each status read from the data."""
+    R = runs_by_model(site)
+    q = R.get("qwen") or {}
+    vals = values(site)
+    cards = []
+    s = q.get("sealed") or {}
+    sv = q.get("sealed_v1") or {}
+    if s.get("decision") == "reject_invalid" and sv.get("status") == "ok":
+        cards.append(
+            '<div class="card evidence"><p class="ev-status"><span class="badge badge-bad">Completed, rejected</span></p>'
+            '<h3>V1 sealed evaluation</h3>'
+            f'<p>The predeclared sealed comparison ran to completion on {sv["n_pairs"]} held-out workload pairs. Its own '
+            'correctness gate rejected it: the distributed model disagreed with a stock bfloat16 reference on '
+            f'{vals.get("q_stock_flips", "pending")} top tokens, above the bound of {vals.get("q_stock_bound", "pending")}. '
+            'So V1 claims no speedup.</p>'
+            f'<p class="small muted">Descriptive only: the round-robin challenger took {sv["ratio_mean"]:.2f} times as long as '
+            f'the static baseline on average ({sv["candidate_slower"]} of {sv["n_pairs"]} pairs slower). Quality was '
+            f'non-inferior on {vals.get("v1_quality_ok", "pending")} of {vals.get("v1_quality_n", "pending")} benchmarks.</p></div>')
+    elif s.get("status") == "pending":
+        cards.append('<div class="card evidence"><p class="ev-status"><span class="badge badge-pending">Pending</span></p>'
+                     f'<h3>V1 sealed evaluation</h3><p>{esc(s.get("reason", ""))}</p></div>')
+    dg = (q.get("correctness") or {}).get("diagnostic") or {}
+    if dg.get("status") == "ok":
+        cards.append(
+            '<div class="card evidence"><p class="ev-status"><span class="badge badge-good">Diagnostic complete</span></p>'
+            f'<h3>Why V1 failed its check (outcome {esc((dg["outcome"] or "").split(" ")[0])})</h3>'
+            f'<p>A later, separately predeclared diagnostic compared the distributed path with a float32 stock reference over '
+            f'{dg["positions"]} positions: {dg["fp32_flips"]} top-token flips. The stock bfloat16 model alone changed '
+            f'{dg["stock_backend_flips"]} top tokens when only its attention backend changed, so the original bfloat16 '
+            'reference was too noisy to certify equivalence.</p>'
+            '<p class="small muted">Separate evidence. It does not amend the frozen V1 decision, which stays rejected.</p></div>')
+    ps = (site.get("pending_studies") or {}).get("dispatch") or {}
+    prof = site.get("v2_profile") or {}
+    st = "ok" if ps.get("status") == "ok" else "pending"
+    cards.append(
+        f'<div class="card evidence"><p class="ev-status"><span class="badge {_badge(st)}">'
+        f'{"Complete" if st == "ok" else "In progress"}</span></p><h3>V2 dispatch research</h3>'
+        '<p>V2 measures where the time of one MoE layer goes and tests cheaper dispatch decisions against the '
+        'fastest simple policy. '
+        + ('Development profiles are committed; ' if prof.get("status") == "ok" else '')
+        + (esc(ps.get("reason", "")) if st != "ok" else 'See Results.') + '</p></div>')
+    if "wf_imb" in vals and "wf_ratio" in vals:
+        cards.append(
+            '<div class="card evidence"><p class="ev-status"><span class="badge badge-dev">Development result</span></p>'
+            '<h3>Balance is not speed here</h3>'
+            f'<p>GPU water-fill dispatch made the busiest GPU\'s share {vals["wf_imb"]}% more even than hash dispatch, '
+            f'yet the same fixed work took {vals["wf_ratio"]} times as long: deciding per token cost more than the '
+            'waiting it removed on these GPU slices.</p></div>')
+    return '<div class="grid-2 evidence-grid">' + "".join(cards) + "</div>"
+
+
+def gen_hardware(site):
+    rows = site.get("hardware") or []
+    if not rows:
+        return '<div class="pending-panel">Pending: no hardware record.</div>'
+    tbl = _table(rows, [("Stage", lambda r: esc(r["stage"]), False), ("Model", lambda r: esc(r["model"] or ""), False),
+                        ("GPU", lambda r: esc(r["gpu_model"]), False),
+                        ("Partition", lambda r: f'MIG slice {esc(r["mig_profile"])}' if r["mig"] else "full GPU", False),
+                        ("GPUs per run", lambda r: str(r["count"]) if r["count"] else '<span class="muted">n/a</span>', True)],
+                 caption="As recorded in the result files: the GPU string of each run and the number of GPU processes (ranks).")
+    t = site.get("v2_topology") or {}
+    extra = ""
+    if t.get("status") == "ok":
+        items = []
+        if t.get("devices"):
+            items.append(f'{t["devices"]} MIG slices on {t["physical_cards"]} physical cards, '
+                         f'{", ".join(f"{x:g}" for x in t["memory_gb"])} GB and {", ".join(str(x) for x in t["sm"])} SMs per slice.')
+            items.append(f'Direct peer access between {t["peer_pairs"]} of {t["gpu_pairs"]} GPU pairs; all other traffic '
+                         'between slices goes through host memory.')
+        ops = [o for o in t.get("ops") or [] if o["op"] == "a2a" and o["name"].startswith("a2a_tokens")]
+        if ops:
+            items.append(f'NCCL {esc(t.get("nccl") or "")}, measured all_to_all on {t.get("world")} slices: ' + "; ".join(
+                f'{o["bytes_per_rank"] / 1024:,.0f} KB per GPU in {o["ms"]:.3f} ms' for o in ops) + '.')
+        extra = ('<h3 style="font-size:1rem;margin-top:16px">Measured properties of the V2 development slices</h3><ul class="small">'
+                 + "".join(f"<li>{x}</li>" for x in items) + '</ul>'
+                 '<p class="tiny muted">Source: the V2 hardware check (results/v2/dev/a0). Single node. No full-GPU or '
+                 'multi-node measurements exist yet.</p>')
+    return tbl + extra
+
+
+def gen_sealed_v1(site):
+    q = runs_by_model(site).get("qwen") or {}
+    sv = q.get("sealed_v1") or {}
+    if sv.get("status") != "ok":
+        return f'<div class="pending-panel"><b>Pending: V1 sealed evaluation.</b> {esc(sv.get("reason", ""))}</div>'
+    b, c = sv.get("baseline") or {}, sv.get("candidate") or {}
+    arm = lambda a: f'{esc(a.get("placement", "?"))} placement, {esc(a.get("policy", "?"))} dispatch, {a.get("extra", "?")} extra slots'
+    head = ('<p class="takeaway">Completed and rejected by its own correctness gate, so it establishes no speedup or slowdown. '
+            'The timings below are descriptive.</p>' if sv["descriptive_only"] else '<p class="takeaway">Sealed comparison.</p>')
+    intro = (f'<p class="small">Baseline: {arm(b)}. Challenger: {arm(c)} (a labeled diagnostic challenger, because no change '
+             f'qualified in development). {sv["n_pairs"]} matched pairs on held-out test workloads. {esc(sv["note"])}</p>')
+    tbl = _table(sv["classes"], [("Workload", lambda r: esc(r["workload"]), False), ("Pairs", lambda r: str(r["n"]), True),
+                                 ("Time measure", lambda r: esc(r["time_metric"]), False),
+                                 ("Baseline mean", lambda r: _n(r["baseline_mean"], 2), True),
+                                 ("Challenger mean", lambda r: _n(r["candidate_mean"], 2), True),
+                                 ("Mean ratio", lambda r: _n(r["ratio_mean"], 3), True),
+                                 ("Range of ratios", lambda r: f'{r["ratio_min"]:.3f} to {r["ratio_max"]:.3f}', True),
+                                 ("Challenger slower", lambda r: f'{r["candidate_slower"]} of {r["n"]}', True),
+                                 ("ITL p95 ratio", lambda r: _n(r["itl_p95_ratio_mean"], 3), True)],
+                 caption="Per-pair ratio of challenger to baseline, averaged over pairs. Above 1 means the challenger took longer.")
+    qt = _table(sv["quality"], [("Benchmark", lambda r: esc(r["task"]), False), ("Items or tokens", lambda r: f'{r["n"]:,}', True),
+                                ("Baseline", lambda r: _n(r["base"], 2 if r["key"] != "wikitext2_ppl_rel" else 4), True),
+                                ("Challenger", lambda r: _n(r["cand"], 2 if r["key"] != "wikitext2_ppl_rel" else 4), True),
+                                ("Difference", lambda r: (f'{r["diff_pp"]:+.2f} pp (95% interval {r["ci"][0]:+.2f} to {r["ci"][1]:+.2f})'
+                                                          if "diff_pp" in r else f'{r["rel_pct"]:+.3f}% relative'), True),
+                                ("Margin", lambda r: (f'{r["margin"]:+g} pp' if "diff_pp" in r else f'+{r["margin"] * 100:g}%') if r.get("margin") is not None else "n/a", True),
+                                ("Verdict", lambda r: esc(r.get("verdict") or "n/a"), False)],
+                caption="Sealed quality on the full test splits. Accuracy in percent; perplexity reported separately. HumanEval was not run.")
+    return head + intro + tbl + qt
+
+
+PHASE_GROUPS = (("Routing and decision", ("router", "info", "decide", "plan", "assign", "gather"), "#257de0"),
+                ("Packing and host sync", ("pack", "recv_perm", "host_sync"), "#8a8a85"),
+                ("all_to_all traffic", ("a2a_counts", "a2a_dispatch", "a2a_combine"), "#f47230"),
+                ("Expert compute", ("compute",), "#00b894"),
+                ("Weighted combine", ("combine",), "#6a4ce2"))
+
+
+def _bucket_label(bk):
+    return bk.lstrip("t").replace("-", " to ") + " tokens"
+
+
+def _group_of(ph):
+    return next((g for g, members, _ in PHASE_GROUPS if ph in members), "Other")
+
+
+def gen_v2_profile(site):
+    d = site.get("v2_profile") or {}
+    if d.get("status") != "ok":
+        return ('<div class="pending-panel"><b>Pending: per-layer time breakdown.</b> '
+                f'{esc(d.get("reason", "No profiled run committed."))}</div>')
+    arm = next((a for a in d["arms"] if a["arm"] == d["reference_arm"]), d["arms"][0] if d["arms"] else None)
+    if not arm or not arm["buckets"]:
+        return '<div class="pending-panel"><b>Pending: per-layer time breakdown.</b> The profile has no calls.</div>'
+    colors = {g: c for g, _, c in PHASE_GROUPS}
+    colors["Other"] = "#c9c9c4"
+    W, lab, top, bh, gap = 760, 150, 34, 30, 16
+    mx = max(b["total_ms"] for b in arm["buckets"])
+    scale = (W - lab - 60) / mx
+    svg = [f'<svg viewBox="0 0 {W} {top + len(arm["buckets"]) * (bh + gap) + 20}" width="100%" role="img" '
+           f'aria-labelledby="v2p-title v2p-desc" class="v2-profile"><title id="v2p-title">Time per MoE layer call by phase group</title>'
+           f'<desc id="v2p-desc">Stacked bars for the {esc(arm["arm"])} arm, one per batch size range: '
+           + "; ".join(f'{b["bucket"]}: {b["total_ms"]:.2f} ms' for b in arm["buckets"]) + '.</desc>']
+    y = top
+    for b in arm["buckets"]:
+        grp = {}
+        for ph, ms in b["phases"].items():
+            g = _group_of(ph)
+            grp[g] = grp.get(g, 0) + ms
+        svg.append(f'<text x="{lab - 8}" y="{y + bh / 2 + 5}" text-anchor="end" font-size="13">{_bucket_label(b["bucket"])}</text>')
+        x = lab
+        for g, _, _c in PHASE_GROUPS + (("Other", (), ""),):
+            if g not in grp:
+                continue
+            w = grp[g] * scale
+            svg.append(f'<rect x="{x:.1f}" y="{y}" width="{max(w, 0.5):.1f}" height="{bh}" fill="{colors[g]}" '
+                       f'stroke="#fff" stroke-width="1"><title>{esc(g)}: {grp[g]:.3f} ms</title></rect>')
+            x += w
+        svg.append(f'<text x="{x + 6:.1f}" y="{y + bh / 2 + 5}" font-size="13" font-weight="650">{b["total_ms"]:.2f} ms</text>')
+        y += bh + gap
+    svg.append("</svg>")
+    legend = '<div class="legend-inline">' + "".join(
+        f'<span><i style="background:{c}"></i>{esc(g)}</span>' for g, _, c in PHASE_GROUPS) + '</div>'
+    phases = list(dict.fromkeys(p for b in arm["buckets"] for p in b["phases"]))
+    rows = [dict(phase=p, group=_group_of(p), **{b["bucket"]: b["phases"].get(p) for b in arm["buckets"]}) for p in phases]
+    cols = [("Phase", lambda r: esc(site.get("phase_labels", {}).get(r["phase"], r["phase"])), False),
+            ("Group", lambda r: esc(r["group"]), False)]
+    for b in arm["buckets"]:
+        cols.append((f'{_bucket_label(b["bucket"])} (ms)', (lambda k: lambda r: _n(r[k], 3))(b["bucket"]), True))
+    calls = ", ".join(f'{_bucket_label(b["bucket"])}: {b["calls"]:,} calls' for b in arm["buckets"])
+    tbl = _table(rows, cols, caption=f"GPU time per MoE layer call, per phase. Calls per rank: {calls}.")
+    return ('<p class="takeaway">Where one MoE layer call spends its GPU time, by how many tokens the call carries.</p>'
+            f'<p class="small"><span class="badge badge-dev">Development measurement</span> {esc(d["gpu"] or "")}, '
+            f'{d["world"]} slices, single profiled run of {d["n_requests"]} requests ({esc(d["scenario"] or "")} workload, '
+            f'{esc(d["split"] or "")} split), arm {esc(arm["arm"])} (primary dispatch on the V1 path). {esc(d["unit"])}. '
+            'Not a policy comparison: V2 policy comparisons are pending.</p>'
+            + "".join(svg) + legend + _details("Data table", tbl) +
+            f'<p class="tiny muted">Source: <code>{esc(d["source"])}</code>.</p>')
+
+
+def gen_pending_studies(site):
+    out = []
+    for key in ("dispatch", "external"):
+        s = (site.get("pending_studies") or {}).get(key) or {}
+        if s.get("status") == "ok":
+            out.append(f'<div class="panel"><b>{esc(s["title"])}:</b> summary committed.</div>')
+        else:
+            out.append(f'<div class="pending-panel"><b>Pending: {esc(s.get("title", key))}.</b> {esc(s.get("reason", ""))}</div>')
+    return "".join(out)
+
+
+GENERATORS = {"evidence": gen_evidence, "hardware": gen_hardware, "sealed_v1": gen_sealed_v1,
+              "v2_profile": gen_v2_profile, "pending_studies": gen_pending_studies,
+              "headline": gen_headline, "q1": gen_q1, "q2": gen_q2, "q3": gen_q3, "q4": gen_q4, "q5": gen_q5,
               "q6": gen_q6, "all_measures": gen_all_measures, "downloads": gen_downloads,
               "data_issues": gen_data_issues, "sealed_status": gen_sealed_status}
 
