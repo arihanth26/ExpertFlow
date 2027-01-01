@@ -44,6 +44,9 @@ lscpu > "$OUT/lscpu-$SLURM_JOB_ID.txt" 2>&1
 PY="$HOME/venv-vllm/bin/python"
 LOCAL="${TMPDIR:-/scratch/$SLURM_JOB_ID}/ef2-diag"
 mkdir -p "$LOCAL"
+# compile caches on node-local disk (the home quota may be full; a full home broke Triton compiles once)
+export XDG_CACHE_HOME="${XDG_CACHE_HOME:-$LOCAL/cache}" TRITON_CACHE_DIR="${TRITON_CACHE_DIR:-$LOCAL/cache/triton}" \
+       TORCHINDUCTOR_CACHE_DIR="${TORCHINDUCTOR_CACHE_DIR:-$LOCAL/cache/inductor}" TORCH_EXTENSIONS_DIR="${TORCH_EXTENSIONS_DIR:-$LOCAL/cache/torch_ext}"
 cp -r "$EF2_CODE" "$LOCAL/code" || { echo "cannot copy code snapshot $EF2_CODE"; exit 2; }
 T0=$(date +%s)
 PYTHONPATH="$LOCAL/code" HF_HUB_DISABLE_TELEMETRY=1 "$PY" -m expertflow.stage --repo "$REPO" --revision "$REV" \

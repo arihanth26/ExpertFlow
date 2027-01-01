@@ -16,6 +16,9 @@ echo "== start $(date -Is) job=$SLURM_JOB_ID node=$(hostname) partition=$SLURM_J
 PY="$HOME/venv-vllm/bin/python"
 LOCAL="${TMPDIR:-/scratch/$SLURM_JOB_ID}/ef"
 mkdir -p "$LOCAL"
+# compile caches on node-local disk (the home quota may be full; a full home broke Triton compiles once)
+export XDG_CACHE_HOME="${XDG_CACHE_HOME:-$LOCAL/cache}" TRITON_CACHE_DIR="${TRITON_CACHE_DIR:-$LOCAL/cache/triton}" \
+       TORCHINDUCTOR_CACHE_DIR="${TORCHINDUCTOR_CACHE_DIR:-$LOCAL/cache/inductor}" TORCH_EXTENSIONS_DIR="${TORCH_EXTENSIONS_DIR:-$LOCAL/cache/torch_ext}"
 # GPUs allocated to this job (nvidia-smi lists every GPU on a shared node, so it cannot be used to count)
 NGPU="${SLURM_GPUS_ON_NODE:-$(echo "${CUDA_VISIBLE_DEVICES:-}" | tr ',' '\n' | grep -c .)}"
 [ "$NGPU" -ge 1 ] 2>/dev/null || { echo "cannot determine allocated GPUs"; exit 4; }

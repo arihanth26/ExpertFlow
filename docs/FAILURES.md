@@ -47,3 +47,16 @@ Every defect that affected a run, a result file or a published artifact, with it
   V1 HellaSwag final results therefore cover 7685 items rather than 8035. Both arms of every comparison see the same
   7685 ids, so the paired comparison is unaffected; the absolute accuracy is over that subset. The V1 prepared data is
   frozen and is not regenerated. From V2 on, ids include the row index and preparation fails on any duplicate id.
+
+## V2 scheduling and environment incidents
+
+- The first V2 Wave A jobs (2026-12-31 12:05 Eastern) failed within minutes: Triton writes its compile cache to
+  `~/.triton` by default and the cluster home quota was full, so every block that compiled a kernel failed with
+  "Disk quota exceeded". Calibration (no Triton) succeeded. The dependent Wave B jobs could never start, and the
+  failure was noticed only about nine hours later. Fix: every job script now puts XDG, Triton, Inductor and
+  extension caches on node-local disk; the jobs were resubmitted and ran. Completed blocks were kept.
+- The A0 NCCL probe launched 8 tasks without a per-task CPU count, inheriting the job's 32 CPUs per task; the
+  microbenchmark passed an index-less CUDA device to `set_device`. Both fixed (commit 655a027) and rerun.
+- The large-memory CPU nodes for the correctness Phase 1 reference were in maintenance or full for over nine hours.
+  It ran on a Blackwell GPU node instead (CPU computation; one MIG slice held for the allocation) and finished in
+  six minutes.

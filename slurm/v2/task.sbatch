@@ -17,6 +17,9 @@ echo "== start $(date -Is) job=$SLURM_JOB_ID partition=$SLURM_JOB_PARTITION modu
 PY="$HOME/venv-vllm/bin/python"
 LOCAL="${TMPDIR:-/tmp/ef2-$SLURM_JOB_ID}/ef2"
 mkdir -p "$LOCAL"
+# compile caches on node-local disk (the home quota may be full; a full home broke Triton compiles once)
+export XDG_CACHE_HOME="${XDG_CACHE_HOME:-$LOCAL/cache}" TRITON_CACHE_DIR="${TRITON_CACHE_DIR:-$LOCAL/cache/triton}" \
+       TORCHINDUCTOR_CACHE_DIR="${TORCHINDUCTOR_CACHE_DIR:-$LOCAL/cache/inductor}" TORCH_EXTENSIONS_DIR="${TORCH_EXTENSIONS_DIR:-$LOCAL/cache/torch_ext}"
 trap 'rm -rf "$LOCAL/model"' EXIT
 END=$(squeue -h -j "$SLURM_JOB_ID" -o %e)
 DEADLINE=$(date -d "$END" +%s)

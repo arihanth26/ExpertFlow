@@ -19,6 +19,9 @@ exec >>"$OUT/logs/a0-$SLURM_JOB_ID.log" 2>&1
 echo "== start $(date -Is) job=$SLURM_JOB_ID node=$(hostname) partition=$SLURM_JOB_PARTITION"
 LOCAL="${TMPDIR:-/tmp}/ef2-$SLURM_JOB_ID"
 mkdir -p "$LOCAL"
+# compile caches on node-local disk (the home quota may be full; a full home broke Triton compiles once)
+export XDG_CACHE_HOME="${XDG_CACHE_HOME:-$LOCAL/cache}" TRITON_CACHE_DIR="${TRITON_CACHE_DIR:-$LOCAL/cache/triton}" \
+       TORCHINDUCTOR_CACHE_DIR="${TORCHINDUCTOR_CACHE_DIR:-$LOCAL/cache/inductor}" TORCH_EXTENSIONS_DIR="${TORCH_EXTENSIONS_DIR:-$LOCAL/cache/torch_ext}"
 cp -r "$EF2_CODE" "$LOCAL/code"
 export PYTHONPATH="$LOCAL/code:$HOME/scratch/expertflow-v2/pylib" PYTHONUNBUFFERED=1 OMP_NUM_THREADS=4 TOKENIZERS_PARALLELISM=false \
        NCCL_DEBUG=WARN TORCH_NCCL_ASYNC_ERROR_HANDLING=1 NCCL_MULTI_RANK_GPU_ENABLE=1
