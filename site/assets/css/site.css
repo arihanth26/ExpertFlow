@@ -435,3 +435,7 @@ html:not(.js) .info:hover .info-tip[hidden], html:not(.js) .info:focus-within .i
 @media (prefers-reduced-motion: reduce) {
   .ep-flow .flow { animation: none; }
 }
+/* keep wide children (code blocks, long prompts, segmented controls) from widening grid tracks on small screens */
+.grid-2 > *, .grid-3 > *, .ep-grid > *, .ep-compare > *, .ep-spark > *, .hero-grid > * { min-width: 0; }
+.ep-top label { flex-wrap: wrap; }
+.ep-top .seg { flex-wrap: wrap; }
