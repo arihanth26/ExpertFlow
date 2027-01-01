@@ -78,6 +78,7 @@ in logs and forms the response `id` (`cmpl-<id>` or `chatcmpl-<id>`).
 | `temperature` | yes | yes | 0 to 2; **default 1.0 as in the OpenAI API**; 0 means greedy |
 | `top_p` | yes | yes | (0, 1]; default 1.0 |
 | `top_k` | yes | yes | ExpertFlow extension (not an OpenAI parameter); 0 disables |
+| `ignore_eos` | yes | yes | Extension (not an OpenAI parameter; vLLM and SGLang accept the same field): keep generating past end-of-sequence tokens until `max_tokens`, for benchmarks with equal output lengths |
 | `stop` | yes | yes | String or list of up to 4 non-empty strings; the stop text is not included in the output |
 | `seed` | yes | yes | Passed to the engine; with the same seed, prompt and settings, sampling is reproducible on the same engine and hardware |
 | `stream` | yes | yes | Server-Sent Events; completions streaming supports a single prompt only |

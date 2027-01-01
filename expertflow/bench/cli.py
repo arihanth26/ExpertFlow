@@ -11,8 +11,10 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import json
 import math
 import os
+import re
 import sys
 from typing import Optional, Sequence, get_args
 
@@ -28,8 +30,10 @@ POLICIES = tuple(get_args(DispatchPolicy))
 
 def _add_common(p: argparse.ArgumentParser):
     w = p.add_argument_group("workload")
-    w.add_argument("--workload", default="fixed", choices=["fixed", "synthetic", "jsonl"])
+    w.add_argument("--workload", default="fixed", choices=["fixed", "synthetic", "jsonl", "shift"])
     w.add_argument("--dataset", help="JSONL file for --workload jsonl")
+    w.add_argument("--shift-lens", default=None,
+                   help="--workload shift: comma-separated prompt lengths in words, one per consecutive phase")
     w.add_argument("--num-requests", type=int, default=32)
     w.add_argument("--input-len", type=int, default=256, help="synthetic prompt length in words")
     w.add_argument("--output-len", type=int, default=128, help="max tokens per request")
@@ -40,6 +44,8 @@ def _add_common(p: argparse.ArgumentParser):
     a = p.add_argument_group("arrivals")
     a.add_argument("--rate", type=float, default=None,
                    help="open loop: Poisson arrivals at this many requests/s ('inf' = all at t=0)")
+    a.add_argument("--burstiness", type=float, default=1.0,
+                   help="open loop: gamma shape of the inter-arrival gaps (1 = Poisson, < 1 = bursty, same mean rate)")
     a.add_argument("--concurrency", type=int, default=1,
                    help="closed loop: requests in flight; open loop: cap on requests in flight")
     g = p.add_argument_group("generation")
@@ -84,17 +90,45 @@ def build_parser() -> argparse.ArgumentParser:
     h.add_argument("--api-key-env", default="EXPERTFLOW_API_KEY", help="environment variable holding the key")
     h.add_argument("--timeout", type=float, default=600.0)
     h.add_argument("--no-usage", action="store_true", help="do not request stream_options.include_usage")
+    h.add_argument("--ignore-eos", action="store_true",
+                   help="send ignore_eos=true (ExpertFlow, vLLM and SGLang extension) so every request generates "
+                        "exactly max_tokens; equal work across engines")
+    h.add_argument("--engine-label", default=None,
+                   help="name of the serving engine (for example expertflow, vllm, sglang); recorded as "
+                        "manifest.engine and in every rescore row")
+    h.add_argument("--engine-info", default=None,
+                   help="JSON file describing the server (versions, launch flags, GPU); copied into "
+                        "manifest.engine_info")
     h.add_argument("--nvml-devices", default=None,
-                   help="sample GPUs on this host (server on the same machine): 'cuda' = the CUDA devices visible "
-                        "to this process, matched by UUID, or explicit NVML indices such as 0,1")
+                   help="sample GPUs on this host (server on the same machine): 'all' = every NVML device visible "
+                        "to this process (no CUDA context is created), 'cuda' = the CUDA devices visible to this "
+                        "process matched by UUID (imports torch and creates a CUDA context), or explicit NVML "
+                        "indices such as 0,1")
     _add_common(h)
     return p
 
 
+def _shift_lens(a) -> Optional[list]:
+    if not a.shift_lens:
+        return None
+    try:
+        lens = [int(x) for x in a.shift_lens.split(",") if x.strip()]
+    except ValueError:
+        raise SystemExit("error: --shift-lens must be comma-separated integers") from None
+    if not lens or min(lens) < 1:
+        raise SystemExit("error: --shift-lens must be positive integers")
+    return lens
+
+
 def _items(a) -> list:
-    items = W.build(a.workload, a.num_requests, a.input_len, a.output_len, a.len_jitter, a.seed, a.dataset)
+    if a.workload == "shift" and not a.shift_lens:
+        raise SystemExit("error: --workload shift needs --shift-lens L1,L2,...")
+    items = W.build(a.workload, a.num_requests, a.input_len, a.output_len, a.len_jitter, a.seed, a.dataset,
+                    _shift_lens(a))
     if a.rate is not None:
-        W.poisson_arrivals(items, a.rate, a.seed)
+        W.poisson_arrivals(items, a.rate, a.seed, a.burstiness)
+    elif a.burstiness != 1.0:
+        raise SystemExit("error: --burstiness applies to open-loop arrivals; pass --rate")
     return items
 
 
@@ -107,7 +141,9 @@ def _workload_info(a, items) -> dict:
     return dict(kind=a.workload, dataset=os.path.basename(a.dataset) if a.dataset else None, n=len(items),
                 seed=a.seed, input_len=a.input_len if a.workload == "synthetic" else None, output_len=a.output_len,
                 len_jitter=a.len_jitter, rate=a.rate, concurrency=a.concurrency,
-                arrival="poisson" if a.rate is not None else "closed_loop", hash=W.workload_hash(items))
+                arrival=("closed_loop" if a.rate is None else "poisson" if a.burstiness == 1.0 else "gamma"),
+                burstiness=a.burstiness if a.rate is not None else None, shift_lens=_shift_lens(a),
+                hash=W.workload_hash(items))
 
 
 def _engine_stats(eng) -> dict:
@@ -267,35 +303,53 @@ def run_offline(a, argv) -> Optional[dict]:
 def run_http(a, argv) -> dict:
     from . import http_load as H  # noqa: PLC0415
     items = _items(a)
+    if a.engine_label is not None and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,63}", a.engine_label):
+        raise SystemExit("error: --engine-label must be 1-64 characters of letters, digits, '.', '_', '+' or '-'")
+    engine_info = None
+    if a.engine_info:
+        try:
+            with open(a.engine_info, encoding="utf-8") as f:
+                engine_info = json.load(f)
+        except (OSError, ValueError) as exc:
+            raise SystemExit(f"error: cannot read --engine-info: {exc}") from None
+        if not isinstance(engine_info, dict):
+            raise SystemExit("error: --engine-info must hold a JSON object")
     key = os.environ.get(a.api_key_env) if a.api_key_env else None
     runs = []
     for rep in range(a.repeats):
         if a.warmup:
             H.run(a.url, a.model, _warm_items(a), a.endpoint, 1, key, a.timeout, a.temperature, a.top_p, None,
-                  not a.no_usage)
+                  not a.no_usage, a.ignore_eos)
         if not a.nvml_devices:
             sampler = None
         elif a.nvml_devices == "cuda":
             sampler = GpuSampler(None).start()       # this process's CUDA devices, matched by UUID
+        elif a.nvml_devices == "all":
+            sampler = GpuSampler("all").start()      # every NVML device visible here (no CUDA context)
         else:
             sampler = GpuSampler([int(x) for x in a.nvml_devices.split(",")]).start()
         records, elapsed, flags = H.run(a.url, a.model, items, a.endpoint, a.concurrency, key, a.timeout,
-                                        a.temperature, a.top_p, a.seed, not a.no_usage)
+                                        a.temperature, a.top_p, a.seed, not a.no_usage, a.ignore_eos)
         unavailable = {"state": "unavailable", "reason": "not sampled (pass --nvml-devices on the server host)"}
         gpu = sampler.stop() if sampler else {"devices": [], "utilization": unavailable, "memory": unavailable,
                                               "energy": unavailable}
         summary = summarize(records, elapsed, {"ttft_ms": a.slo_ttft_ms, "tpot_ms": a.slo_tpot_ms}, a.num_gpus)
         summary.update(flags)
-        run = dict(label=a.label or "http", dispatch="server", repeat=rep, summary=summary, gpu=gpu,
-                   cost=cost_estimate(a.gpu_hour_usd, a.num_gpus, elapsed, summary["output_tokens"]))
+        run = dict(label=a.label or a.engine_label or "http", dispatch="server", repeat=rep, summary=summary,
+                   gpu=gpu, cost=cost_estimate(a.gpu_hour_usd, a.num_gpus, elapsed, summary["output_tokens"]))
         if not a.no_records:
             run["records"] = records
         runs.append(run)
     hw = host_info()
     hw["note"] = "client host; the server may run elsewhere"
-    return dict(manifest=manifest("http", vars(a), dict(_workload_info(a, items), endpoint=a.endpoint,
-                                                        url=a.url), "http", hw, argv),
-                runs=runs, comparison=_comparison(runs))
+    m = manifest("http", vars(a), dict(_workload_info(a, items), endpoint=a.endpoint, url=a.url,
+                                       ignore_eos=a.ignore_eos),
+                 a.engine_label or "http", hw, argv)
+    m["generation"] = dict(temperature=a.temperature, top_p=a.top_p, seed=a.seed, ignore_eos=a.ignore_eos,
+                           include_usage=not a.no_usage, endpoint=a.endpoint, model=a.model)
+    if engine_info is not None:
+        m["engine_info"] = engine_info
+    return dict(manifest=m, runs=runs, comparison=_comparison(runs))
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:

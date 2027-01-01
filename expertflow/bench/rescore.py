@@ -53,7 +53,7 @@ def rescore(data: dict, targets: list[tuple[float, float]]) -> list[dict]:
                 row[key] = s[key]
             for key in ("met", "unmeasured", "attainment", "goodput_req_s"):
                 row[key] = slo[key]
-            for metric in ("ttft_ms", "tpot_ms", "e2e_ms"):
+            for metric in ("ttft_ms", "tpot_ms", "tpot_end_ms", "e2e_ms"):
                 for p in ("count", "p50", "p90", "p95", "p99"):
                     row[f"{metric}.{p}"] = s[metric][p]
             rows.append(row)

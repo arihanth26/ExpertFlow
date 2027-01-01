@@ -11,6 +11,8 @@ Per-request record fields (seconds, relative to the run start t0):
 
 Definitions: TTFT = first token - scheduled arrival (includes client-side queueing, so open-loop overload is not
 hidden). ITL = gaps between consecutive token (or chunk) times. TPOT = (last - first) / (n_out - 1) for n_out >= 2.
+TPOT_end = (end - first) / (n_out - 1): the same quantity timed to the end of the stream, which stays correct when the
+last tokens decode to no text (for example special tokens generated with ignore_eos) and so produce no chunk.
 E2E = end - scheduled arrival. Percentiles need enough samples: p90 >= 10, p95 >= 20, p99 >= 100; otherwise the value is
 null and ``reasons`` says why.
 """
@@ -37,7 +39,7 @@ def describe_ms(values: Sequence[float]) -> dict:
 def request_metrics(r: dict) -> dict:
     tt = r.get("token_times_s") or []
     sched = r["scheduled_s"]
-    out = dict(ttft_ms=None, tpot_ms=None, e2e_ms=None, queue_ms=None, itl_ms=[])
+    out = dict(ttft_ms=None, tpot_ms=None, tpot_end_ms=None, e2e_ms=None, queue_ms=None, itl_ms=[])
     if r.get("sent_s") is not None:
         out["queue_ms"] = (r["sent_s"] - sched) * 1e3
     if r.get("error") is not None:
@@ -48,6 +50,9 @@ def request_metrics(r: dict) -> dict:
         n = int(r.get("n_out") or 0)
         if n >= 2 and len(tt) >= 2:
             out["tpot_ms"] = (tt[-1] - tt[0]) * 1e3 / (n - 1)
+        if n >= 2 and r.get("end_s") is not None:
+            # to the end of the stream: robust when trailing tokens decode to no text (no chunk to time)
+            out["tpot_end_ms"] = (r["end_s"] - tt[0]) * 1e3 / (n - 1)
     elif r.get("ttft_engine_s") is not None:      # batch mode: engine-reported TTFT after submission
         out["ttft_ms"] = ((r["sent_s"] - sched) + r["ttft_engine_s"]) * 1e3
     if r.get("end_s") is not None:
@@ -81,6 +86,7 @@ def summarize(records: Sequence[dict], elapsed_s: float, slo: Optional[dict] = N
         s["output_tok_s_per_gpu_reason"] = "GPU count unknown (pass --num-gpus)" if not n_gpus else "no throughput"
     s["ttft_ms"] = describe_ms([p["ttft_ms"] for p in per if p["ttft_ms"] is not None])
     s["tpot_ms"] = describe_ms([p["tpot_ms"] for p in per if p["tpot_ms"] is not None])
+    s["tpot_end_ms"] = describe_ms([p["tpot_end_ms"] for p in per if p["tpot_end_ms"] is not None])
     s["itl_ms"] = describe_ms([x for p in per for x in p["itl_ms"]])
     s["e2e_ms"] = describe_ms([p["e2e_ms"] for p in per if p["e2e_ms"] is not None])
     s["queue_ms"] = describe_ms([p["queue_ms"] for p in per if p["queue_ms"] is not None])

@@ -67,6 +67,7 @@ class _Base(BaseModel):
     temperature: Optional[float] = Field(None, ge=0, le=2)
     top_p: Optional[float] = Field(None, gt=0, le=1)
     top_k: Optional[int] = Field(None, ge=0)           # ExpertFlow extension (not in the OpenAI API)
+    ignore_eos: Optional[bool] = None                   # extension (also in vLLM and SGLang): generate to max_tokens
     stop: Optional[Union[str, List[str]]] = None
     seed: Optional[int] = None
     stream: bool = False
@@ -202,7 +203,7 @@ def generation_config(req: Union[CompletionRequest, ChatRequest], default_max_to
                            temperature=1.0 if req.temperature is None else float(req.temperature),
                            top_p=1.0 if req.top_p is None else float(req.top_p),
                            top_k=0 if req.top_k is None else int(req.top_k),
-                           stop=_check_stop(req.stop), seed=req.seed)
+                           stop=_check_stop(req.stop), seed=req.seed, ignore_eos=bool(req.ignore_eos))
     try:
         cfg.validate()
     except Exception as e:  # noqa: BLE001 (ConfigError)
