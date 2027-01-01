@@ -6,13 +6,13 @@
 \centering
 \begin{tikzpicture}
 \begin{axis}[
-  xbar stacked, bar width=9pt, width=\linewidth, height=40mm,
+  xbar stacked, bar width=9pt, width=0.88\linewidth, height=40mm,
   xmin=0, xmax=7.4, xlabel={mean GPU time per layer (ms)},
   symbolic y coords={V2 wf-global,V1 wf-global,V1 primary}, ytick=data, y dir=normal,
   tick label style={font=\scriptsize}, label style={font=\scriptsize},
   axis x line*=bottom, axis y line*=left, xmajorgrids, grid style={draw=black!12},
   every axis plot/.append style={draw=white, line width=0.8pt},
-  legend style={font=\tiny, at={(0.5,1.03)}, anchor=south, legend columns=3, draw=none},
+  legend style={font=\tiny, at={(0.5,1.03)}, anchor=south, legend columns=2, draw=none},
   legend cell align=left, enlarge y limits=0.3,
   clip=false]
 \addplot[fill=s1] coordinates {(0.132,V1 primary) (0.838,V1 wf-global) (0.905,V2 wf-global)};
