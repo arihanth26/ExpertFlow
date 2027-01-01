@@ -8,6 +8,7 @@ per-scenario geometric mean, and the same summary for ITL p99 and E2E p99. A dri
 Spearman correlation between an arm's position in the run order and its log ratio, pooled over arms.
 
     python -m expertflow.v2.analyze_b --blocks results/v2/dev/blocks --out results/v2/dev/analysis-b.json
+    python -m expertflow.v2.analyze_b --blocks <run>/blocks --prefix v3fc-set- --out analysis-fc.json
 """
 from __future__ import annotations
 
@@ -26,10 +27,13 @@ def _key(name: str) -> str:
     return name.split("-", 1)[1] if name.startswith("B") and "-" in name else name
 
 
-def load(blocks_dir: Path) -> list[dict]:
+PREFIXES = ("v2b-screen-", "v2b-expand-")
+
+
+def load(blocks_dir: Path, prefixes: tuple[str, ...] = PREFIXES) -> list[dict]:
     out = []
-    for f in sorted(Path(blocks_dir).glob("v2b-*.json")):
-        if not (f.name.startswith("v2b-screen-") or f.name.startswith("v2b-expand-")) or ".failed." in f.name:
+    for f in sorted(Path(blocks_dir).glob("*.json")):
+        if not f.name.startswith(tuple(prefixes)) or ".failed." in f.name:
             continue
         d = json.loads(f.read_text())
         if d.get("status") != "ok" or d["block"].get("rate"):
@@ -91,8 +95,9 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--blocks", required=True, type=Path)
     ap.add_argument("--out", required=True, type=Path)
+    ap.add_argument("--prefix", action="append", help="block file prefix (repeatable); default: V2-B screen and expand")
     a = ap.parse_args(argv)
-    res = summarize(load(a.blocks))
+    res = summarize(load(a.blocks, tuple(a.prefix) if a.prefix else PREFIXES))
     a.out.write_text(json.dumps(res, indent=1, sort_keys=True) + "\n")
     print(f"{'arm':28s} {'n':>3s} {'elapsed gm':>10s} {'95% CI':>17s} {'worst sc':>8s} {'itl p99':>8s} {'e2e p99':>8s}")
     for arm, r in sorted(res["arms"].items(), key=lambda kv: kv[1].get("elapsed", {}).get("geomean", 9)):

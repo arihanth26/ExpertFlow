@@ -33,3 +33,15 @@ def test_ratios_intervals_and_filters(tmp_path):
     assert np.isclose(res["arms"]["v2-y"]["itl_p99"]["geomean"], (0.8 * 0.8 * 1.0) ** (1 / 3))
     assert "v1-primary" not in res["arms"]
     assert -1.0 <= res["drift_spearman_position_vs_log_ratio"] <= 1.0
+
+
+def test_prefix_selects_other_stages(tmp_path):
+    _block(tmp_path, "a", 11, {"v1-primary": 10.0, "v2-x": 12.0}, ["v1-primary", "v2-x"])
+    d = dict(block_id="v3fc-set-a-41", status="ok", block=dict(scenario="a", seed=41, rate=None),
+             result=dict(arms={"B16-v1-primary": dict(elapsed_s=10.0), "B16-fc-primary": dict(elapsed_s=7.0)},
+                         order=["B16-fc-primary", "B16-v1-primary"]))
+    (tmp_path / "v3fc-set-a-41.json").write_text(json.dumps(d))
+    assert [b["id"] for b in ab.load(tmp_path)] == ["v2b-screen-a-11"]  # default: V2-B blocks only
+    fc = ab.load(tmp_path, ("v3fc-set-",))
+    assert [b["id"] for b in fc] == ["v3fc-set-a-41"]
+    assert np.isclose(ab.summarize(fc, n_boot=20)["arms"]["fc-primary"]["elapsed"]["geomean"], 0.7)
